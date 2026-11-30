@@ -210,7 +210,7 @@ namespace QuanLyGym.UI.Forms.Member
             btnNavDashboard = CreateNavButton("🏠  Tổng quan", "Dashboard", dpiScale);
             btnNavMembership = CreateNavButton("💳  Gói tập & Thẻ VIP", "Membership", dpiScale);
             btnNavSchedule = CreateNavButton("📅  Lịch tập PT", "Schedule", dpiScale);
-            btnNavCheckIn = CreateNavButton("📸  Điểm danh", "CheckIn", dpiScale);
+            btnNavCheckIn = CreateNavButton("📒  Nhật Kí Điểm Danh", "CheckIn", dpiScale);
             btnNavProgress = CreateNavButton("📊  Chỉ số InBody", "Progress", dpiScale);
             btnNavProfile = CreateNavButton("👤  Hồ sơ cá nhân", "Profile", dpiScale);
 
@@ -493,8 +493,8 @@ namespace QuanLyGym.UI.Forms.Member
                     lblHeaderSubtitle.Text = "Xem lịch tập trong tuần, đăng ký ca tập mới và đặt lịch hẹn 1-1 với PT";
                     break;
                 case "CheckIn":
-                    lblHeaderTitle.Text = "ĐIỂM DANH CHECK-IN & TẢI ẢNH MINH CHỨNG";
-                    lblHeaderSubtitle.Text = "Điểm danh buổi tập theo thời gian thực và gửi ảnh cho Huấn luyện viên phê duyệt";
+                    lblHeaderTitle.Text = "NHẬT KÍ ĐIỂM DANH";
+                    lblHeaderSubtitle.Text = "Theo dõi lịch sử điểm danh và trạng thái phê duyệt buổi tập theo lịch hoặc bảng Excel";
                     break;
                 case "Progress":
                     lblHeaderTitle.Text = "THEO DÕI CHỈ SỐ INBODY & THỂ HÌNH";
