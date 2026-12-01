@@ -28,7 +28,19 @@ namespace QuanLyGym.UI.Forms.Admin
         private int? _historyBranchId;
         private readonly TextBox _code = new() { PlaceholderText = "Quét hoặc nhập mã trên thẻ tập", MaxLength = 80 };
         private readonly TextBox _search = new() { PlaceholderText = "Tìm tên hoặc mã thẻ…" };
-        private readonly Label _result = LabelFor("Sẵn sàng tiếp nhận hội viên", UITheme.FontTitle);
+        private readonly Label _result = LabelFor("Sẵn sàng tiếp nhận hội viên", UITheme.FontSubtitle);
+        private readonly TableLayoutPanel _resultBanner = new() { Dock = DockStyle.Fill, BackColor = Input, Padding = new Padding(10, 9, 10, 7), Margin = new Padding(0, 0, 0, 12) };
+        private readonly TableLayoutPanel _memberDetails = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        private readonly Label _resultIcon = LabelFor("◉", UITheme.FontTitle);
+        private readonly Label _resultBadge = LabelFor("Sẵn sàng", UITheme.FontSmallBold);
+        private readonly Label _memberStatus = LabelFor("", UITheme.FontSmallBold);
+        private readonly Label _remaining = LabelFor("", UITheme.FontBold);
+        private readonly Label _initials = LabelFor("", UITheme.FontTitle);
+        private readonly Label _cardCode = LabelFor("", UITheme.FontSmallBold);
+        private readonly Label _memberName = LabelFor("", UITheme.FontTitle);
+        private readonly Label _activity = LabelFor("", UITheme.FontSmall);
+        private readonly Label _packageName = LabelFor("", UITheme.FontBold);
+        private readonly Label _expiry = LabelFor("", UITheme.FontRegular);
         private readonly Label _details = LabelFor("Đưa mã QR vào khung camera hoặc nhập mã thẻ bên trái.", UITheme.FontRegular);
         private readonly Label _count = LabelFor("", UITheme.FontSmallBold);
         private readonly Label _empty = LabelFor("", UITheme.FontRegular);
@@ -50,9 +62,9 @@ namespace QuanLyGym.UI.Forms.Admin
             StyleButton(_reload);
             Padding = new Padding(20, 14, 20, 18);
             AutoScroll = true;
-            AutoScrollMinSize = new Size(950, 717);
+            AutoScrollMinSize = new Size(950, 847);
 
-            var root = new TableLayoutPanel { Dock = DockStyle.Top, Height = 682, ColumnCount = 2, RowCount = 2, Margin = Padding.Empty };
+            var root = new TableLayoutPanel { Dock = DockStyle.Top, Height = 812, ColumnCount = 2, RowCount = 2, Margin = Padding.Empty };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 57));
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 94));
@@ -81,7 +93,7 @@ namespace QuanLyGym.UI.Forms.Admin
             root.SetColumnSpan(heading, 2);
 
             var left = Column(new Padding(0, 0, 8, 0), 409);
-            var right = Column(new Padding(8, 0, 0, 0), 255);
+            var right = Column(new Padding(8, 0, 0, 0), 440);
             root.Controls.Add(left, 0, 1);
             root.Controls.Add(right, 1, 1);
             var zoom = new Button { Text = "Phóng to camera", Dock = DockStyle.Fill, Margin = new Padding(0, 2, 0, 4) };
@@ -89,7 +101,10 @@ namespace QuanLyGym.UI.Forms.Admin
             left.Controls.Add(Card("Quét mã bằng camera", _cameraHost, zoom), 0, 0);
             var inputCard = Card("Nhập mã thẻ hoặc quét bằng đầu đọc USB", CreateInput());
             left.Controls.Add(inputCard, 0, 1);
-            right.Controls.Add(Card("Kết quả check-in", CreateResult()), 0, 0);
+            _resultBadge.TextAlign = ContentAlignment.MiddleCenter;
+            _resultBadge.Margin = new Padding(3, 4, 0, 4);
+            _resultBadge.BackColor = Input;
+            right.Controls.Add(Card("Kết quả check-in tức thì", CreateResult(), _resultBadge, headerActionWidth: 108), 0, 0);
             _search.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             _search.Margin = new Padding(8, 0, 0, 0);
             _search.Font = UITheme.FontSection;
@@ -105,8 +120,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 root.SuspendLayout();
                 left.SuspendLayout();
                 right.SuspendLayout();
-                root.ColumnStyles[0].Width = expanded ? 70 : 43;
-                root.ColumnStyles[1].Width = expanded ? 30 : 57;
+                root.ColumnStyles[0].Width = expanded ? 63 : 43;
+                root.ColumnStyles[1].Width = expanded ? 37 : 57;
                 left.RowStyles[0].SizeType = expanded ? SizeType.Percent : SizeType.Absolute;
                 left.RowStyles[0].Height = expanded ? 100 : 409;
                 left.RowStyles[1].Height = expanded ? 0 : 100;
@@ -185,17 +200,111 @@ namespace QuanLyGym.UI.Forms.Admin
 
         private Control CreateResult()
         {
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 36));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 64));
-            _result.TextAlign = ContentAlignment.MiddleCenter;
-            _details.TextAlign = ContentAlignment.TopCenter;
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 19));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 104));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var divider = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Border, Margin = Padding.Empty };
+            layout.Controls.Add(divider, 0, 0);
+
+            _resultBanner.ColumnCount = 2;
+            _resultBanner.RowCount = 2;
+            _resultBanner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 47));
+            _resultBanner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _resultBanner.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+            _resultBanner.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            _resultIcon.TextAlign = ContentAlignment.MiddleCenter;
+            _resultBanner.Controls.Add(_resultIcon, 0, 0);
+            _resultBanner.SetRowSpan(_resultIcon, 2);
+            _resultBanner.Controls.Add(_result, 1, 0);
             _details.ForeColor = Muted;
-            layout.Controls.Add(_result, 0, 1);
-            layout.Controls.Add(_details, 0, 2);
+            _details.TextAlign = ContentAlignment.TopLeft;
+            _resultBanner.Controls.Add(_details, 1, 1);
+            layout.Controls.Add(_resultBanner, 0, 1);
+
+            _memberDetails.ColumnCount = 2;
+            _memberDetails.RowCount = 1;
+            _memberDetails.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24));
+            _memberDetails.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 76));
+            var identity = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 12, 10, 0) };
+            identity.RowStyles.Add(new RowStyle(SizeType.Absolute, 94));
+            identity.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
+            identity.RowStyles.Add(new RowStyle(SizeType.Absolute, 33));
+            _initials.Dock = DockStyle.None;
+            _initials.Anchor = AnchorStyles.None;
+            _initials.Size = new Size(80, 80);
+            _initials.BackColor = Input;
+            _initials.TextAlign = ContentAlignment.MiddleCenter;
+            using (var circle = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                circle.AddEllipse(0, 0, _initials.Width, _initials.Height);
+                _initials.Region = new Region(circle);
+            }
+            _initials.Paint += (_, e) =>
+            {
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var pen = new Pen(_initials.ForeColor, 2);
+                e.Graphics.DrawEllipse(pen, 1, 1, _initials.Width - 3, _initials.Height - 3);
+            };
+            _memberStatus.TextAlign = ContentAlignment.MiddleCenter;
+            _memberStatus.AutoEllipsis = true;
+            _cardCode.TextAlign = ContentAlignment.MiddleCenter;
+            _cardCode.AutoEllipsis = true;
+            _cardCode.ForeColor = Accent;
+            identity.Controls.Add(_initials, 0, 0);
+            identity.Controls.Add(_memberStatus, 0, 1);
+            identity.Controls.Add(_cardCode, 0, 2);
+            _memberDetails.Controls.Add(identity, 0, 0);
+
+            var info = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Margin = new Padding(6, 12, 0, 0) };
+            info.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+            info.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+            info.RowStyles.Add(new RowStyle(SizeType.Absolute, 9));
+            info.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            _memberName.AutoEllipsis = true;
+            _activity.ForeColor = Muted;
+            _activity.AutoEllipsis = true;
+            info.Controls.Add(_memberName, 0, 0);
+            info.Controls.Add(_activity, 0, 1);
+
+            var package = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4, BackColor = Input,
+                BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(12, 7, 9, 6), Margin = Padding.Empty
+            };
+            package.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 51));
+            package.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 49));
+            package.RowStyles.Add(new RowStyle(SizeType.Absolute, 23));
+            package.RowStyles.Add(new RowStyle(SizeType.Absolute, 31));
+            package.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+            package.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            AddCaption("Gói tập", 0, 0, 2);
+            _packageName.AutoEllipsis = true;
+            package.Controls.Add(_packageName, 0, 1);
+            package.SetColumnSpan(_packageName, 2);
+            AddCaption("Thời gian còn lại", 0, 2);
+            AddCaption("Hạn sử dụng", 1, 2);
+            _remaining.AutoEllipsis = true;
+            _expiry.AutoEllipsis = true;
+            package.Controls.Add(_remaining, 0, 3);
+            package.Controls.Add(_expiry, 1, 3);
+            info.Controls.Add(package, 0, 3);
+            _memberDetails.Controls.Add(info, 1, 0);
+            layout.Controls.Add(_memberDetails, 0, 2);
+            _memberDetails.Visible = false;
             return layout;
+
+            void AddCaption(string text, int column, int row, int span = 1)
+            {
+                var caption = LabelFor(text, UITheme.FontSmall);
+                caption.ForeColor = Muted;
+                caption.AutoEllipsis = true;
+                package.Controls.Add(caption, column, row);
+                if (span > 1) package.SetColumnSpan(caption, span);
+            }
         }
+
+
 
         private Control CreateHistory()
         {
@@ -308,24 +417,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 var result = await _service.CheckInAsync(UserSession.AccountID, branch.Id, _code.Text, fromCamera);
                 if (IsDisposed) return;
-                _details.Text = result.Detail;
-                _result.Text = result.Status switch
-                {
-                    QrCheckInStatus.Accepted => "Check-in thành công",
-                    QrCheckInStatus.InvalidCode => "Mã thẻ không hợp lệ",
-                    QrCheckInStatus.InvalidAccount => "Tài khoản không hợp lệ",
-                    QrCheckInStatus.InvalidBranch => "Chi nhánh không khả dụng",
-                    QrCheckInStatus.InvalidMembership => "Gói tập chưa có hiệu lực hoặc đã hết hạn",
-                    QrCheckInStatus.WrongBranch => "Gói tập không áp dụng tại chi nhánh này",
-                    QrCheckInStatus.Duplicate => "Hội viên vừa check-in",
-                    _ => "Chưa ghi nhận được lượt vào"
-                };
-                _result.ForeColor = result.Status switch
-                {
-                    QrCheckInStatus.Accepted => Success,
-                    QrCheckInStatus.Duplicate => Warning,
-                    _ => Error
-                };
+                ShowResult(result);
                 if (result.Visit is { } visit)
                 {
                     // An in-flight refresh may have read the database before this commit.
@@ -355,12 +447,73 @@ namespace QuanLyGym.UI.Forms.Admin
             }
         }
 
-        private void ShowError(string title, string detail)
+        private void ShowResult(QrCheckInResult result)
+        {
+            var (title, color) = result.Status switch
+            {
+                QrCheckInStatus.Accepted => ("Check-in thành công", Success),
+                QrCheckInStatus.ExpiredMembership => ("Gói tập đã hết hạn", Error),
+                QrCheckInStatus.NoMembership => ("Chưa đăng ký gói tập", Warning),
+                QrCheckInStatus.InvalidMembership => ("Gói tập chưa có hiệu lực", Warning),
+                QrCheckInStatus.InvalidCode => ("Mã thẻ không hợp lệ", Error),
+                QrCheckInStatus.InvalidAccount => ("Tài khoản không hợp lệ", Error),
+                QrCheckInStatus.InvalidBranch => ("Chi nhánh không khả dụng", Error),
+                QrCheckInStatus.WrongBranch => ("Gói tập không áp dụng tại chi nhánh này", Error),
+                QrCheckInStatus.Duplicate => ("Hội viên vừa check-in", Warning),
+                _ => ("Chưa ghi nhận được lượt vào", Error)
+            };
+            SetResultBanner(title, result.Detail, color);
+            if (result.Member == null && result.Status != QrCheckInStatus.InvalidCode) return;
+
+            var member = result.Member;
+            _memberName.Text = member?.Name ?? "Không tìm thấy hội viên";
+            var names = member?.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
+            _initials.Text = names.Length == 0 ? "?" : string.Concat(names.TakeLast(2).Select(name => char.ToUpperInvariant(name[0])));
+            _initials.ForeColor = color;
+            _initials.Invalidate();
+            _memberStatus.ForeColor = color;
+            _memberStatus.Text = result.Status switch
+            {
+                QrCheckInStatus.Accepted => "CÒN HẠN",
+                QrCheckInStatus.ExpiredMembership => "HẾT HẠN",
+                QrCheckInStatus.NoMembership => "CHƯA CÓ GÓI",
+                _ => "CHƯA XÁC NHẬN"
+            };
+            string code = member?.Code ?? _code.Text.Trim();
+            _cardCode.Text = code.Length > 12 ? code[..7] + "…" + code[^4..] : code;
+            _activity.Text = result.Visit is { } visit
+                ? $"{visit.Time:dd/MM/yyyy HH:mm:ss}  ·  {visit.Method}"
+                : member == null ? "Chưa ghi nhận lượt vào" : $"Chưa ghi nhận lượt vào  ·  {member.Method}";
+            _packageName.Text = member?.Package ?? (member == null ? "Không có dữ liệu" : "Chưa đăng ký");
+            _expiry.Text = member?.EndDate is DateTime end ? $"{end:dd/MM/yyyy}" : "—";
+            _remaining.ForeColor = color;
+            _remaining.Text = result.Status == QrCheckInStatus.ExpiredMembership ? "Đã hết hạn" : "—";
+            if (result.Status == QrCheckInStatus.Accepted && member?.EndDate is DateTime expires && result.Visit is { } accepted)
+            {
+                int days = (expires.Date - accepted.Time.Date).Days;
+                _remaining.Text = days == 0 ? "Hết hạn hôm nay" : $"Còn {days} ngày";
+            }
+            _memberDetails.Visible = true;
+
+        }
+
+        private void SetResultBanner(string title, string detail, Color color)
         {
             _result.Text = title;
-            _result.ForeColor = Error;
+            _result.ForeColor = color;
+            _resultIcon.ForeColor = color;
+            _resultIcon.Text = color == Success ? "✓" : color == Warning ? "!" : "×";
+            _resultBadge.Text = color == Success ? "Hợp lệ" : color == Warning ? "Cần kiểm tra" : "Không hợp lệ";
+            _resultBadge.ForeColor = color;
             _details.Text = detail;
+            _resultBanner.BackColor = Color.FromArgb((Surface.R * 7 + color.R) / 8,
+                (Surface.G * 7 + color.G) / 8, (Surface.B * 7 + color.B) / 8);
+            _memberDetails.Visible = false;
         }
+
+
+
+        private void ShowError(string title, string detail) => SetResultBanner(title, detail, Error);
 
         private void RefreshHistory()
         {

@@ -11,9 +11,10 @@ namespace QuanLyGym.BLL.Services
 
     public sealed record QrCheckInVisit(string Name, string Code, string Package, DateTime Time, string Method);
 
-    public enum QrCheckInStatus { Accepted, InvalidCode, InvalidAccount, InvalidBranch, InvalidMembership, WrongBranch, Duplicate }
+    public enum QrCheckInStatus { Accepted, InvalidCode, InvalidAccount, InvalidBranch, InvalidMembership, WrongBranch, Duplicate, ExpiredMembership, NoMembership }
 
-    public sealed record QrCheckInResult(QrCheckInStatus Status, string Detail, QrCheckInVisit? Visit = null);
+    public sealed record QrCheckInMember(string Name, string Code, string Method, string? Package = null, DateTime? EndDate = null);
+    public sealed record QrCheckInResult(QrCheckInStatus Status, string Detail, QrCheckInVisit? Visit = null, QrCheckInMember? Member = null);
 
     public sealed class QrCheckInService
     {
@@ -104,15 +105,33 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
                 .OrderByDescending(item => item.AtBranch)
                 .ThenByDescending(item => item.EndDate).ThenByDescending(item => item.MembershipID)
                 .FirstOrDefaultAsync();
+            string method = fromCamera ? CameraMethod : ManualMethod;
+            var memberDetails = new QrCheckInMember(lookup.MemberName!, FormatCode(cardId), method);
             if (membership == null)
-                return new(QrCheckInStatus.InvalidMembership, $"{lookup.MemberName} · Không có gói tập đang trong thời hạn.");
+            {
+                var latest = await db.Memberships
+                    .Where(item => item.MemberID == memberId)
+                    .OrderByDescending(item => item.EndDate >= today)
+                    .ThenByDescending(item => item.EndDate).ThenByDescending(item => item.MembershipID)
+                    .Select(item => new { item.EndDate, PackageName = item.Package!.PackageName })
+                    .FirstOrDefaultAsync();
+                if (latest == null)
+                    return new(QrCheckInStatus.NoMembership, "Hội viên cần đăng ký gói tập trước khi vào.", Member: memberDetails);
+
+                memberDetails = memberDetails with { Package = latest.PackageName, EndDate = latest.EndDate };
+                return latest.EndDate < today
+                    ? new(QrCheckInStatus.ExpiredMembership, "Hướng dẫn hội viên gia hạn gói tập.", Member: memberDetails)
+                    : new(QrCheckInStatus.InvalidMembership, "Gói tập chưa bắt đầu hoặc hiện không hoạt động.", Member: memberDetails);
+            }
+
+            memberDetails = memberDetails with { Package = membership.PackageName, EndDate = membership.EndDate };
             if (!membership.AtBranch)
-                return new(QrCheckInStatus.WrongBranch, $"{lookup.MemberName} · Gói tập không dùng tại {lookup.BranchName}.");
+                return new(QrCheckInStatus.WrongBranch, $"Gói tập không dùng tại {lookup.BranchName}.", Member: memberDetails);
             if (membership.Previous is DateTime recent)
-                return new(QrCheckInStatus.Duplicate, $"{lookup.MemberName} · Đã vào cửa lúc {recent:HH:mm:ss}. Vui lòng đợi đủ 5 phút.");
+                return new(QrCheckInStatus.Duplicate, $"Đã vào cửa lúc {recent:HH:mm:ss}. Vui lòng đợi đủ 5 phút.", Member: memberDetails);
 
             string packageName = membership.PackageName;
-            string method = fromCamera ? CameraMethod : ManualMethod;
+
 
             db.CheckIns.Add(new CheckIn
             {
@@ -126,7 +145,7 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
             var visit = new QrCheckInVisit(lookup.MemberName!, FormatCode(cardId), packageName, now, method);
-            return new(QrCheckInStatus.Accepted, $"{visit.Name} · {packageName}\r\n{lookup.BranchName} · {now:HH:mm:ss}", visit);
+            return new(QrCheckInStatus.Accepted, $"Gói tập còn hiệu lực. Đã ghi nhận lượt vào tại {lookup.BranchName}.", visit, memberDetails);
         }
     }
 }
