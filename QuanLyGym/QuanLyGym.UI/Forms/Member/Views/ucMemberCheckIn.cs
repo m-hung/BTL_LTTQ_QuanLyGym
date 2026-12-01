@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Text;
 using System.Windows.Forms;
+using QuanLyGym.DAL.Entities;
 using QuanLyGym.UI.Services;
 using QuanLyGym.UI.Utils;
 
@@ -10,21 +14,20 @@ namespace QuanLyGym.UI.Forms.Member.Views
 {
     public class ucMemberCheckIn : UserControl
     {
-        private class CheckInPtItem
+        private class DayCellView
         {
-            public string Text { get; set; } = "";
-            public int? Value { get; set; }
-            public override string ToString() => Text;
+            public Panel Panel = null!;
+            public Label LblDayNum = null!;
+            public Label[] EventLabels = new Label[3];
+            public DateTime? Date;
+            public List<CheckIn> DayCheckIns = new List<CheckIn>();
         }
 
-        private PictureBox picPreview = null!;
-        private TextBox txtCheckInNote = null!;
-        private ComboBox cboCheckInPT = null!;
-        private DataGridView dgvHistory = null!;
-        private Label lblClock = null!;
-        private System.Windows.Forms.Timer? timerClock;
-        private string? selectedImagePath = null;
-        private Label lblPlaceholder = null!;
+        // Data & State
+        private List<CheckIn> _checkIns = new List<CheckIn>();
+        private DateTime _currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        private DateTime? _selectedDate = null;
+        private bool _isCalendarMode = true; // Mặc định: Dạng lịch
 
         // Stat Labels
         private Label lblTotalVal = null!;
@@ -32,11 +35,40 @@ namespace QuanLyGym.UI.Forms.Member.Views
         private Label lblPendingVal = null!;
         private Label lblRateVal = null!;
 
+        // History Card & Mode Controls
+        private Button btnModeCalendar = null!;
+        private Button btnModeExcel = null!;
+        private Panel pnlViewContainer = null!;
+        private Panel pnlCalendarView = null!;
+        private Panel pnlExcelView = null!;
+
+        // Calendar View Controls
+        private TableLayoutPanel pnlCalendarGrid = null!;
+        private readonly DayCellView[,] _gridCells = new DayCellView[6, 7];
+        private Label lblMonthYear = null!;
+        private Label lblSelectedDayDetail = null!;
+
+        // Excel View Controls
+        private DataGridView dgvHistory = null!;
+        private Label lblExcelStats = null!;
+
         public ucMemberCheckIn()
         {
+            EnableDoubleBuffer(this);
             InitializeComponent();
-            LoadCheckInHistory();
+            LoadCheckInData();
             RefreshStatSummary();
+            SwitchViewMode(true);
+        }
+
+        private static void EnableDoubleBuffer(Control c)
+        {
+            try
+            {
+                typeof(Control).GetProperty("DoubleBuffered", BindingFlags.NonPublic | BindingFlags.Instance)
+                    ?.SetValue(c, true, null);
+            }
+            catch { }
         }
 
         private void InitializeComponent()
@@ -46,11 +78,11 @@ namespace QuanLyGym.UI.Forms.Member.Views
             this.BackColor = UITheme.Background;
             this.Dock = DockStyle.Fill;
             this.AutoScroll = true;
-            this.AutoScrollMinSize = new Size(1000, 640);
+            this.AutoScrollMinSize = new Size(960, 620);
 
             float scale = Math.Max(1.0f, (float)this.DeviceDpi / 96f);
 
-            // Root TableLayoutPanel: 2 rows — Stats (Row 0), Fill content (Row 1)
+            // Root TableLayoutPanel: 2 rows — Stats (Row 0), History Card full-width (Row 1)
             TableLayoutPanel pnlRoot = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -60,9 +92,9 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 BackColor = UITheme.Background
             };
             pnlRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            int statHeight = (int)Math.Round(110f * scale);
-            pnlRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, statHeight)); // Row 0: Stat cards
-            pnlRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));        // Row 1: Content
+            int statHeight = (int)Math.Round(106f * scale);
+            pnlRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, statHeight));
+            pnlRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             // Row 0: Stat Cards Row
             TableLayoutPanel pnlStats = CreateStatSummary(scale);
@@ -70,42 +102,14 @@ namespace QuanLyGym.UI.Forms.Member.Views
             pnlStats.Margin = new Padding(0, 0, 0, (int)(8 * scale));
             pnlRoot.Controls.Add(pnlStats, 0, 0);
 
-            // Row 1: Two Column Layout (38% Form, 62% History Table)
-            TableLayoutPanel pnlCols = new TableLayoutPanel
-            {
-                ColumnCount = 2,
-                RowCount = 1,
-                Dock = DockStyle.Fill,
-                Padding = new Padding(0)
-            };
-            pnlCols.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38f));
-            pnlCols.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62f));
-            pnlCols.RowStyles.Clear();
-            pnlCols.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-
-            RoundedPanel cardForm = CreateUploadCheckInCard(scale);
-            cardForm.Dock = DockStyle.Fill;
-            cardForm.Margin = new Padding(0, 0, (int)(8 * scale), 0);
-
+            // Row 1: Full-width History Card (Calendar / Excel)
             RoundedPanel cardHistory = CreateHistoryCard(scale);
             cardHistory.Dock = DockStyle.Fill;
-            cardHistory.Margin = new Padding((int)(8 * scale), 0, 0, 0);
-
-            pnlCols.Controls.Add(cardForm, 0, 0);
-            pnlCols.Controls.Add(cardHistory, 1, 0);
-            pnlRoot.Controls.Add(pnlCols, 0, 1);
+            cardHistory.Margin = new Padding(0);
+            pnlRoot.Controls.Add(cardHistory, 0, 1);
 
             this.Controls.Add(pnlRoot);
             this.ResumeLayout(true);
-
-            // Start Live Clock
-            timerClock = new System.Windows.Forms.Timer { Interval = 1000 };
-            timerClock.Tick += (s, e) =>
-            {
-                if (lblClock != null && !lblClock.IsDisposed)
-                    lblClock.Text = "🕒 Thời gian hiện tại: " + DateTime.Now.ToString("HH:mm:ss - dd/MM/yyyy");
-            };
-            timerClock.Start();
         }
 
         private TableLayoutPanel CreateStatSummary(float scale)
@@ -151,227 +155,28 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 BackColor = Color.Transparent
             };
 
-            Label lbl = new Label { Text = label, Font = UITheme.FontSmallBold, ForeColor = UITheme.TextMuted, AutoSize = true, Margin = new Padding(0, 0, 0, (int)(2 * scale)), UseMnemonic = false };
-            outValLabel = new Label { Text = val, Font = new Font("Segoe UI", 13.5f, FontStyle.Bold), ForeColor = color, AutoSize = true, Margin = new Padding(0), UseMnemonic = false };
+            Label lbl = new Label
+            {
+                Text = label,
+                Font = UITheme.FontSmallBold,
+                ForeColor = UITheme.TextMuted,
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, (int)(2 * scale)),
+                UseMnemonic = false
+            };
+            outValLabel = new Label
+            {
+                Text = val,
+                Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
+                ForeColor = color,
+                AutoSize = true,
+                Margin = new Padding(0),
+                UseMnemonic = false
+            };
 
             flow.Controls.Add(lbl);
             flow.Controls.Add(outValLabel);
             card.Controls.Add(flow);
-            return card;
-        }
-
-        private RoundedPanel CreateUploadCheckInCard(float scale)
-        {
-            RoundedPanel card = new RoundedPanel
-            {
-                CornerRadius = 12,
-                BackColor = UITheme.CardBg,
-                BorderColor = UITheme.Border,
-                Padding = new Padding((int)(18 * scale))
-            };
-
-            Label lblTitle = new Label
-            {
-                Text = "📸 CHECK-IN & XÁC NHẬN BUỔI TẬP",
-                Font = UITheme.FontSection,
-                ForeColor = UITheme.TextDark,
-                Dock = DockStyle.Top,
-                Height = (int)(28 * scale),
-                UseMnemonic = false
-            };
-
-            lblClock = new Label
-            {
-                Text = "🕒 Thời gian hiện tại: " + DateTime.Now.ToString("HH:mm:ss - dd/MM/yyyy"),
-                Font = UITheme.FontSmallBold,
-                ForeColor = UITheme.Primary,
-                Dock = DockStyle.Top,
-                Height = (int)(24 * scale),
-                UseMnemonic = false
-            };
-
-            TableLayoutPanel pnlForm = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 8,
-                AutoScroll = true,
-                Padding = new Padding(0, (int)(6 * scale), 0, 0)
-            };
-            pnlForm.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-
-            // 1. PT
-            Label lblPT = new Label { Text = "Hình thức tập & Huấn luyện viên (PT):", Font = UITheme.FontSmallBold, ForeColor = UITheme.TextDark, AutoSize = true, Margin = new Padding(0, 0, 0, (int)(2 * scale)), UseMnemonic = false };
-            cboCheckInPT = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Dock = DockStyle.Top,
-                Height = (int)(30 * scale),
-                Font = UITheme.FontRegular
-            };
-
-            // Populate PT dropdown
-            cboCheckInPT.Items.Add(new CheckInPtItem { Text = "Tập tự do (Không kèm PT - Tự động duyệt)", Value = null });
-            var pts = MemberService.Instance.GetAllPTs();
-            foreach (var pt in pts)
-            {
-                cboCheckInPT.Items.Add(new CheckInPtItem { Text = $"HLV {pt.FullName} ({pt.Specialization})", Value = pt.PTID });
-            }
-            cboCheckInPT.SelectedIndex = 0;
-
-            // 2. Photo Label & Preview
-            Label lblPhoto = new Label { Text = "Ảnh chụp check-in tại phòng tập:", Font = UITheme.FontSmallBold, ForeColor = UITheme.TextDark, AutoSize = true, Margin = new Padding(0, (int)(6 * scale), 0, (int)(2 * scale)), UseMnemonic = false };
-            picPreview = new PictureBox
-            {
-                Dock = DockStyle.Top,
-                Height = (int)(130 * scale),
-                BackColor = Color.FromArgb(241, 245, 249),
-                BorderStyle = BorderStyle.FixedSingle,
-                SizeMode = PictureBoxSizeMode.Zoom
-            };
-            lblPlaceholder = new Label
-            {
-                Text = "📷 Chưa chọn ảnh\nBấm nút bên dưới để tải ảnh từ máy tính",
-                Font = UITheme.FontSmall,
-                ForeColor = UITheme.TextMuted,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleCenter,
-                UseMnemonic = false
-            };
-            picPreview.Controls.Add(lblPlaceholder);
-
-            // Buttons select / clear
-            FlowLayoutPanel pnlImgBtns = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                Height = (int)(38 * scale),
-                FlowDirection = FlowDirection.LeftToRight,
-                Margin = new Padding(0, (int)(4 * scale), 0, (int)(4 * scale)),
-                BackColor = Color.Transparent
-            };
-
-            Button btnChooseImg = new Button
-            {
-                Text = "📁 Chọn tệp ảnh...",
-                Font = UITheme.FontSmallBold,
-                Size = new Size((int)(140 * scale), (int)(32 * scale)),
-                BackColor = UITheme.PrimaryLight,
-                ForeColor = UITheme.Primary,
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand,
-                UseMnemonic = false
-            };
-            btnChooseImg.FlatAppearance.BorderSize = 0;
-            btnChooseImg.Click += (s, e) =>
-            {
-                using OpenFileDialog ofd = new OpenFileDialog
-                {
-                    Filter = "Image Files|*.jpg;*.jpeg;*.png;*.bmp",
-                    Title = "Chọn ảnh check-in"
-                };
-                if (ofd.ShowDialog() == DialogResult.OK)
-                {
-                    try
-                    {
-                        selectedImagePath = ofd.FileName;
-                        lblPlaceholder.Visible = false;
-                        picPreview.Image = Image.FromFile(selectedImagePath);
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show("Không thể nạp file ảnh: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
-                }
-            };
-
-            Button btnClearImg = new Button
-            {
-                Text = "🗑️ Xóa ảnh",
-                Font = UITheme.FontSmallBold,
-                Size = new Size((int)(95 * scale), (int)(32 * scale)),
-                BackColor = Color.FromArgb(241, 245, 249),
-                ForeColor = UITheme.TextMuted,
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand,
-                UseMnemonic = false
-            };
-            btnClearImg.FlatAppearance.BorderSize = 0;
-            btnClearImg.Click += (s, e) =>
-            {
-                selectedImagePath = null;
-                picPreview.Image = null;
-                lblPlaceholder.Visible = true;
-            };
-
-            pnlImgBtns.Controls.Add(btnChooseImg);
-            pnlImgBtns.Controls.Add(btnClearImg);
-
-            // 3. Note
-            Label lblNote = new Label { Text = "Ghi chú buổi tập & Cảm nhận thể lực:", Font = UITheme.FontSmallBold, ForeColor = UITheme.TextDark, AutoSize = true, Margin = new Padding(0, (int)(4 * scale), 0, (int)(2 * scale)), UseMnemonic = false };
-            txtCheckInNote = new TextBox
-            {
-                Multiline = true,
-                Dock = DockStyle.Top,
-                Height = (int)(75 * scale),
-                Font = UITheme.FontRegular,
-                ScrollBars = ScrollBars.Vertical,
-                Text = "Hoàn thành buổi tập luyện tự do tại phòng gym."
-            };
-
-            // 4. Submit
-            Button btnSubmitCheckIn = new Button
-            {
-                Text = "🚀 GỬI YÊU CẦU ĐIỂM DANH CHECK-IN",
-                Font = UITheme.FontBold,
-                Height = (int)(42 * scale),
-                Dock = DockStyle.Top,
-                Margin = new Padding(0, (int)(8 * scale), 0, 0),
-                BackColor = Color.FromArgb(16, 185, 129), // Emerald
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand,
-                UseMnemonic = false
-            };
-            btnSubmitCheckIn.FlatAppearance.BorderSize = 0;
-            btnSubmitCheckIn.Click += (s, e) =>
-            {
-                int? ptId = (cboCheckInPT.SelectedItem as CheckInPtItem)?.Value;
-                string ptName = (cboCheckInPT.SelectedItem as CheckInPtItem)?.Text ?? "Cổng tự do";
-                string note = txtCheckInNote.Text.Trim();
-
-                bool ok = MemberService.Instance.SaveCheckIn(ptId, note, selectedImagePath);
-                if (ok)
-                {
-                    LoadCheckInHistory();
-                    RefreshStatSummary();
-                    MessageBox.Show(
-                        ptId.HasValue
-                            ? $"Đã gửi yêu cầu điểm danh thành công!\n{ptName} sẽ kiểm tra và phê duyệt buổi tập cho bạn."
-                            : "Điểm danh vào cửa thành công! Chúc bạn có buổi rèn luyện hiệu quả.",
-                        "Thông báo",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information
-                    );
-                }
-                else
-                {
-                    MessageBox.Show("Không thể lưu thông tin điểm danh vào cơ sở dữ liệu.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-            };
-
-            pnlForm.Controls.Add(lblPT);
-            pnlForm.Controls.Add(cboCheckInPT);
-            pnlForm.Controls.Add(lblPhoto);
-            pnlForm.Controls.Add(picPreview);
-            pnlForm.Controls.Add(pnlImgBtns);
-            pnlForm.Controls.Add(lblNote);
-            pnlForm.Controls.Add(txtCheckInNote);
-            pnlForm.Controls.Add(btnSubmitCheckIn);
-
-            card.Controls.Add(pnlForm);
-            card.Controls.Add(lblClock);
-            card.Controls.Add(lblTitle);
-
             return card;
         }
 
@@ -385,30 +190,432 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 Padding = new Padding((int)(18 * scale))
             };
 
+            // Top Bar: Title (Left) + Mode Switcher (Right)
+            Panel pnlTopBar = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = (int)Math.Round(42f * scale),
+                Padding = new Padding(0, 0, 0, (int)(6 * scale))
+            };
+
             Label lblTitle = new Label
             {
                 Text = "📜 LỊCH SỬ ĐIỂM DANH & PHÊ DUYỆT",
                 Font = UITheme.FontSection,
                 ForeColor = UITheme.TextDark,
-                Dock = DockStyle.Top,
-                Height = (int)(32 * scale),
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(0, (int)(6 * scale), 0, 0),
                 UseMnemonic = false
             };
 
+            FlowLayoutPanel pnlModeSwitcher = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                BackColor = Color.Transparent,
+                Padding = new Padding(0)
+            };
+
+            int btnW = (int)Math.Round(122f * scale);
+            int btnH = (int)Math.Round(34f * scale);
+
+            btnModeCalendar = new Button
+            {
+                Text = "📅 Dạng lịch",
+                Font = UITheme.FontSmallBold,
+                Size = new Size(btnW, btnH),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                BackColor = UITheme.Primary,
+                ForeColor = Color.White,
+                Margin = new Padding(0, 0, (int)(6 * scale), 0),
+                UseMnemonic = false
+            };
+            btnModeCalendar.FlatAppearance.BorderSize = 0;
+
+            btnModeExcel = new Button
+            {
+                Text = "📊 Dạng Excel",
+                Font = UITheme.FontSmallBold,
+                Size = new Size(btnW, btnH),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                BackColor = Color.FromArgb(241, 245, 249),
+                ForeColor = UITheme.TextRegular,
+                Margin = new Padding(0),
+                UseMnemonic = false
+            };
+            btnModeExcel.FlatAppearance.BorderSize = 0;
+
+            btnModeCalendar.Click += (s, e) => SwitchViewMode(true);
+            btnModeExcel.Click += (s, e) => SwitchViewMode(false);
+
+            pnlModeSwitcher.Controls.Add(btnModeCalendar);
+            pnlModeSwitcher.Controls.Add(btnModeExcel);
+
+            pnlTopBar.Controls.Add(lblTitle);
+            pnlTopBar.Controls.Add(pnlModeSwitcher);
+
+            // View Container
+            pnlViewContainer = new Panel { Dock = DockStyle.Fill };
+            EnableDoubleBuffer(pnlViewContainer);
+
+            pnlCalendarView = BuildCalendarView(scale);
+            pnlCalendarView.Dock = DockStyle.Fill;
+            EnableDoubleBuffer(pnlCalendarView);
+
+            pnlExcelView = BuildExcelView(scale);
+            pnlExcelView.Dock = DockStyle.Fill;
+            EnableDoubleBuffer(pnlExcelView);
+            pnlExcelView.Visible = false;
+
+            pnlViewContainer.Controls.Add(pnlExcelView);
+            pnlViewContainer.Controls.Add(pnlCalendarView);
+
+            card.Controls.Add(pnlViewContainer);
+            card.Controls.Add(pnlTopBar);
+
+            return card;
+        }
+
+        private Panel BuildCalendarView(float scale)
+        {
+            Panel pnl = new Panel { Dock = DockStyle.Fill };
+
+            // 1. Month Navigation & Legend Bar
+            Panel pnlMonthNav = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = (int)Math.Round(42f * scale),
+                Padding = new Padding(0, (int)(2 * scale), 0, (int)(4 * scale))
+            };
+
+            FlowLayoutPanel pnlNavLeft = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                BackColor = Color.Transparent
+            };
+
+            int navBtnH = (int)Math.Round(32f * scale);
+
+            Button btnPrev = new Button
+            {
+                Text = "◀ Tháng trước",
+                Font = UITheme.FontSmallBold,
+                Size = new Size((int)Math.Round(112f * scale), navBtnH),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                BackColor = Color.FromArgb(241, 245, 249),
+                ForeColor = UITheme.TextRegular,
+                Margin = new Padding(0, 0, (int)(6 * scale), 0),
+                UseMnemonic = false
+            };
+            btnPrev.FlatAppearance.BorderSize = 0;
+            btnPrev.Click += (s, e) =>
+            {
+                _currentMonth = _currentMonth.AddMonths(-1);
+                _selectedDate = null;
+                RenderCalendarMonth();
+            };
+
+            lblMonthYear = new Label
+            {
+                Text = $"Tháng {_currentMonth:MM / yyyy}",
+                Font = UITheme.FontSubtitle,
+                ForeColor = UITheme.Primary,
+                TextAlign = ContentAlignment.MiddleCenter,
+                AutoSize = false,
+                Size = new Size((int)Math.Round(165f * scale), navBtnH),
+                Margin = new Padding(0, 0, (int)(6 * scale), 0),
+                UseMnemonic = false
+            };
+
+            Button btnNext = new Button
+            {
+                Text = "Tháng sau ▶",
+                Font = UITheme.FontSmallBold,
+                Size = new Size((int)Math.Round(112f * scale), navBtnH),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                BackColor = Color.FromArgb(241, 245, 249),
+                ForeColor = UITheme.TextRegular,
+                Margin = new Padding(0, 0, (int)(8 * scale), 0),
+                UseMnemonic = false
+            };
+            btnNext.FlatAppearance.BorderSize = 0;
+            btnNext.Click += (s, e) =>
+            {
+                _currentMonth = _currentMonth.AddMonths(1);
+                _selectedDate = null;
+                RenderCalendarMonth();
+            };
+
+            Button btnToday = new Button
+            {
+                Text = "Hôm nay",
+                Font = UITheme.FontSmallBold,
+                Size = new Size((int)Math.Round(82f * scale), navBtnH),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                BackColor = UITheme.PrimaryLight,
+                ForeColor = UITheme.Primary,
+                Margin = new Padding(0),
+                UseMnemonic = false
+            };
+            btnToday.FlatAppearance.BorderSize = 0;
+            btnToday.Click += (s, e) =>
+            {
+                _currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+                _selectedDate = DateTime.Today;
+                RenderCalendarMonth();
+            };
+
+            pnlNavLeft.Controls.Add(btnPrev);
+            pnlNavLeft.Controls.Add(lblMonthYear);
+            pnlNavLeft.Controls.Add(btnNext);
+            pnlNavLeft.Controls.Add(btnToday);
+
+            FlowLayoutPanel pnlLegend = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                BackColor = Color.Transparent,
+                Padding = new Padding(0, (int)(5 * scale), 0, 0)
+            };
+
+            pnlLegend.Controls.Add(CreateLegendItem("Đã duyệt", UITheme.Success, scale));
+            pnlLegend.Controls.Add(CreateLegendItem("Chờ duyệt", UITheme.Warning, scale));
+            pnlLegend.Controls.Add(CreateLegendItem("Hôm nay", Color.FromArgb(234, 179, 8), scale));
+
+            pnlMonthNav.Controls.Add(pnlNavLeft);
+            pnlMonthNav.Controls.Add(pnlLegend);
+
+            // 2. Day-of-week Header
+            TableLayoutPanel pnlWeekDays = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = (int)Math.Round(30f * scale),
+                ColumnCount = 7,
+                RowCount = 1,
+                BackColor = Color.FromArgb(248, 250, 252)
+            };
+            EnableDoubleBuffer(pnlWeekDays);
+            for (int i = 0; i < 7; i++)
+                pnlWeekDays.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 7f));
+            pnlWeekDays.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+            string[] dayHeaders = { "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật" };
+            for (int i = 0; i < 7; i++)
+            {
+                Label lblDay = new Label
+                {
+                    Text = dayHeaders[i],
+                    Dock = DockStyle.Fill,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Font = UITheme.FontSmallBold,
+                    ForeColor = (i == 6) ? UITheme.Danger : UITheme.TextRegular,
+                    UseMnemonic = false
+                };
+                pnlWeekDays.Controls.Add(lblDay, i, 0);
+            }
+
+            // 3. Calendar 6x7 Grid (42 reusable cells)
+            pnlCalendarGrid = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 7,
+                RowCount = 6,
+                BackColor = Color.White,
+                CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
+            };
+            EnableDoubleBuffer(pnlCalendarGrid);
+
+            for (int i = 0; i < 7; i++)
+                pnlCalendarGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 7f));
+            for (int i = 0; i < 6; i++)
+                pnlCalendarGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 6f));
+
+            pnlCalendarGrid.SuspendLayout();
+
+            int dayNumH = (int)Math.Round(18f * scale);
+            int eventLblH = (int)Math.Round(19f * scale);
+
+            for (int row = 0; row < 6; row++)
+            {
+                for (int col = 0; col < 7; col++)
+                {
+                    Panel cellPanel = new Panel
+                    {
+                        Dock = DockStyle.Fill,
+                        BackColor = Color.White,
+                        Margin = new Padding(0),
+                        Padding = new Padding((int)(3 * scale))
+                    };
+                    EnableDoubleBuffer(cellPanel);
+
+                    Label lblDayNum = new Label
+                    {
+                        Text = "",
+                        Font = UITheme.FontSmallBold,
+                        ForeColor = (col == 6) ? UITheme.Danger : UITheme.TextDark,
+                        Dock = DockStyle.Top,
+                        Height = dayNumH,
+                        TextAlign = ContentAlignment.TopLeft,
+                        UseMnemonic = false
+                    };
+                    cellPanel.Controls.Add(lblDayNum);
+
+                    DayCellView cellView = new DayCellView
+                    {
+                        Panel = cellPanel,
+                        LblDayNum = lblDayNum
+                    };
+
+                    for (int evIdx = 2; evIdx >= 0; evIdx--)
+                    {
+                        Label lblEvent = new Label
+                        {
+                            Dock = DockStyle.Top,
+                            Height = eventLblH,
+                            AutoEllipsis = true,
+                            Margin = new Padding(0, 1, 0, 1),
+                            Padding = new Padding(3, 0, 3, 0),
+                            Font = new Font("Segoe UI", 7.8f, FontStyle.Bold),
+                            TextAlign = ContentAlignment.MiddleLeft,
+                            Visible = false,
+                            Cursor = Cursors.Hand,
+                            UseMnemonic = false
+                        };
+
+                        int capturedIndex = evIdx;
+                        lblEvent.Click += (s, e) =>
+                        {
+                            if (cellView.Date.HasValue)
+                            {
+                                SelectCalendarDate(cellView.Date.Value, cellView.DayCheckIns, capturedIndex);
+                            }
+                        };
+
+                        cellView.EventLabels[evIdx] = lblEvent;
+                        cellPanel.Controls.Add(lblEvent);
+                    }
+
+                    cellPanel.Click += (s, e) => HandleDayCellClick(cellView);
+                    lblDayNum.Click += (s, e) => HandleDayCellClick(cellView);
+
+                    _gridCells[row, col] = cellView;
+                    pnlCalendarGrid.Controls.Add(cellPanel, col, row);
+                }
+            }
+
+            pnlCalendarGrid.ResumeLayout(false);
+
+            // 4. Selected Day Detail Footer
+            Panel pnlDetail = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = (int)Math.Round(66f * scale),
+                BackColor = UITheme.PrimaryLight,
+                Padding = new Padding((int)(12 * scale), (int)(8 * scale), (int)(12 * scale), (int)(8 * scale))
+            };
+
+            lblSelectedDayDetail = new Label
+            {
+                Dock = DockStyle.Fill,
+                Text = "💡 Bấm vào một ngày trên lịch để xem chi tiết các lượt điểm danh và trạng thái phê duyệt.",
+                Font = UITheme.FontRegular,
+                ForeColor = UITheme.TextDark,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
+                UseMnemonic = false
+            };
+            pnlDetail.Controls.Add(lblSelectedDayDetail);
+
+            pnl.Controls.Add(pnlCalendarGrid);
+            pnl.Controls.Add(pnlDetail);
+            pnl.Controls.Add(pnlWeekDays);
+            pnl.Controls.Add(pnlMonthNav);
+
+            return pnl;
+        }
+
+        private Panel CreateLegendItem(string text, Color dotColor, float scale)
+        {
+            FlowLayoutPanel flow = new FlowLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                BackColor = Color.Transparent,
+                Margin = new Padding((int)(12 * scale), 0, 0, 0),
+                Padding = new Padding(0)
+            };
+
+            int dotSize = (int)Math.Round(10f * scale);
+            Panel dot = new Panel
+            {
+                Size = new Size(dotSize, dotSize),
+                BackColor = Color.Transparent,
+                Margin = new Padding(0, (int)(4 * scale), (int)(5 * scale), 0)
+            };
+            dot.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var brush = new SolidBrush(dotColor);
+                e.Graphics.FillEllipse(brush, 0, 0, dot.Width - 1, dot.Height - 1);
+            };
+
+            Label lbl = new Label
+            {
+                Text = text,
+                Font = UITheme.FontSmallBold,
+                ForeColor = UITheme.TextRegular,
+                AutoSize = true,
+                Margin = new Padding(0, (int)(1 * scale), 0, 0),
+                UseMnemonic = false
+            };
+
+            flow.Controls.Add(dot);
+            flow.Controls.Add(lbl);
+            return flow;
+        }
+
+        private Panel BuildExcelView(float scale)
+        {
+            Panel pnl = new Panel { Dock = DockStyle.Fill };
+
             dgvHistory = new DataGridView { Dock = DockStyle.Fill };
             UITheme.StyleDataGridView(dgvHistory);
+            dgvHistory.CellBorderStyle = DataGridViewCellBorderStyle.Single;
+            dgvHistory.GridColor = Color.FromArgb(226, 232, 240);
+            dgvHistory.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+            dgvHistory.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
+            dgvHistory.ReadOnly = true;
             dgvHistory.RowTemplate.Height = (int)Math.Round(36f * scale);
-            dgvHistory.ColumnHeadersHeight = (int)Math.Round(34f * scale);
+            dgvHistory.ColumnHeadersHeight = (int)Math.Round(36f * scale);
 
-            dgvHistory.Columns.Add(UITheme.CreateFillColumn("CheckInID", "Mã", 13f, 75));
-            dgvHistory.Columns.Add(UITheme.CreateFillColumn("Time", "Thời gian", 18f, 105));
-            dgvHistory.Columns.Add(UITheme.CreateFillColumn("PT", "Hình thức / HLV", 24f, 130));
-            dgvHistory.Columns.Add(UITheme.CreateFillColumn("Note", "Ghi chú buổi tập", 29f, 130));
-            dgvHistory.Columns.Add(UITheme.CreateFillColumn("Status", "Trạng thái", 16f, 95));
+            dgvHistory.Columns.Add(UITheme.CreateFillColumn("CheckInID", "Mã", 11f, 75));
+            dgvHistory.Columns.Add(UITheme.CreateFillColumn("Date", "Ngày", 13f, 95));
+            dgvHistory.Columns.Add(UITheme.CreateFillColumn("Time", "Giờ", 9f, 65));
+            dgvHistory.Columns.Add(UITheme.CreateFillColumn("Branch", "Chi nhánh", 15f, 110));
+            dgvHistory.Columns.Add(UITheme.CreateFillColumn("PT", "Hình thức / HLV", 19f, 130));
+            dgvHistory.Columns.Add(UITheme.CreateFillColumn("Note", "Ghi chú buổi tập", 21f, 130));
+            dgvHistory.Columns.Add(UITheme.CreateFillColumn("Status", "Trạng thái", 12f, 95));
 
             dgvHistory.CellFormatting += (s, e) =>
             {
-                if (dgvHistory.Columns[e.ColumnIndex].Name == "Status" && e.Value != null)
+                if (e.RowIndex < 0 || e.Value == null) return;
+                if (dgvHistory.Columns[e.ColumnIndex].Name == "Status")
                 {
                     string status = e.Value.ToString() ?? "";
                     if (status.Contains("Đã duyệt"))
@@ -424,51 +631,340 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 }
             };
 
-            card.Controls.Add(dgvHistory);
-            card.Controls.Add(lblTitle);
+            // Footer bar for Excel mode: Record summary + Export CSV/Excel button
+            Panel pnlFooter = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = (int)Math.Round(44f * scale),
+                Padding = new Padding(0, (int)(8 * scale), 0, 0)
+            };
 
-            return card;
+            lblExcelStats = new Label
+            {
+                Text = "Tổng số bản ghi: 0",
+                Font = UITheme.FontSmallBold,
+                ForeColor = UITheme.TextMuted,
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(0, (int)(6 * scale), 0, 0),
+                UseMnemonic = false
+            };
+
+            Button btnExportExcel = new Button
+            {
+                Text = "📥 Xuất file Excel (.csv)",
+                Font = UITheme.FontSmallBold,
+                Size = new Size((int)Math.Round(175f * scale), (int)Math.Round(34f * scale)),
+                Dock = DockStyle.Right,
+                BackColor = Color.FromArgb(22, 163, 74),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                UseMnemonic = false
+            };
+            btnExportExcel.FlatAppearance.BorderSize = 0;
+            btnExportExcel.Click += (s, e) => ExportHistoryToExcelCsv();
+
+            pnlFooter.Controls.Add(lblExcelStats);
+            pnlFooter.Controls.Add(btnExportExcel);
+
+            pnl.Controls.Add(dgvHistory);
+            pnl.Controls.Add(pnlFooter);
+            return pnl;
         }
 
-        private void LoadCheckInHistory()
+        private void SwitchViewMode(bool calendarMode)
+        {
+            _isCalendarMode = calendarMode;
+
+            pnlViewContainer.SuspendLayout();
+
+            if (_isCalendarMode)
+            {
+                pnlExcelView.Visible = false;
+                pnlCalendarView.Visible = true;
+                btnModeCalendar.BackColor = UITheme.Primary;
+                btnModeCalendar.ForeColor = Color.White;
+                btnModeExcel.BackColor = Color.FromArgb(241, 245, 249);
+                btnModeExcel.ForeColor = UITheme.TextRegular;
+                RenderCalendarMonth();
+            }
+            else
+            {
+                pnlCalendarView.Visible = false;
+                pnlExcelView.Visible = true;
+                btnModeExcel.BackColor = UITheme.Primary;
+                btnModeExcel.ForeColor = Color.White;
+                btnModeCalendar.BackColor = Color.FromArgb(241, 245, 249);
+                btnModeCalendar.ForeColor = UITheme.TextRegular;
+                RenderExcelTable();
+            }
+
+            pnlViewContainer.ResumeLayout(true);
+        }
+
+        private void LoadCheckInData()
+        {
+            try
+            {
+                _checkIns = MemberService.Instance.GetRecentCheckIns();
+            }
+            catch
+            {
+                _checkIns = new List<CheckIn>();
+            }
+        }
+
+        private void RenderExcelTable()
         {
             if (dgvHistory == null) return;
             dgvHistory.Rows.Clear();
 
+            if (_checkIns.Count > 0)
+            {
+                foreach (var c in _checkIns)
+                {
+                    dgvHistory.Rows.Add(
+                        $"#CK-{c.CheckInID:D3}",
+                        c.CheckInTime.ToString("dd/MM/yyyy"),
+                        c.CheckInTime.ToString("HH:mm"),
+                        c.Branch?.BranchName ?? "Chi nhánh mặc định",
+                        GetCheckInModeLabel(c),
+                        GetCheckInNote(c),
+                        GetStatusDisplay(c.Status)
+                    );
+                }
+            }
+            else
+            {
+                dgvHistory.Rows.Add("#--", "--", "--", "--", "Chưa có lượt điểm danh", "Chưa ghi nhận buổi tập nào", "--");
+            }
+
+            if (lblExcelStats != null)
+            {
+                int approved = _checkIns.Count(c => c.Status == "Approved");
+                int pending = _checkIns.Count(c => c.Status == "Pending");
+                lblExcelStats.Text = $"📊 Tổng: {_checkIns.Count} lượt điểm danh  |  ✅ Đã duyệt: {approved}  |  ⏳ Chờ duyệt: {pending}";
+            }
+        }
+
+        private void RenderCalendarMonth()
+        {
+            if (pnlCalendarGrid == null) return;
+
+            lblMonthYear.Text = $"Tháng {_currentMonth:MM / yyyy}";
+
+            DateTime firstDayOfMonth = new DateTime(_currentMonth.Year, _currentMonth.Month, 1);
+            int daysInMonth = DateTime.DaysInMonth(_currentMonth.Year, _currentMonth.Month);
+            int startCol = ((int)firstDayOfMonth.DayOfWeek + 6) % 7; // Monday = 0, Sunday = 6
+
+            var monthItems = _checkIns
+                .Where(c => c.CheckInTime.Year == _currentMonth.Year && c.CheckInTime.Month == _currentMonth.Month)
+                .OrderBy(c => c.CheckInTime)
+                .ToList();
+
+            int currentDay = 1;
+            DateTime today = DateTime.Today;
+
+            pnlCalendarGrid.SuspendLayout();
+
+            for (int row = 0; row < 6; row++)
+            {
+                for (int col = 0; col < 7; col++)
+                {
+                    var cell = _gridCells[row, col];
+                    if (cell == null) continue;
+
+                    if ((row == 0 && col < startCol) || (currentDay > daysInMonth))
+                    {
+                        cell.Date = null;
+                        cell.DayCheckIns.Clear();
+                        cell.LblDayNum.Text = "";
+                        cell.Panel.BackColor = Color.FromArgb(250, 250, 252);
+                        for (int i = 0; i < 3; i++)
+                            cell.EventLabels[i].Visible = false;
+                        continue;
+                    }
+
+                    DateTime cellDate = new DateTime(_currentMonth.Year, _currentMonth.Month, currentDay);
+                    var dayCheckIns = monthItems.Where(c => c.CheckInTime.Date == cellDate.Date).ToList();
+
+                    cell.Date = cellDate;
+                    cell.DayCheckIns = dayCheckIns;
+                    cell.LblDayNum.Text = currentDay.ToString();
+
+                    bool isToday = (cellDate.Date == today);
+                    bool isSelected = _selectedDate.HasValue && cellDate.Date == _selectedDate.Value.Date;
+
+                    if (isSelected)
+                        cell.Panel.BackColor = UITheme.PrimaryLight;
+                    else if (isToday)
+                        cell.Panel.BackColor = Color.FromArgb(254, 249, 195);
+                    else
+                        cell.Panel.BackColor = Color.White;
+
+                    cell.LblDayNum.Font = (isToday || isSelected) ? UITheme.FontBold : UITheme.FontSmallBold;
+                    cell.LblDayNum.ForeColor = (col == 6) ? UITheme.Danger : (isToday ? UITheme.PrimaryDark : UITheme.TextDark);
+
+                    for (int i = 0; i < 3; i++)
+                    {
+                        if (i < dayCheckIns.Count)
+                        {
+                            if (i == 2 && dayCheckIns.Count > 3)
+                            {
+                                cell.EventLabels[i].Text = $"+{dayCheckIns.Count - 2} lượt khác...";
+                                cell.EventLabels[i].BackColor = Color.FromArgb(241, 245, 249);
+                                cell.EventLabels[i].ForeColor = UITheme.TextMuted;
+                                cell.EventLabels[i].Visible = true;
+                            }
+                            else
+                            {
+                                var ci = dayCheckIns[i];
+                                bool isApproved = ci.Status == "Approved";
+                                bool isPending = ci.Status == "Pending";
+
+                                Color pillBg = isPending
+                                    ? UITheme.WarningLight
+                                    : (isApproved ? UITheme.SuccessLight : UITheme.PrimaryLight);
+                                Color pillText = isPending
+                                    ? Color.FromArgb(180, 83, 9)
+                                    : (isApproved ? UITheme.Success : UITheme.Primary);
+                                string icon = isPending ? "⏳" : (isApproved ? "✓" : "•");
+                                string shortMode = ci.PT != null ? $"PT {ci.PT.FullName}" : "Tự do";
+
+                                cell.EventLabels[i].Text = $"{icon} {ci.CheckInTime:HH:mm} · {shortMode}";
+                                cell.EventLabels[i].BackColor = pillBg;
+                                cell.EventLabels[i].ForeColor = pillText;
+                                cell.EventLabels[i].Visible = true;
+                            }
+                        }
+                        else
+                        {
+                            cell.EventLabels[i].Visible = false;
+                        }
+                    }
+
+                    currentDay++;
+                }
+            }
+
+            pnlCalendarGrid.ResumeLayout(true);
+
+            // Update footer summary for current month if no specific date selected
+            if (!_selectedDate.HasValue)
+            {
+                int monthApproved = monthItems.Count(c => c.Status == "Approved");
+                int monthPending = monthItems.Count(c => c.Status == "Pending");
+                lblSelectedDayDetail.Text = monthItems.Count > 0
+                    ? $"📅 Tháng {_currentMonth:MM/yyyy}: {monthItems.Count} lượt điểm danh (Đã duyệt: {monthApproved} | Chờ duyệt: {monthPending}). Bấm vào một ngày để xem chi tiết."
+                    : $"📅 Tháng {_currentMonth:MM/yyyy}: Chưa có lượt điểm danh nào. Bấm ◀ / ▶ để xem các tháng khác.";
+            }
+        }
+
+        private void HandleDayCellClick(DayCellView cellView)
+        {
+            if (!cellView.Date.HasValue) return;
+            SelectCalendarDate(cellView.Date.Value, cellView.DayCheckIns, 0);
+        }
+
+        private void SelectCalendarDate(DateTime date, List<CheckIn> dayCheckIns, int preferredIndex)
+        {
+            _selectedDate = date;
+            RenderCalendarMonth();
+
+            if (dayCheckIns.Count == 0)
+            {
+                lblSelectedDayDetail.Text = $"📅 Ngày {date:dd/MM/yyyy}: Không có lượt điểm danh nào.";
+                return;
+            }
+
+            int idx = Math.Min(preferredIndex, dayCheckIns.Count - 1);
+            var item = dayCheckIns[idx];
+            string statusIcon = item.Status == "Approved" ? "✅" : (item.Status == "Pending" ? "⏳" : "•");
+            string statusText = GetStatusDisplay(item.Status);
+            string branch = item.Branch?.BranchName ?? "Chi nhánh mặc định";
+            string extra = dayCheckIns.Count > 1 ? $"  (+{dayCheckIns.Count - 1} lượt khác trong ngày)" : "";
+
+            lblSelectedDayDetail.Text =
+                $"📅 Ngày {date:dd/MM/yyyy} lúc {item.CheckInTime:HH:mm} | Mã: #CK-{item.CheckInID:D3} | {GetCheckInModeLabel(item)} | Chi nhánh: {branch}{extra}\n" +
+                $"📝 Ghi chú: {GetCheckInNote(item)}  |  Trạng thái: {statusIcon} {statusText}";
+        }
+
+        private void ExportHistoryToExcelCsv()
+        {
+            if (_checkIns.Count == 0)
+            {
+                MessageBox.Show("Chưa có dữ liệu điểm danh để xuất file.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using SaveFileDialog sfd = new SaveFileDialog
+            {
+                Title = "Xuất nhật kí điểm danh ra file Excel",
+                Filter = "Excel CSV (*.csv)|*.csv",
+                FileName = $"NhatKiDiemDanh_{DateTime.Now:yyyyMMdd_HHmm}.csv"
+            };
+
+            if (sfd.ShowDialog() != DialogResult.OK) return;
+
             try
             {
-                var checkIns = MemberService.Instance.GetRecentCheckIns();
-                if (checkIns.Count > 0)
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("Mã,Ngày,Giờ,Chi nhánh,Hình thức / HLV,Ghi chú buổi tập,Trạng thái");
+                foreach (var c in _checkIns)
                 {
-                    foreach (var c in checkIns)
-                    {
-                        string code = $"#CK-{c.CheckInID:D3}";
-                        string timeStr = c.CheckInTime.ToString("dd/MM/yyyy HH:mm");
-                        string ptName = c.PT?.FullName ?? (c.PTID == null ? "Cổng tự do (Quẹt thẻ)" : "Quầy lễ tân");
-                        string note = !string.IsNullOrEmpty(c.Note) ? c.Note : "Check-in tập luyện";
-                        string status = c.Status == "Approved" ? "Đã duyệt" : (c.Status == "Pending" ? "Chờ duyệt" : c.Status);
-                        dgvHistory.Rows.Add(code, timeStr, ptName, note, status);
-                    }
+                    sb.AppendLine(string.Join(",",
+                        EscapeCsv($"#CK-{c.CheckInID:D3}"),
+                        EscapeCsv(c.CheckInTime.ToString("dd/MM/yyyy")),
+                        EscapeCsv(c.CheckInTime.ToString("HH:mm")),
+                        EscapeCsv(c.Branch?.BranchName ?? "Chi nhánh mặc định"),
+                        EscapeCsv(GetCheckInModeLabel(c)),
+                        EscapeCsv(GetCheckInNote(c)),
+                        EscapeCsv(GetStatusDisplay(c.Status))
+                    ));
                 }
-                else
-                {
-                    dgvHistory.Rows.Add("#--", "--", "Chưa có lượt điểm danh", "Hãy check-in khi đến phòng tập", "--");
-                }
+
+                // UTF-8 BOM để Microsoft Excel hiển thị đúng tiếng Việt có dấu
+                File.WriteAllText(sfd.FileName, sb.ToString(), new UTF8Encoding(true));
+                MessageBox.Show($"Đã xuất file thành công!\n{sfd.FileName}", "Xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
-            catch
+            catch (Exception ex)
             {
-                dgvHistory.Rows.Add("#--", "--", "Lỗi tải lịch sử check-in từ CSDL", "--", "--");
+                MessageBox.Show("Không thể xuất file: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private static string EscapeCsv(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "\"\"";
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        }
+
+        private static string GetCheckInModeLabel(CheckIn c)
+        {
+            return c.PT?.FullName != null
+                ? $"HLV {c.PT.FullName}"
+                : (c.PTID == null ? "Cổng tự do (Quẹt thẻ)" : "Quầy lễ tân");
+        }
+
+        private static string GetCheckInNote(CheckIn c)
+        {
+            return !string.IsNullOrEmpty(c.Note) ? c.Note : "Check-in tập luyện";
+        }
+
+        private static string GetStatusDisplay(string status)
+        {
+            return status == "Approved" ? "Đã duyệt" : (status == "Pending" ? "Chờ duyệt" : status);
         }
 
         private void RefreshStatSummary()
         {
             try
             {
-                var list = MemberService.Instance.GetRecentCheckIns();
-                int total = list.Count;
-                int approved = list.Count(c => c.Status == "Approved");
-                int pending = list.Count(c => c.Status == "Pending");
+                int total = _checkIns.Count;
+                int approved = _checkIns.Count(c => c.Status == "Approved");
+                int pending = _checkIns.Count(c => c.Status == "Pending");
                 int rate = total > 0 ? (int)Math.Round((double)approved / total * 100) : 100;
 
                 if (lblTotalVal != null) lblTotalVal.Text = $"{total} Buổi";
