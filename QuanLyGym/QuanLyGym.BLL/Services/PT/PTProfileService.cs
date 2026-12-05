@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using QuanLyGym.BLL.DTOs.PT;
+using QuanLyGym.BLL.Helpers;
 using QuanLyGym.BLL.Models;
 
 namespace QuanLyGym.BLL.Services.PT
@@ -56,7 +57,7 @@ namespace QuanLyGym.BLL.Services.PT
                         if (pt != null)
                         {
                             var extras = _store.LoadExtras(ptId);
-                            var schedules = db.Schedules.AsNoTracking().Where(s => s.PTID == ptId);
+                            var schedules = db.Schedules.AsNoTracking().Where(s => s.PTID == ptId).ToList();
                             var today = DateTime.Today;
                             string? email = string.IsNullOrWhiteSpace(pt.Email)
                                 ? db.Accounts.AsNoTracking().Where(a => a.AccountID == pt.AccountID).Select(a => a.Email).FirstOrDefault()
@@ -77,9 +78,9 @@ namespace QuanLyGym.BLL.Services.PT
                                 AvatarPath = extras.AvatarPath,
                                 BranchName = pt.Branch?.BranchName ?? "Titan Gym - Cơ sở chính",
                                 Status = pt.Status,
-                                MemberCount = schedules.Select(s => s.MemberID).Distinct().Count(),
-                                CompletedSessions = schedules.Count(s => s.Status == "Completed"),
-                                UpcomingSessions = schedules.Count(s => s.Status == "Approved" && s.TrainingDate >= today)
+                                MemberCount = schedules.Where(s => !PTScheduleStatus.IsCancelled(s.Status)).Select(s => s.MemberID).Distinct().Count(),
+                                CompletedSessions = schedules.Count(s => PTScheduleStatus.IsCompleted(s.Status)),
+                                UpcomingSessions = schedules.Count(s => PTScheduleStatus.IsApproved(s.Status) && s.TrainingDate.Date >= today)
                             };
                             return dto;
                         }
@@ -197,6 +198,7 @@ namespace QuanLyGym.BLL.Services.PT
 
                 _store.SaveExtras(ptId, extras);
 
+                bool savedToDb = false;
                 if (_store.IsDatabaseAvailable())
                 {
                     try
@@ -212,9 +214,15 @@ namespace QuanLyGym.BLL.Services.PT
                             pt.Specialization = spec;
                             pt.Experience = input.Experience;
                             db.SaveChanges();
+                            savedToDb = true;
                         }
                     }
                     catch { }
+                }
+
+                if (savedToDb)
+                {
+                    return GetProfile(ptId);
                 }
 
                 _store.InMemoryProfile.FullName = fullName;
@@ -226,10 +234,10 @@ namespace QuanLyGym.BLL.Services.PT
                 _store.InMemoryProfile.Bio = bio;
                 _store.InMemoryProfile.AvatarPath = extras.AvatarPath;
 
-                return _store.InMemoryProfile.Clone();
+                var memDto = _store.InMemoryProfile.Clone();
+                FillProfileStats(memDto);
+                return memDto;
             });
-
-            FillProfileStats(updated);
 
             _store.NotifyChanged();
             ProfileUpdated?.Invoke();
@@ -245,11 +253,17 @@ namespace QuanLyGym.BLL.Services.PT
                 var extras = _store.LoadExtras(ptId);
                 extras.AvatarPath = null;
                 _store.SaveExtras(ptId, extras);
-                _store.InMemoryProfile.AvatarPath = null;
-                return _store.InMemoryProfile.Clone();
-            });
 
-            FillProfileStats(updated);
+                if (_store.IsDatabaseAvailable())
+                {
+                    return GetProfile(ptId);
+                }
+
+                _store.InMemoryProfile.AvatarPath = null;
+                var memDto = _store.InMemoryProfile.Clone();
+                FillProfileStats(memDto);
+                return memDto;
+            });
 
             _store.NotifyChanged();
             ProfileUpdated?.Invoke();
@@ -266,11 +280,11 @@ namespace QuanLyGym.BLL.Services.PT
                 try
                 {
                     using var db = _store.CreateDbContext();
-                    var schedules = db.Schedules.AsNoTracking().Where(s => s.PTID == ptId);
+                    var schedules = db.Schedules.AsNoTracking().Where(s => s.PTID == ptId).ToList();
                     var today = DateTime.Today;
-                    dto.MemberCount = schedules.Select(s => s.MemberID).Distinct().Count();
-                    dto.CompletedSessions = schedules.Count(s => s.Status == "Completed");
-                    dto.UpcomingSessions = schedules.Count(s => s.Status == "Approved" && s.TrainingDate >= today);
+                    dto.MemberCount = schedules.Where(s => !PTScheduleStatus.IsCancelled(s.Status)).Select(s => s.MemberID).Distinct().Count();
+                    dto.CompletedSessions = schedules.Count(s => PTScheduleStatus.IsCompleted(s.Status));
+                    dto.UpcomingSessions = schedules.Count(s => PTScheduleStatus.IsApproved(s.Status) && s.TrainingDate.Date >= today);
                     return;
                 }
                 catch { }
