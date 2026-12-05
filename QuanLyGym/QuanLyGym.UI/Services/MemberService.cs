@@ -16,6 +16,29 @@ namespace QuanLyGym.UI.Services
         public int StreakDays { get; set; }
     }
 
+    public class GroupClassViewItem
+    {
+        public int ClassID { get; set; }
+        public string ClassName { get; set; } = string.Empty;
+        public string ClassType { get; set; } = string.Empty;
+        public int BranchID { get; set; }
+        public string BranchName { get; set; } = string.Empty;
+        public string RoomName { get; set; } = string.Empty;
+        public string PTName { get; set; } = string.Empty;
+        public string DayOfWeek { get; set; } = string.Empty;
+        public TimeSpan StartTime { get; set; }
+        public TimeSpan EndTime { get; set; }
+        public int MaxCapacity { get; set; }
+        public int EnrolledCount { get; set; }
+        public string Description { get; set; } = string.Empty;
+        public bool IsEnrolledByMe { get; set; }
+        public int? MyActiveEnrollmentID { get; set; }
+
+        public string TimeDisplay => $"{StartTime:hh\\:mm} - {EndTime:hh\\:mm}";
+        public int SlotsLeft => Math.Max(0, MaxCapacity - EnrolledCount);
+        public bool IsFull => EnrolledCount >= MaxCapacity;
+    }
+
     public class MemberService
     {
         private static MemberService? _instance;
@@ -771,6 +794,387 @@ namespace QuanLyGym.UI.Services
             catch (Exception ex)
             {
                 message = "Đã xảy ra lỗi khi gửi yêu cầu nâng cấp: " + ex.Message;
+                return false;
+            }
+        }
+
+        // =========================================================================
+        // ĐĂNG KÝ LỚP TẬP NHÓM (GROUP CLASSES)
+        // =========================================================================
+
+        public List<GroupClassViewItem> GetGroupClasses(int? branchId = null)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var query = db.Classes
+                    .Include(c => c.Branch)
+                    .Include(c => c.Room)
+                    .Include(c => c.PT)
+                    .Where(c => c.Status);
+
+                if (branchId.HasValue && branchId.Value > 0)
+                {
+                    query = query.Where(c => c.BranchID == branchId.Value);
+                }
+
+                var classes = query
+                    .OrderBy(c => c.BranchID)
+                    .ThenBy(c => c.StartTime)
+                    .ThenBy(c => c.ClassName)
+                    .ToList();
+
+                var classIds = classes.Select(c => c.ClassID).ToList();
+                var activeEnrollments = db.ClassEnrollments
+                    .Where(e => classIds.Contains(e.ClassID) && e.AttendanceStatus != "Cancelled")
+                    .ToList();
+
+                var result = new List<GroupClassViewItem>(classes.Count);
+                foreach (var c in classes)
+                {
+                    var classEnrolls = activeEnrollments.Where(e => e.ClassID == c.ClassID).ToList();
+                    int enrolledDistinctMembers = classEnrolls.Select(e => e.MemberID).Distinct().Count();
+                    var myEnroll = classEnrolls
+                        .Where(e => e.MemberID == CurrentMemberId)
+                        .OrderByDescending(e => e.EnrollmentDate)
+                        .FirstOrDefault();
+
+                    result.Add(new GroupClassViewItem
+                    {
+                        ClassID = c.ClassID,
+                        ClassName = c.ClassName,
+                        ClassType = c.ClassType,
+                        BranchID = c.BranchID,
+                        BranchName = c.Branch?.BranchName ?? "Chi nhánh",
+                        RoomName = c.Room?.RoomName ?? "Phòng tập",
+                        PTName = c.PT?.FullName ?? "Chưa phân công",
+                        DayOfWeek = c.DayOfWeek,
+                        StartTime = c.StartTime,
+                        EndTime = c.EndTime,
+                        MaxCapacity = c.MaxCapacity,
+                        EnrolledCount = enrolledDistinctMembers,
+                        Description = c.Description,
+                        IsEnrolledByMe = myEnroll != null,
+                        MyActiveEnrollmentID = myEnroll?.EnrollmentID
+                    });
+                }
+
+                return result;
+            }
+            catch
+            {
+                return new List<GroupClassViewItem>();
+            }
+        }
+
+        public List<ClassEnrollment> GetMyClassEnrollments()
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                return db.ClassEnrollments
+                    .Include(e => e.Class!)
+                        .ThenInclude(c => c.Branch)
+                    .Include(e => e.Class!)
+                        .ThenInclude(c => c.Room)
+                    .Include(e => e.Class!)
+                        .ThenInclude(c => c.PT)
+                    .Where(e => e.MemberID == CurrentMemberId)
+                    .OrderByDescending(e => e.EnrollmentDate)
+                    .ThenByDescending(e => e.EnrollmentID)
+                    .ToList();
+            }
+            catch
+            {
+                return new List<ClassEnrollment>();
+            }
+        }
+
+        public bool EnrollGroupClass(int classId, string note, out string message)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var cls = db.Classes
+                    .Include(c => c.Branch)
+                    .FirstOrDefault(c => c.ClassID == classId && c.Status);
+
+                if (cls == null)
+                {
+                    message = "Lớp tập nhóm không tồn tại hoặc đã ngừng mở.";
+                    return false;
+                }
+
+                bool alreadyEnrolled = db.ClassEnrollments.Any(e =>
+                    e.ClassID == classId &&
+                    e.MemberID == CurrentMemberId &&
+                    e.AttendanceStatus != "Cancelled");
+
+                if (alreadyEnrolled)
+                {
+                    message = $"Bạn đã đăng ký tham gia \"{cls.ClassName}\" trước đó rồi.";
+                    return false;
+                }
+
+                int currentMembers = db.ClassEnrollments
+                    .Where(e => e.ClassID == classId && e.AttendanceStatus != "Cancelled")
+                    .Select(e => e.MemberID)
+                    .Distinct()
+                    .Count();
+
+                if (currentMembers >= cls.MaxCapacity)
+                {
+                    message = $"Lớp \"{cls.ClassName}\" đã đủ sĩ số tối đa ({cls.MaxCapacity} học viên).";
+                    return false;
+                }
+
+                string cleanNote = string.IsNullOrWhiteSpace(note)
+                    ? "Hội viên đăng ký tham gia lớp tập nhóm"
+                    : note.Trim();
+                if (cleanNote.Length > 255) cleanNote = cleanNote.Substring(0, 255);
+
+                db.ClassEnrollments.Add(new ClassEnrollment
+                {
+                    ClassID = classId,
+                    MemberID = CurrentMemberId,
+                    EnrollmentDate = DateTime.Now,
+                    AttendanceStatus = "Attended",
+                    Note = cleanNote
+                });
+                db.SaveChanges();
+
+                message = $"Đăng ký thành công lớp \"{cls.ClassName}\" ({cls.DayOfWeek}, {cls.StartTime:hh\\:mm} - {cls.EndTime:hh\\:mm}) tại {cls.Branch?.BranchName}!";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                message = "Không thể đăng ký lớp tập nhóm: " + ex.Message;
+                return false;
+            }
+        }
+
+        public bool CancelClassEnrollment(int enrollmentId, out string message)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var enroll = db.ClassEnrollments
+                    .Include(e => e.Class)
+                    .FirstOrDefault(e => e.EnrollmentID == enrollmentId && e.MemberID == CurrentMemberId);
+
+                if (enroll == null)
+                {
+                    message = "Không tìm thấy lượt đăng ký lớp tập này.";
+                    return false;
+                }
+
+                if (enroll.AttendanceStatus == "Cancelled")
+                {
+                    message = "Lượt đăng ký này đã được hủy trước đó.";
+                    return false;
+                }
+
+                enroll.AttendanceStatus = "Cancelled";
+                if (string.IsNullOrWhiteSpace(enroll.Note) || !enroll.Note.Contains("hủy", StringComparison.OrdinalIgnoreCase))
+                {
+                    enroll.Note = "Hội viên đã hủy đăng ký lớp tập nhóm";
+                }
+                db.SaveChanges();
+
+                message = $"Đã hủy đăng ký lớp \"{enroll.Class?.ClassName}\" thành công.";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                message = "Không thể hủy đăng ký: " + ex.Message;
+                return false;
+            }
+        }
+
+        // =========================================================================
+        // BÁO HỎNG THIẾT BỊ & PHẢN ÁNH DỊCH VỤ (INCIDENTS)
+        // =========================================================================
+
+        public int GetCurrentAccountId()
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var member = db.Members.FirstOrDefault(m => m.MemberID == CurrentMemberId);
+                if (member != null && member.AccountID > 0)
+                    return member.AccountID;
+            }
+            catch { }
+
+            return QuanLyGym.UI.Helpers.UserSession.AccountID > 0 ? QuanLyGym.UI.Helpers.UserSession.AccountID : 7;
+        }
+
+        public List<Room> GetRoomsByBranch(int? branchId = null)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var query = db.Rooms.Include(r => r.Branch).Where(r => r.Status);
+                if (branchId.HasValue && branchId.Value > 0)
+                {
+                    query = query.Where(r => r.BranchID == branchId.Value);
+                }
+                return query.OrderBy(r => r.BranchID).ThenBy(r => r.RoomName).ToList();
+            }
+            catch
+            {
+                return new List<Room>();
+            }
+        }
+
+        public List<Equipment> GetEquipmentsByFilter(int? branchId = null, int? roomId = null)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var query = db.Equipments
+                    .Include(e => e.Room!)
+                        .ThenInclude(r => r.Branch)
+                    .AsQueryable();
+
+                if (roomId.HasValue && roomId.Value > 0)
+                {
+                    query = query.Where(e => e.RoomID == roomId.Value);
+                }
+                else if (branchId.HasValue && branchId.Value > 0)
+                {
+                    query = query.Where(e => e.Room != null && e.Room.BranchID == branchId.Value);
+                }
+
+                return query.OrderBy(e => e.EquipmentCode).ThenBy(e => e.EquipmentName).ToList();
+            }
+            catch
+            {
+                return new List<Equipment>();
+            }
+        }
+
+        public List<Incident> GetMyIncidents(string? categoryFilter = null)
+        {
+            try
+            {
+                int accountId = GetCurrentAccountId();
+                using var db = new AppDbContext();
+                var query = db.Incidents
+                    .Include(i => i.Equipment!)
+                        .ThenInclude(e => e.Room!)
+                            .ThenInclude(r => r.Branch)
+                    .Include(i => i.Branch)
+                    .Where(i => i.ReportedBy == accountId);
+
+                if (!string.IsNullOrWhiteSpace(categoryFilter) && categoryFilter != "All")
+                {
+                    query = query.Where(i => i.Category == categoryFilter);
+                }
+
+                return query
+                    .OrderByDescending(i => i.ReportDate)
+                    .ThenByDescending(i => i.IncidentID)
+                    .ToList();
+            }
+            catch
+            {
+                return new List<Incident>();
+            }
+        }
+
+        public bool SubmitEquipmentIncident(int branchId, int equipmentId, string description, out string message)
+        {
+            try
+            {
+                string cleanDesc = (description ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(cleanDesc))
+                {
+                    message = "Vui lòng nhập mô tả tình trạng hỏng hóc của thiết bị.";
+                    return false;
+                }
+                if (cleanDesc.Length > 500) cleanDesc = cleanDesc.Substring(0, 500);
+
+                using var db = new AppDbContext();
+                var eq = db.Equipments.Include(e => e.Room).FirstOrDefault(e => e.EquipmentID == equipmentId);
+                if (eq == null)
+                {
+                    message = "Thiết bị đã chọn không tồn tại trong hệ thống.";
+                    return false;
+                }
+
+                int resolvedBranchId = branchId > 0 ? branchId : (eq.Room?.BranchID ?? 1);
+                int accountId = GetCurrentAccountId();
+
+                db.Incidents.Add(new Incident
+                {
+                    EquipmentID = equipmentId,
+                    Category = "Equipment",
+                    ServiceTopic = null,
+                    BranchID = resolvedBranchId,
+                    Rating = null,
+                    ReportedBy = accountId,
+                    ReportDate = DateTime.Now,
+                    Description = cleanDesc,
+                    Status = "New",
+                    ResolvedDate = null,
+                    Note = string.Empty
+                });
+                db.SaveChanges();
+
+                message = $"Đã gửi báo hỏng cho thiết bị \"{eq.EquipmentName} ({eq.EquipmentCode})\" thành công!\nBan quản lý chi nhánh sẽ tiếp nhận và kiểm tra sớm nhất.";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                message = "Không thể gửi báo hỏng thiết bị: " + ex.Message;
+                return false;
+            }
+        }
+
+        public bool SubmitServiceFeedback(int branchId, string serviceTopic, int? rating, string description, out string message)
+        {
+            try
+            {
+                string cleanDesc = (description ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(cleanDesc))
+                {
+                    message = "Vui lòng nhập nội dung phản ánh dịch vụ.";
+                    return false;
+                }
+                if (cleanDesc.Length > 500) cleanDesc = cleanDesc.Substring(0, 500);
+
+                string cleanTopic = string.IsNullOrWhiteSpace(serviceTopic) ? "Góp ý khác" : serviceTopic.Trim();
+                if (cleanTopic.Length > 100) cleanTopic = cleanTopic.Substring(0, 100);
+
+                int? cleanRating = (rating.HasValue && rating.Value >= 1 && rating.Value <= 5) ? rating.Value : null;
+                int accountId = GetCurrentAccountId();
+
+                using var db = new AppDbContext();
+                var branch = db.Branches.Find(branchId);
+
+                db.Incidents.Add(new Incident
+                {
+                    EquipmentID = null,
+                    Category = "Service",
+                    ServiceTopic = cleanTopic,
+                    BranchID = branch?.BranchID ?? 1,
+                    Rating = cleanRating,
+                    ReportedBy = accountId,
+                    ReportDate = DateTime.Now,
+                    Description = cleanDesc,
+                    Status = "New",
+                    ResolvedDate = null,
+                    Note = string.Empty
+                });
+                db.SaveChanges();
+
+                message = $"Đã gửi phản ánh dịch vụ chủ đề \"{cleanTopic}\" tới {branch?.BranchName ?? "chi nhánh"} thành công!\nCảm ơn đóng góp của bạn giúp Titan Gym phục vụ tốt hơn.";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                message = "Không thể gửi phản ánh dịch vụ: " + ex.Message;
                 return false;
             }
         }
