@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using QuanLyGym.UI.Forms.Chat;
 using QuanLyGym.UI.Forms.Member.Views;
 using QuanLyGym.UI.Helpers;
 using QuanLyGym.UI.Utils;
@@ -31,6 +32,7 @@ namespace QuanLyGym.UI.Forms.Member
         // Cached Views
         private readonly Dictionary<string, UserControl> viewCache = new Dictionary<string, UserControl>();
         private string currentViewKey = "";
+        private frmChatbot? _chatbotForm;
 
         public frmMemberMain()
         {
@@ -235,7 +237,27 @@ namespace QuanLyGym.UI.Forms.Member
             navButtons.Add(btnNavProgress);
             navButtons.Add(btnNavProfile);
 
+            Button btnChatAI = new Button
+            {
+                Text = "🤖  Chat với AI",
+                Dock = DockStyle.Top,
+                Height = (int)Math.Round(46f * dpiScale),
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(56, 189, 248),
+                BackColor = Color.Transparent,
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding((int)(12 * dpiScale), 0, (int)(8 * dpiScale), 0),
+                Margin = new Padding(0, (int)(2 * dpiScale), 0, (int)(2 * dpiScale)),
+                UseMnemonic = false
+            };
+            btnChatAI.FlatAppearance.BorderSize = 0;
+            btnChatAI.FlatAppearance.MouseOverBackColor = UITheme.SidebarHover;
+            btnChatAI.Click += (s, e) => OpenChatbotForm();
+
             // Dock Top stack (thứ tự ngược để Dashboard nằm trên cùng)
+            pnlMenu.Controls.Add(btnChatAI);
             pnlMenu.Controls.Add(btnNavProfile);
             pnlMenu.Controls.Add(btnNavProgress);
             pnlMenu.Controls.Add(btnNavCheckIn);
@@ -320,6 +342,27 @@ namespace QuanLyGym.UI.Forms.Member
 
             btn.Click += (s, e) => NavigateTo(viewKey);
             return btn;
+        }
+
+        private void OpenChatbotForm()
+        {
+            if (_chatbotForm == null || _chatbotForm.IsDisposed)
+            {
+                _chatbotForm = new frmChatbot();
+            }
+
+            if (_chatbotForm.WindowState == FormWindowState.Minimized)
+            {
+                _chatbotForm.WindowState = FormWindowState.Normal;
+            }
+
+            if (!_chatbotForm.Visible)
+            {
+                _chatbotForm.Show(this);
+            }
+
+            _chatbotForm.BringToFront();
+            _chatbotForm.Activate();
         }
 
         private Panel CreateHeaderBar(float dpiScale)
