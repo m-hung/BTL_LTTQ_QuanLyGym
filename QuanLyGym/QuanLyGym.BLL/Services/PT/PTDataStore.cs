@@ -55,7 +55,7 @@ namespace QuanLyGym.BLL.Services.PT
 
         public bool IsDatabaseAvailable()
         {
-            if (_isDbAvailable.HasValue) return _isDbAvailable.Value;
+            if (_isDbAvailable == true) return true;
 
             try
             {
@@ -68,13 +68,13 @@ namespace QuanLyGym.BLL.Services.PT
                 using var conn = new Microsoft.Data.SqlClient.SqlConnection(connStr);
                 conn.Open();
                 _isDbAvailable = true;
+                return true;
             }
             catch
             {
                 _isDbAvailable = false;
+                return false;
             }
-
-            return _isDbAvailable.Value;
         }
 
         public AppDbContext CreateDbContext()

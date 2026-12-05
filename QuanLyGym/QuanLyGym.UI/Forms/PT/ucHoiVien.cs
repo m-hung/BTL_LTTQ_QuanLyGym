@@ -2,38 +2,56 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Windows.Forms;
+using QuanLyGym.BLL.DTOs.PT;
+using QuanLyGym.BLL.Services.PT;
 
 namespace QuanLyGym.UI.Forms.PT
 {
     public partial class ucHoiVien : UserControl
     {
-        public class PTTaughtMember
+        private static readonly Color[] AvatarPalette =
         {
-            public string MemberCode { get; set; } = "";
-            public string Initials { get; set; } = "";
-            public string FullName { get; set; } = "";
-            public string Phone { get; set; } = "";
-            public string PackageName { get; set; } = "";
-            public int SessionsTaughtByPT { get; set; } // Số buổi PT này đã kèm
-            public DateTime LastTrainingDate { get; set; } // Ngày tập gần nhất
-            public string Goal { get; set; } = "";
-            public Color AvatarColor { get; set; } = PTUITheme.PrimaryLime;
+            PTUITheme.PrimaryLime,
+            PTUITheme.Cyan,
+            Color.FromArgb(251, 146, 60),
+            Color.FromArgb(168, 85, 247),
+            Color.FromArgb(56, 189, 248),
+            Color.FromArgb(244, 114, 182)
+        };
+
+        private readonly PTMemberService _memberService = new PTMemberService();
+        private readonly int _ptId;
+        private List<PTMemberSummaryDto> _members = new List<PTMemberSummaryDto>();
+        private List<PTMemberSummaryDto> _currentGridMembers = new List<PTMemberSummaryDto>();
+        private List<PTMemberSummaryDto> _suggestionItems = new List<PTMemberSummaryDto>();
+        private bool _isGridView = false; // false: Cards, true: DataGridView (Excel)
+
+        private ListBox lstSearchSuggestions = null!;
+        private PTImeCompositionWatcher? _imeWatcher;
+        private string _liveSearchText = string.Empty;
+        private bool _suppressSearchTextChanged = false;
+
+        public event Action<string>? OnViewMemberHistoryRequested;
+        public event Action<int>? OnViewMemberHistoryByIdRequested;
+
+        public ucHoiVien() : this(1)
+        {
         }
 
-        private List<PTTaughtMember> _members = new List<PTTaughtMember>();
-        private bool _isGridView = false; // false: Cards, true: DataGridView (Excel)
-        public event Action<string>? OnViewMemberHistoryRequested;
-
-        public ucHoiVien()
+        public ucHoiVien(int ptId)
         {
+            _ptId = ptId > 0 ? ptId : 1;
             InitializeComponent();
             this.DoubleBuffered = true;
             this.ResizeRedraw = true;
             this.BackColor = PTUITheme.BgDark;
 
-            // Kích hoạt DoubleBuffered cho FlowLayoutPanel để triệt tiêu hiện tượng nhấp nháy khi co giãn cửa sổ
+            txtSearch.PlaceholderText = "Tìm theo tên, SĐT hoặc mã HV (VD: HV001)...";
+
             try
             {
                 typeof(FlowLayoutPanel).InvokeMember("DoubleBuffered",
@@ -42,9 +60,64 @@ namespace QuanLyGym.UI.Forms.PT
             }
             catch { }
 
-            InitData();
+            BuildSearchSuggestionsPopup();
             SetupGridColumns();
-            UpdateViewMode();
+            RefreshData();
+
+            _imeWatcher = new PTImeCompositionWatcher(txtSearch, liveText =>
+            {
+                if (_suppressSearchTextChanged) return;
+                _liveSearchText = liveText;
+                ApplyLiveSearch(_liveSearchText);
+            });
+
+            txtSearch.TextChanged += (s, e) =>
+            {
+                if (_suppressSearchTextChanged) return;
+                _liveSearchText = txtSearch.Text;
+                ApplyLiveSearch(_liveSearchText);
+            };
+            txtSearch.KeyUp += (s, e) =>
+            {
+                if (e.KeyCode != Keys.Up && e.KeyCode != Keys.Down && e.KeyCode != Keys.Enter && e.KeyCode != Keys.Escape)
+                {
+                    if (_imeWatcher?.IsComposing != true)
+                    {
+                        _liveSearchText = txtSearch.Text;
+                        UpdateSuggestionsDropdown(_liveSearchText);
+                    }
+                }
+            };
+            txtSearch.Enter += (s, e) =>
+            {
+                string current = string.IsNullOrEmpty(_liveSearchText) ? txtSearch.Text : _liveSearchText;
+                if (!string.IsNullOrWhiteSpace(current))
+                    UpdateSuggestionsDropdown(current);
+            };
+            txtSearch.MouseDown += (s, e) =>
+            {
+                string current = string.IsNullOrEmpty(_liveSearchText) ? txtSearch.Text : _liveSearchText;
+                if (!string.IsNullOrWhiteSpace(current))
+                    UpdateSuggestionsDropdown(current);
+            };
+            txtSearch.Leave += (s, e) =>
+            {
+                if (!IsDisposed)
+                {
+                    BeginInvoke(new Action(() =>
+                    {
+                        if (!IsDisposed && !lstSearchSuggestions.Focused && !txtSearch.Focused)
+                            HideSuggestions();
+                    }));
+                }
+            };
+
+            PTPortalSync.DataChanged += OnSharedDataChanged;
+            this.Disposed += (s, e) =>
+            {
+                PTPortalSync.DataChanged -= OnSharedDataChanged;
+                _imeWatcher?.ReleaseHandle();
+            };
 
             pnlCardsContainer.Resize += (s, e) =>
             {
@@ -59,151 +132,267 @@ namespace QuanLyGym.UI.Forms.PT
                 int rightButtonsWidth = btnViewGrid.Width + btnViewCards.Width + 24;
                 int maxSearchWidth = pnlFilterBar.ClientSize.Width - rightButtonsWidth - btnSearch.Width - 20;
                 if (maxSearchWidth < 140) maxSearchWidth = 140;
-                txtSearch.Width = Math.Min(336, maxSearchWidth);
+                txtSearch.Width = Math.Min(380, maxSearchWidth);
                 btnSearch.Location = new Point(txtSearch.Right + 8, btnSearch.Location.Y);
+                PositionSuggestionsPopup();
             };
+            this.Resize += (s, e) => PositionSuggestionsPopup();
         }
 
-        private void InitData()
+        private void BuildSearchSuggestionsPopup()
         {
-            // Danh sách hội viên đã từng được PT này dạy/xác nhận
-            _members = new List<PTTaughtMember>
+            lstSearchSuggestions = new ListBox
             {
-                new PTTaughtMember
+                Visible = false,
+                BackColor = Color.FromArgb(22, 26, 36),
+                ForeColor = PTUITheme.TextWhite,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
+                DrawMode = DrawMode.OwnerDrawFixed,
+                ItemHeight = 34,
+                IntegralHeight = false,
+                TabStop = false
+            };
+            lstSearchSuggestions.DrawItem += LstSearchSuggestions_DrawItem;
+            lstSearchSuggestions.MouseDown += (s, e) =>
+            {
+                int idx = lstSearchSuggestions.IndexFromPoint(e.Location);
+                if (idx >= 0 && idx < _suggestionItems.Count)
                 {
-                    MemberCode = "HV001",
-                    Initials = "DA",
-                    FullName = "Nguyễn Đức An",
-                    Phone = "0912.345.678",
-                    PackageName = "Tăng Cơ Hypertrophy",
-                    SessionsTaughtByPT = 8,
-                    LastTrainingDate = new DateTime(2026, 11, 4),
-                    Goal = "Tăng 3.5kg cơ bắp thân trên, chuẩn form Deadlift và tăng mức tạ.",
-                    AvatarColor = PTUITheme.PrimaryLime
-                },
-                new PTTaughtMember
-                {
-                    MemberCode = "HV002",
-                    Initials = "ML",
-                    FullName = "Phạm Mai Linh",
-                    Phone = "0988.765.432",
-                    PackageName = "Body Transformation Siết Mỡ",
-                    SessionsTaughtByPT = 6,
-                    LastTrainingDate = new DateTime(2026, 11, 2),
-                    Goal = "Giảm 4kg mỡ bụng dưới, săn chắc mông đùi và cải thiện thể lực cardio.",
-                    AvatarColor = PTUITheme.Cyan
-                },
-                new PTTaughtMember
-                {
-                    MemberCode = "HV003",
-                    Initials = "HN",
-                    FullName = "Lê Hoàng Nam",
-                    Phone = "0903.112.233",
-                    PackageName = "Sức Bền & Thể Lực",
-                    SessionsTaughtByPT = 12,
-                    LastTrainingDate = new DateTime(2026, 10, 30),
-                    Goal = "Chuẩn bị thể lực chạy bán Marathon 21km và tăng độ dẻo dai cơ gân kheo.",
-                    AvatarColor = Color.FromArgb(251, 146, 60)
-                },
-                new PTTaughtMember
-                {
-                    MemberCode = "HV004",
-                    Initials = "BT",
-                    FullName = "Đỗ Bảo Trâm",
-                    Phone = "0977.889.900",
-                    PackageName = "Tập Nữ Cơ Bản 1–1",
-                    SessionsTaughtByPT = 5,
-                    LastTrainingDate = new DateTime(2026, 10, 28),
-                    Goal = "Cải thiện tư thế lưng gù, mở rộng khớp vai và giảm mỡ bắp tay.",
-                    AvatarColor = Color.FromArgb(168, 85, 247)
-                },
-                new PTTaughtMember
-                {
-                    MemberCode = "HV005",
-                    Initials = "QH",
-                    FullName = "Trần Quốc Huy",
-                    Phone = "0934.556.677",
-                    PackageName = "Giảm Cân Cấp Tốc HIIT",
-                    SessionsTaughtByPT = 4,
-                    LastTrainingDate = new DateTime(2026, 10, 24),
-                    Goal = "Đốt mỡ toàn thân, tăng dung tích phổi và sức bền cơ tim.",
-                    AvatarColor = Color.FromArgb(56, 189, 248)
-                },
-                new PTTaughtMember
-                {
-                    MemberCode = "HV006",
-                    Initials = "TH",
-                    FullName = "Vũ Thị Hương",
-                    Phone = "0965.443.322",
-                    PackageName = "Dãn Cơ & Phục Hồi Chấn Thương",
-                    SessionsTaughtByPT = 7,
-                    LastTrainingDate = new DateTime(2026, 10, 20),
-                    Goal = "Giảm đau mỏi vùng thắt lưng L4-L5, dãn cơ đùi sau sau giờ làm việc văn phòng.",
-                    AvatarColor = Color.FromArgb(244, 114, 182)
+                    lstSearchSuggestions.SelectedIndex = idx;
+                    ConfirmSuggestionSelection();
                 }
             };
+            lstSearchSuggestions.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    ConfirmSuggestionSelection();
+                }
+                else if (e.KeyCode == Keys.Escape)
+                {
+                    HideSuggestions();
+                    txtSearch.Focus();
+                }
+            };
+
+            this.Controls.Add(lstSearchSuggestions);
+            lstSearchSuggestions.BringToFront();
+        }
+
+        private void PositionSuggestionsPopup()
+        {
+            if (lstSearchSuggestions == null || txtSearch == null || !txtSearch.IsHandleCreated) return;
+
+            int x = pnlContent.Left + pnlFilterBar.Left + txtSearch.Left;
+            int y = pnlContent.Top + pnlFilterBar.Top + txtSearch.Bottom + 2;
+            lstSearchSuggestions.Location = new Point(x, y);
+            lstSearchSuggestions.Width = txtSearch.Width;
+        }
+
+        private void ApplyLiveSearch(string keyword)
+        {
+            if (_isGridView) RenderGridView(keyword);
+            else RenderMemberCards(keyword);
+
+            UpdateSuggestionsDropdown(keyword);
+        }
+
+        private void UpdateSuggestionsDropdown(string? overrideKeyword = null)
+        {
+            if (_suppressSearchTextChanged) return;
+
+            string kw = (overrideKeyword ?? txtSearch.Text).Trim();
+            if (string.IsNullOrEmpty(kw))
+            {
+                HideSuggestions();
+                return;
+            }
+
+            _suggestionItems = GetFilteredMembers(kw).Take(6).ToList();
+            if (_suggestionItems.Count == 0)
+            {
+                HideSuggestions();
+                return;
+            }
+
+            lstSearchSuggestions.BeginUpdate();
+            lstSearchSuggestions.Items.Clear();
+            foreach (var item in _suggestionItems)
+            {
+                lstSearchSuggestions.Items.Add(item);
+            }
+            lstSearchSuggestions.EndUpdate();
+
+            PositionSuggestionsPopup();
+            lstSearchSuggestions.Height = Math.Min(210, _suggestionItems.Count * lstSearchSuggestions.ItemHeight + 4);
+            lstSearchSuggestions.Visible = true;
+            lstSearchSuggestions.BringToFront();
+        }
+
+        private void LstSearchSuggestions_DrawItem(object? sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= _suggestionItems.Count) return;
+
+            var item = _suggestionItems[e.Index];
+            bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+
+            using (var bg = new SolidBrush(selected ? Color.FromArgb(36, 46, 26) : Color.FromArgb(22, 26, 36)))
+            {
+                e.Graphics.FillRectangle(bg, e.Bounds);
+            }
+
+            string line = $"{item.MemberCode}  •  {item.FullName}  •  {(string.IsNullOrWhiteSpace(item.Phone) ? "--" : item.Phone)}";
+            Rectangle textRect = new Rectangle(e.Bounds.X + 10, e.Bounds.Y, e.Bounds.Width - 20, e.Bounds.Height);
+            TextRenderer.DrawText(
+                e.Graphics,
+                line,
+                selected ? PTUITheme.FontBold : PTUITheme.FontRegular,
+                textRect,
+                selected ? PTUITheme.PrimaryLime : PTUITheme.TextWhite,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+
+        private void ConfirmSuggestionSelection()
+        {
+            if (lstSearchSuggestions.SelectedIndex < 0 || lstSearchSuggestions.SelectedIndex >= _suggestionItems.Count)
+                return;
+
+            var selected = _suggestionItems[lstSearchSuggestions.SelectedIndex];
+            _suppressSearchTextChanged = true;
+            _liveSearchText = selected.FullName;
+            txtSearch.Text = selected.FullName;
+            _suppressSearchTextChanged = false;
+
+            HideSuggestions();
+            if (_isGridView) RenderGridView(selected.FullName);
+            else RenderMemberCards(selected.FullName);
+        }
+
+        private void HideSuggestions()
+        {
+            if (lstSearchSuggestions != null)
+            {
+                lstSearchSuggestions.Visible = false;
+                lstSearchSuggestions.ClearSelected();
+            }
+        }
+
+        private void OnSharedDataChanged()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(RefreshData));
+                return;
+            }
+            RefreshData();
+        }
+
+        public void RefreshData()
+        {
+            _members = _memberService.GetMembersByPT(_ptId);
+            UpdateViewMode();
+        }
+
+        private static Color GetAvatarColor(int colorIndex)
+        {
+            int idx = Math.Abs(colorIndex) % AvatarPalette.Length;
+            return AvatarPalette[idx];
+        }
+
+        private static string RemoveDiacritics(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+            string normalized = text.Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder(normalized.Length);
+            foreach (char c in normalized)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                    sb.Append(c);
+            }
+            return sb.ToString().Normalize(NormalizationForm.FormC).Replace('đ', 'd').Replace('Đ', 'D');
         }
 
         private void SetupGridColumns()
         {
             dgvMembers.Columns.Clear();
             dgvMembers.AutoGenerateColumns = false;
+            dgvMembers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvMembers.ScrollBars = ScrollBars.Vertical;
 
             dgvMembers.Columns.Add(new DataGridViewTextBoxColumn
             {
                 HeaderText = "MÃ HV",
                 DataPropertyName = "MemberCode",
-                Width = 100
+                FillWeight = 8f,
+                MinimumWidth = 60
             });
 
             dgvMembers.Columns.Add(new DataGridViewTextBoxColumn
             {
                 HeaderText = "HỌ VÀ TÊN",
                 DataPropertyName = "FullName",
-                Width = 200
+                FillWeight = 18f,
+                MinimumWidth = 125
             });
 
             dgvMembers.Columns.Add(new DataGridViewTextBoxColumn
             {
-                HeaderText = "SỐ ĐIỆN THOẠI",
+                HeaderText = "SĐT",
                 DataPropertyName = "Phone",
-                Width = 140
+                FillWeight = 12f,
+                MinimumWidth = 88
             });
 
             dgvMembers.Columns.Add(new DataGridViewTextBoxColumn
             {
                 HeaderText = "GÓI TẬP",
                 DataPropertyName = "PackageName",
-                Width = 220
+                FillWeight = 13f,
+                MinimumWidth = 82
             });
 
             dgvMembers.Columns.Add(new DataGridViewTextBoxColumn
             {
-                HeaderText = "SỐ BUỔI ĐÃ DẠY",
-                DataPropertyName = "SessionsTaughtByPTText",
-                Width = 150
+                HeaderText = "ĐÃ TẬP",
+                DataPropertyName = "SessionsTaughtText",
+                FillWeight = 8.5f,
+                MinimumWidth = 62
             });
 
             dgvMembers.Columns.Add(new DataGridViewTextBoxColumn
             {
-                HeaderText = "NGÀY TẬP GẦN NHẤT",
+                HeaderText = "CÒN LẠI",
+                DataPropertyName = "RemainingSessionsText",
+                FillWeight = 10f,
+                MinimumWidth = 72
+            });
+
+            dgvMembers.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "GẦN NHẤT",
                 DataPropertyName = "LastTrainingDateText",
-                Width = 180
+                FillWeight = 10.5f,
+                MinimumWidth = 78
             });
 
             dgvMembers.Columns.Add(new DataGridViewTextBoxColumn
             {
-                HeaderText = "MỤC TIÊU & GHI CHÚ",
+                HeaderText = "MỤC TIÊU",
                 DataPropertyName = "Goal",
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill
+                FillWeight = 15f,
+                MinimumWidth = 90
             });
 
             var btnCol = new DataGridViewButtonColumn
             {
                 HeaderText = "THAO TÁC",
-                Text = "Xem Hồ Sơ",
+                Text = "Xem InBody",
                 UseColumnTextForButtonValue = true,
-                Width = 130,
+                FillWeight = 11f,
+                MinimumWidth = 84,
                 FlatStyle = FlatStyle.Flat
             };
             btnCol.DefaultCellStyle.BackColor = PTUITheme.PrimaryLime;
@@ -215,28 +404,46 @@ namespace QuanLyGym.UI.Forms.PT
 
             dgvMembers.CellContentClick += (s, e) =>
             {
-                if (e.RowIndex >= 0 && e.ColumnIndex == dgvMembers.Columns.Count - 1)
+                if (e.RowIndex >= 0 && e.RowIndex < _currentGridMembers.Count && e.ColumnIndex == dgvMembers.Columns.Count - 1)
                 {
-                    string memberName = dgvMembers.Rows[e.RowIndex].Cells[1].Value?.ToString() ?? "";
-                    if (!string.IsNullOrEmpty(memberName))
-                    {
-                        OnViewMemberHistoryRequested?.Invoke(memberName);
-                    }
+                    var m = _currentGridMembers[e.RowIndex];
+                    TriggerViewMember(m);
                 }
             };
         }
 
-        private List<PTTaughtMember> GetFilteredMembers()
+        private void TriggerViewMember(PTMemberSummaryDto m)
         {
-            string keyword = txtSearch.Text.Trim().ToLower();
+            if (OnViewMemberHistoryByIdRequested != null)
+                OnViewMemberHistoryByIdRequested.Invoke(m.MemberID);
+            else
+                OnViewMemberHistoryRequested?.Invoke(m.FullName);
+        }
+
+        private List<PTMemberSummaryDto> GetFilteredMembers(string? overrideKeyword = null)
+        {
+            string raw = (overrideKeyword ?? (_imeWatcher?.IsComposing == true ? _liveSearchText : txtSearch.Text)).Trim();
+            if (string.IsNullOrEmpty(raw))
+            {
+                return _members
+                    .OrderByDescending(m => m.LastTrainingDate ?? DateTime.MinValue)
+                    .ThenBy(m => m.FullName)
+                    .ToList();
+            }
+
+            string kwLower = raw.ToLowerInvariant();
+            string kwNoSign = RemoveDiacritics(kwLower);
+            string kwDigits = kwLower.Replace(".", "").Replace(" ", "").Replace("-", "");
 
             return _members
-                .Where(m => string.IsNullOrEmpty(keyword) ||
-                            m.FullName.ToLower().Contains(keyword) ||
-                            m.Phone.Contains(keyword) ||
-                            m.MemberCode.ToLower().Contains(keyword) ||
-                            m.PackageName.ToLower().Contains(keyword))
-                .OrderByDescending(m => m.LastTrainingDate) // Sắp xếp theo thứ tự thời gian gần nhất
+                .Where(m =>
+                    m.FullName.ToLowerInvariant().Contains(kwLower) ||
+                    RemoveDiacritics(m.FullName.ToLowerInvariant()).Contains(kwNoSign) ||
+                    (!string.IsNullOrEmpty(kwDigits) && m.Phone.Replace(".", "").Replace(" ", "").Replace("-", "").Contains(kwDigits)) ||
+                    m.MemberCode.ToLowerInvariant().Contains(kwLower) ||
+                    m.PackageName.ToLowerInvariant().Contains(kwLower))
+                .OrderByDescending(m => m.LastTrainingDate ?? DateTime.MinValue)
+                .ThenBy(m => m.FullName)
                 .ToList();
         }
 
@@ -266,36 +473,67 @@ namespace QuanLyGym.UI.Forms.PT
             }
         }
 
-        private void RenderGridView()
+        private void RenderGridView(string? overrideKeyword = null)
         {
-            var list = GetFilteredMembers();
+            _currentGridMembers = GetFilteredMembers(overrideKeyword);
 
-            var displayList = list.Select(m => new
+            var displayList = _currentGridMembers.Select(m => new
             {
                 m.MemberCode,
                 m.FullName,
                 m.Phone,
                 m.PackageName,
-                SessionsTaughtByPTText = $"Đã dạy {m.SessionsTaughtByPT} buổi",
-                LastTrainingDateText = m.LastTrainingDate.ToString("dd/MM/yyyy"),
+                SessionsTaughtText = $"{m.SessionsTaughtByPT} buổi",
+                RemainingSessionsText = m.TotalPTSessions > 0
+                    ? $"{m.RemainingPTSessions}/{m.TotalPTSessions} buổi"
+                    : "Không giới hạn",
+                LastTrainingDateText = m.LastTrainingDate.HasValue
+                    ? m.LastTrainingDate.Value.ToString("dd/MM/yyyy")
+                    : "Chưa tập",
                 m.Goal
             }).ToList();
 
             dgvMembers.DataSource = displayList;
         }
 
-        private void RenderMemberCards()
+        private void RenderMemberCards(string? overrideKeyword = null)
         {
             if (pnlCardsContainer.ClientSize.Width <= 0) return;
 
-            var filtered = GetFilteredMembers();
+            var filtered = GetFilteredMembers(overrideKeyword);
 
             int vScrollW = SystemInformation.VerticalScrollBarWidth;
             int containerW = pnlCardsContainer.ClientSize.Width;
-
-            // Dự phòng chiều rộng thanh cuộn dọc để tránh tự động ngắt dòng
             int safeAvailableW = containerW - (pnlCardsContainer.VerticalScroll.Visible ? 4 : (vScrollW + 6));
             if (safeAvailableW < 280) safeAvailableW = 280;
+
+            pnlCardsContainer.SuspendLayout();
+
+            if (filtered.Count == 0)
+            {
+                pnlCardsContainer.Controls.Clear();
+                var emptyPanel = new Panel
+                {
+                    Width = Math.Max(320, safeAvailableW - 16),
+                    Height = 140,
+                    BackColor = PTUITheme.CardBg,
+                    Margin = new Padding(8, 12, 8, 8)
+                };
+                emptyPanel.Paint += (s, e) =>
+                {
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    Rectangle r = emptyPanel.ClientRectangle;
+                    PTUITheme.DrawCard(e.Graphics, new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), radius: 12);
+                    string msg = _members.Count == 0
+                        ? "Hiện chưa có hội viên nào có lịch tập với bạn trong hệ thống."
+                        : $"Không tìm thấy hội viên nào khớp với \"{txtSearch.Text.Trim()}\".";
+                    TextRenderer.DrawText(e.Graphics, msg, PTUITheme.FontBold, r, PTUITheme.TextMuted,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                };
+                pnlCardsContainer.Controls.Add(emptyPanel);
+                pnlCardsContainer.ResumeLayout(true);
+                return;
+            }
 
             int gap = 16;
             int columns;
@@ -304,65 +542,28 @@ namespace QuanLyGym.UI.Forms.PT
             else if (safeAvailableW >= 660) columns = 2;
             else columns = 1;
 
-            // Tính cardWidth với lề đối xứng gap/2 để dàn đều bề ngang
             int cardWidth = (safeAvailableW / columns) - gap;
             if (cardWidth < 280) cardWidth = 280;
 
-            pnlCardsContainer.SuspendLayout();
-
-            // Tái sử dụng control có sẵn để tối ưu hiệu năng khi thay đổi kích thước
-            bool canReuse = (pnlCardsContainer.Controls.Count == filtered.Count);
-            if (canReuse)
+            pnlCardsContainer.Controls.Clear();
+            foreach (var m in filtered)
             {
-                for (int i = 0; i < filtered.Count; i++)
-                {
-                    if (!(pnlCardsContainer.Controls[i] is Panel p && p.Tag == filtered[i]))
-                    {
-                        canReuse = false;
-                        break;
-                    }
-                }
-            }
-
-            if (canReuse)
-            {
-                for (int i = 0; i < filtered.Count; i++)
-                {
-                    if (pnlCardsContainer.Controls[i] is Panel card)
-                    {
-                        card.SuspendLayout();
-                        card.Width = cardWidth;
-                        card.Margin = new Padding(gap / 2, 0, gap / 2, gap);
-                        if (card.Controls.Count > 0 && card.Controls[0] is Button btn)
-                        {
-                            btn.Width = card.Width - 32;
-                            btn.Location = new Point(16, 202);
-                        }
-                        card.ResumeLayout();
-                        card.Invalidate();
-                    }
-                }
-            }
-            else
-            {
-                pnlCardsContainer.Controls.Clear();
-                foreach (var m in filtered)
-                {
-                    Panel card = CreateMemberCard(m, cardWidth, gap);
-                    pnlCardsContainer.Controls.Add(card);
-                }
+                Panel card = CreateMemberCard(m, cardWidth, gap);
+                pnlCardsContainer.Controls.Add(card);
             }
 
             pnlCardsContainer.ResumeLayout(true);
         }
 
-        private Panel CreateMemberCard(PTTaughtMember m, int cardWidth, int gap)
+        private Panel CreateMemberCard(PTMemberSummaryDto m, int cardWidth, int gap)
         {
+            Color avatarColor = GetAvatarColor(m.ColorIndex);
+
             var card = new PTUITheme.DoubleBufferedPanel
             {
                 Tag = m,
                 Width = cardWidth,
-                Height = 255,
+                Height = 258,
                 Margin = new Padding(gap / 2, 0, gap / 2, gap),
                 BackColor = PTUITheme.CardBg
             };
@@ -377,31 +578,31 @@ namespace QuanLyGym.UI.Forms.PT
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 Rectangle r = card.ClientRectangle;
 
-                // 1. Draw card container với hiệu ứng hover nhẹ
                 Color borderColor = isHovered ? PTUITheme.PrimaryLime : PTUITheme.CardBorder;
                 Color bgColor = isHovered ? Color.FromArgb(26, 30, 42) : PTUITheme.CardBg;
                 PTUITheme.DrawCard(g, new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), radius: 12, customBg: bgColor, customBorder: borderColor);
 
-                // 2. Avatar Box
+                // Avatar
                 Rectangle avRect = new Rectangle(16, 16, 44, 44);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(28, m.AvatarColor.R, m.AvatarColor.G, m.AvatarColor.B)))
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(28, avatarColor.R, avatarColor.G, avatarColor.B)))
                 {
                     PTUITheme.FillRoundedRectangle(g, b, avRect, 10);
                 }
-                using (Pen p = new Pen(Color.FromArgb(60, m.AvatarColor.R, m.AvatarColor.G, m.AvatarColor.B), 1.2f))
+                using (Pen p = new Pen(Color.FromArgb(60, avatarColor.R, avatarColor.G, avatarColor.B), 1.2f))
                 {
                     PTUITheme.DrawRoundedRectangle(g, p, avRect, 10);
                 }
-                TextRenderer.DrawText(g, m.Initials, PTUITheme.FontBold, avRect, m.AvatarColor,
+                TextRenderer.DrawText(g, m.Initials, PTUITheme.FontBold, avRect, avatarColor,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-                // 3. Phone Pill Badge (bên phải)
-                int phoneW = 92;
+                // Phone badge
+                int phoneW = 96;
                 int phoneX = card.Width - 16 - phoneW;
                 Rectangle phoneRect = new Rectangle(phoneX, 16, phoneW, 24);
-                PTUITheme.DrawBadge(g, m.Phone, phoneRect, Color.FromArgb(24, 28, 38), PTUITheme.TextMuted, PTUITheme.FontSmall, 6);
+                PTUITheme.DrawBadge(g, string.IsNullOrWhiteSpace(m.Phone) ? "--" : m.Phone, phoneRect,
+                    Color.FromArgb(24, 28, 38), PTUITheme.TextMuted, PTUITheme.FontSmall, 6);
 
-                // 4. Full Name & Member Code (vùng giữa avatar và phone badge)
+                // Name & Package
                 int textLeft = 68;
                 int textW = Math.Max(60, phoneX - textLeft - 8);
                 Rectangle nameRect = new Rectangle(textLeft, 14, textW, 22);
@@ -412,38 +613,49 @@ namespace QuanLyGym.UI.Forms.PT
                 TextRenderer.DrawText(g, $"{m.MemberCode}  •  {m.PackageName}", PTUITheme.FontSmall, pkgRect, PTUITheme.TextMuted,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-                // 5. Khối thông tin: Số buổi PT này đã kèm & Ngày tập gần nhất
-                Rectangle statsBox = new Rectangle(16, 68, card.Width - 32, 50);
+                // Stats Box: 3 cột (Đã tập | Còn lại | Gần nhất)
+                Rectangle statsBox = new Rectangle(16, 68, card.Width - 32, 52);
                 PTUITheme.DrawCard(g, statsBox, radius: 8, customBg: Color.FromArgb(20, 24, 34), customBorder: Color.FromArgb(36, 44, 60));
 
-                int halfW = (statsBox.Width - 2) / 2;
+                int colW = statsBox.Width / 3;
 
-                // Cột trái: Số buổi PT đã kèm
-                Rectangle leftStatRect = new Rectangle(statsBox.X + 8, statsBox.Y + 5, halfW - 10, 18);
-                TextRenderer.DrawText(g, "SỐ BUỔI ĐÃ KÈM", PTUITheme.FontSmall, leftStatRect, PTUITheme.TextMuted,
+                // Cột 1: Đã tập
+                TextRenderer.DrawText(g, "ĐÃ TẬP", PTUITheme.FontSmall,
+                    new Rectangle(statsBox.X + 8, statsBox.Y + 5, colW - 10, 17), PTUITheme.TextMuted,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, $"{m.SessionsTaughtByPT} buổi", PTUITheme.FontBold,
+                    new Rectangle(statsBox.X + 8, statsBox.Y + 24, colW - 10, 22), PTUITheme.PrimaryLime,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
-                Rectangle leftValRect = new Rectangle(statsBox.X + 8, statsBox.Y + 24, halfW - 10, 22);
-                TextRenderer.DrawText(g, $"{m.SessionsTaughtByPT} buổi", PTUITheme.FontBold, leftValRect, PTUITheme.PrimaryLime,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-
-                // Đường phân cách giữa 2 cột thông số
+                // Cột 2: Còn lại
+                int c2X = statsBox.X + colW;
                 using (Pen pDivider = new Pen(Color.FromArgb(38, 46, 62), 1f))
                 {
-                    g.DrawLine(pDivider, statsBox.X + halfW, statsBox.Y + 8, statsBox.X + halfW, statsBox.Bottom - 8);
+                    g.DrawLine(pDivider, c2X, statsBox.Y + 8, c2X, statsBox.Bottom - 8);
+                    g.DrawLine(pDivider, c2X + colW, statsBox.Y + 8, c2X + colW, statsBox.Bottom - 8);
                 }
 
-                // Cột phải: Ngày tập gần nhất
-                Rectangle rightStatRect = new Rectangle(statsBox.X + halfW + 10, statsBox.Y + 5, halfW - 14, 18);
-                TextRenderer.DrawText(g, "NGÀY TẬP GẦN NHẤT", PTUITheme.FontSmall, rightStatRect, PTUITheme.TextMuted,
+                string remainText = m.TotalPTSessions > 0 ? $"{m.RemainingPTSessions}/{m.TotalPTSessions}" : "--";
+                TextRenderer.DrawText(g, "GÓI CÒN", PTUITheme.FontSmall,
+                    new Rectangle(c2X + 8, statsBox.Y + 5, colW - 10, 17), PTUITheme.TextMuted,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, remainText, PTUITheme.FontBold,
+                    new Rectangle(c2X + 8, statsBox.Y + 24, colW - 10, 22),
+                    m.RemainingPTSessions > 0 ? Color.FromArgb(250, 204, 21) : PTUITheme.TextMuted,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
-                Rectangle rightValRect = new Rectangle(statsBox.X + halfW + 10, statsBox.Y + 24, halfW - 14, 22);
-                TextRenderer.DrawText(g, m.LastTrainingDate.ToString("dd/MM/yyyy"), PTUITheme.FontBold, rightValRect, PTUITheme.Cyan,
+                // Cột 3: Gần nhất
+                int c3X = statsBox.X + colW * 2;
+                string lastText = m.LastTrainingDate.HasValue ? m.LastTrainingDate.Value.ToString("dd/MM/yy") : "Chưa";
+                TextRenderer.DrawText(g, "GẦN NHẤT", PTUITheme.FontSmall,
+                    new Rectangle(c3X + 8, statsBox.Y + 5, statsBox.Right - c3X - 10, 17), PTUITheme.TextMuted,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, lastText, PTUITheme.FontBold,
+                    new Rectangle(c3X + 8, statsBox.Y + 24, statsBox.Right - c3X - 10, 22), PTUITheme.Cyan,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
-                // 6. Goal Box
-                Rectangle goalRect = new Rectangle(16, 126, card.Width - 32, 64);
+                // Goal Box
+                Rectangle goalRect = new Rectangle(16, 128, card.Width - 32, 64);
                 PTUITheme.DrawCard(g, goalRect, radius: 8, customBg: Color.FromArgb(18, 22, 30), customBorder: Color.FromArgb(32, 40, 56));
 
                 Rectangle goalTextRect = new Rectangle(goalRect.X + 10, goalRect.Y + 6, goalRect.Width - 20, goalRect.Height - 12);
@@ -454,10 +666,9 @@ namespace QuanLyGym.UI.Forms.PT
                 }
             };
 
-            // Button: Xem Hồ Sơ & Lịch Sử (chuyển sang tab InBody & Thể chất)
             Button btnView = new Button
             {
-                Text = "Xem Hồ Sơ & Lịch Sử",
+                Text = "Xem Hồ Sơ & Chỉ Số InBody",
                 Font = PTUITheme.FontSmallBold,
                 ForeColor = Color.Black,
                 BackColor = PTUITheme.PrimaryLime,
@@ -466,7 +677,7 @@ namespace QuanLyGym.UI.Forms.PT
                 UseMnemonic = false,
                 Height = 38,
                 Width = card.Width - 32,
-                Location = new Point(16, 202)
+                Location = new Point(16, 204)
             };
             btnView.FlatAppearance.BorderSize = 0;
             btnView.MouseEnter += (s, e) => { btnView.BackColor = PTUITheme.LimeHover; btnView.Invalidate(); };
@@ -482,10 +693,7 @@ namespace QuanLyGym.UI.Forms.PT
                 TextRenderer.DrawText(pe.Graphics, btnView.Text, btnView.Font, br, Color.Black,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             };
-            btnView.Click += (s, e) =>
-            {
-                OnViewMemberHistoryRequested?.Invoke(m.FullName);
-            };
+            btnView.Click += (s, e) => TriggerViewMember(m);
 
             card.Controls.Add(btnView);
             return card;
@@ -493,12 +701,42 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void btnSearch_Click(object sender, EventArgs e)
         {
-            if (_isGridView) RenderGridView();
-            else RenderMemberCards();
+            HideSuggestions();
+            string kw = _imeWatcher?.IsComposing == true ? _liveSearchText : txtSearch.Text;
+            if (_isGridView) RenderGridView(kw);
+            else RenderMemberCards(kw);
         }
 
         private void txtSearch_KeyDown(object sender, KeyEventArgs e)
         {
+            if (lstSearchSuggestions.Visible && _suggestionItems.Count > 0)
+            {
+                if (e.KeyCode == Keys.Down)
+                {
+                    e.SuppressKeyPress = true;
+                    lstSearchSuggestions.SelectedIndex = Math.Min(_suggestionItems.Count - 1, lstSearchSuggestions.SelectedIndex + 1);
+                    return;
+                }
+                if (e.KeyCode == Keys.Up)
+                {
+                    e.SuppressKeyPress = true;
+                    lstSearchSuggestions.SelectedIndex = Math.Max(0, lstSearchSuggestions.SelectedIndex - 1);
+                    return;
+                }
+                if (e.KeyCode == Keys.Escape)
+                {
+                    e.SuppressKeyPress = true;
+                    HideSuggestions();
+                    return;
+                }
+                if (e.KeyCode == Keys.Enter && lstSearchSuggestions.SelectedIndex >= 0)
+                {
+                    e.SuppressKeyPress = true;
+                    ConfirmSuggestionSelection();
+                    return;
+                }
+            }
+
             if (e.KeyCode == Keys.Enter)
             {
                 e.SuppressKeyPress = true;
