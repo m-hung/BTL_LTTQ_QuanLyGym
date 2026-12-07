@@ -66,7 +66,7 @@ namespace QuanLyGym.BLL.Services
             }
 
             // 6. Chào hỏi
-            if (lower.Contains("chào") || lower.Contains("hello") || lower.Contains("hi") || lower == "alo" || lower == "hey")
+            if (lower.Contains("chào") || lower.Contains("hello") || lower == "hi" || lower == "alo" || lower == "hey")
             {
                 return "Chào bạn! 👋 Tôi là Trợ lý AI kết nối trực tiếp với hệ thống dữ liệu QuanLyGym.\n" +
                        "Tôi có thể hỗ trợ bạn:\n" +
@@ -246,7 +246,7 @@ namespace QuanLyGym.BLL.Services
             // Pattern nhận diện cân nặng: "nặng 65kg", "nặng 65", "65 kg", "65.5kg"
             Match weightMatch = Regex.Match(
                 text, 
-                @"(?:nặng\s*)?(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|kí|cân)?", 
+                @"nặng\s*(\d{2,3}(?:[.,]\d{1,2})?)",
                 RegexOptions.IgnoreCase);
 
             // Tìm vị trí cân nặng không bị trùng với chiều cao
@@ -262,10 +262,15 @@ namespace QuanLyGym.BLL.Services
                 }
             }
 
+            if (!weight.HasValue && weightMatch.Success &&
+                double.TryParse(weightMatch.Groups[1].Value.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var explicitWeight)
+                && explicitWeight is >= 30 and <= 250)
+                weight = explicitWeight;
+
             // Fallback nếu người dùng gõ số liền: "bmi 170 65" hoặc "cao 170 nặng 65"
             if (!height.HasValue || !weight.HasValue)
             {
-                var numbers = Regex.Matches(text, @"\b(\d{2,3})\b")
+                var numbers = Regex.Matches(height.HasValue && heightMatch.Success ? text.Remove(heightMatch.Index, heightMatch.Length) : text, @"\b(\d{2,3})\b")
                     .Cast<Match>()
                     .Select(m => double.Parse(m.Value))
                     .ToList();

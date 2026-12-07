@@ -7,6 +7,7 @@ namespace QuanLyGym.DAL
     {
         public DbSet<Branch> Branches { get; set; }
         public DbSet<Account> Accounts { get; set; }
+        public DbSet<TrainingPlan> TrainingPlans { get; set; }
         public DbSet<Member> Members { get; set; }
         public DbSet<PT> PTs { get; set; }
         public DbSet<Staff> Staffs { get; set; }
