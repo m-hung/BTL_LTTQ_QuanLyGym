@@ -28,12 +28,6 @@ namespace QuanLyGym.UI.Forms.Member.Views
         private List<Incident> _allIncidents = new List<Incident>();
         private List<Incident> _filteredIncidents = new List<Incident>();
 
-        // Top Stat Labels
-        private Label lblTotalVal = null!;
-        private Label lblEquipVal = null!;
-        private Label lblServiceVal = null!;
-        private Label lblAckVal = null!;
-
         // Left Form Controls
         private Button btnTabEquipment = null!;
         private Button btnTabService = null!;
@@ -118,31 +112,13 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             float scale = Math.Max(1.0f, (float)this.DeviceDpi / 96f);
 
-            TableLayoutPanel pnlRoot = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                Padding = new Padding((int)(16 * scale), (int)(10 * scale), (int)(16 * scale), (int)(12 * scale)),
-                BackColor = UITheme.Background
-            };
-            pnlRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            pnlRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, (int)Math.Round(100f * scale)));
-            pnlRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-
-            // Row 0: Stat Summary
-            TableLayoutPanel pnlStats = CreateStatSummary(scale);
-            pnlStats.Dock = DockStyle.Fill;
-            pnlStats.Margin = new Padding(0, 0, 0, (int)(8 * scale));
-            pnlRoot.Controls.Add(pnlStats, 0, 0);
-
-            // Row 1: Two Columns (Left 42% Form, Right 58% History Table)
+            // Two Columns (Left 42% Form, Right 58% History Table)
             TableLayoutPanel pnlCols = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
                 RowCount = 1,
-                Padding = new Padding(0),
+                Padding = new Padding((int)(16 * scale), (int)(12 * scale), (int)(16 * scale), (int)(14 * scale)),
                 BackColor = UITheme.Background
             };
             pnlCols.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42f));
@@ -160,74 +136,8 @@ namespace QuanLyGym.UI.Forms.Member.Views
             pnlCols.Controls.Add(cardForm, 0, 0);
             pnlCols.Controls.Add(cardHistory, 1, 0);
 
-            pnlRoot.Controls.Add(pnlCols, 0, 1);
-            this.Controls.Add(pnlRoot);
+            this.Controls.Add(pnlCols);
             this.ResumeLayout(true);
-        }
-
-        private TableLayoutPanel CreateStatSummary(float scale)
-        {
-            TableLayoutPanel table = new TableLayoutPanel
-            {
-                ColumnCount = 4,
-                RowCount = 1,
-                Dock = DockStyle.Fill
-            };
-            for (int i = 0; i < 4; i++)
-                table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
-            table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-
-            table.Controls.Add(CreateStatPill("TỔNG ĐÃ GỬI", "0 Phiếu", UITheme.Primary, scale, out lblTotalVal), 0, 0);
-            table.Controls.Add(CreateStatPill("BÁO HỎNG THIẾT BỊ", "0 Phiếu", UITheme.Warning, scale, out lblEquipVal), 1, 0);
-            table.Controls.Add(CreateStatPill("PHẢN ÁNH DỊCH VỤ", "0 Phiếu", UITheme.Secondary, scale, out lblServiceVal), 2, 0);
-            table.Controls.Add(CreateStatPill("ĐÃ TIẾP NHẬN", "0 Phiếu", UITheme.Success, scale, out lblAckVal), 3, 0);
-
-            return table;
-        }
-
-        private RoundedPanel CreateStatPill(string label, string val, Color color, float scale, out Label outValLabel)
-        {
-            RoundedPanel card = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                CornerRadius = 10,
-                BackColor = UITheme.CardBg,
-                BorderColor = UITheme.Border,
-                Margin = new Padding((int)(4 * scale)),
-                Padding = new Padding((int)(12 * scale), (int)(10 * scale), (int)(12 * scale), (int)(8 * scale))
-            };
-
-            FlowLayoutPanel flow = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                BackColor = Color.Transparent
-            };
-
-            Label lbl = new Label
-            {
-                Text = label,
-                Font = UITheme.FontSmallBold,
-                ForeColor = UITheme.TextMuted,
-                AutoSize = true,
-                Margin = new Padding(0, 0, 0, (int)(3 * scale)),
-                UseMnemonic = false
-            };
-            outValLabel = new Label
-            {
-                Text = val,
-                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
-                ForeColor = color,
-                AutoSize = true,
-                Margin = new Padding(0),
-                UseMnemonic = false
-            };
-
-            flow.Controls.Add(lbl);
-            flow.Controls.Add(outValLabel);
-            card.Controls.Add(flow);
-            return card;
         }
 
         private RoundedPanel CreateFormCard(float scale)
@@ -1031,18 +941,6 @@ namespace QuanLyGym.UI.Forms.Member.Views
         private void LoadIncidentHistory()
         {
             _allIncidents = MemberService.Instance.GetMyIncidents();
-
-            // Update stat cards
-            int total = _allIncidents.Count;
-            int equipCount = _allIncidents.Count(i => i.Category == "Equipment");
-            int serviceCount = _allIncidents.Count(i => i.Category == "Service");
-            int ackCount = _allIncidents.Count(i => i.Status == "Acknowledged");
-
-            lblTotalVal.Text = $"{total} Phiếu";
-            lblEquipVal.Text = $"{equipCount} Phiếu";
-            lblServiceVal.Text = $"{serviceCount} Phiếu";
-            lblAckVal.Text = $"{ackCount} Phiếu";
-
             ApplyHistoryFilterAndBind();
         }
 
