@@ -37,16 +37,16 @@ namespace QuanLyGym.UI.Forms.Chat
             ucChatbotControl.Dock = System.Windows.Forms.DockStyle.Fill;
             ucChatbotControl.Location = new System.Drawing.Point(0, 0);
             ucChatbotControl.Name = "ucChatbotControl";
-            ucChatbotControl.Size = new System.Drawing.Size(700, 650);
+            ucChatbotControl.Size = new System.Drawing.Size(700, 560);
             ucChatbotControl.TabIndex = 0;
             // 
             // frmChatbot
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            ClientSize = new System.Drawing.Size(700, 650);
+            ClientSize = new System.Drawing.Size(700, 560);
             Controls.Add(ucChatbotControl);
-            MinimumSize = new System.Drawing.Size(520, 520);
+            MinimumSize = new System.Drawing.Size(520, 480);
             Name = "frmChatbot";
             StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             Text = "Gym AI Assistant - Trợ lý thông minh";

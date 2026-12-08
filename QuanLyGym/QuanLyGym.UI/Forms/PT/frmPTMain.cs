@@ -1,4 +1,4 @@
-﻿using QuanLyGym.UI.Helpers;
+using QuanLyGym.UI.Helpers;
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -32,6 +32,18 @@ namespace QuanLyGym.UI.Forms.PT
         public frmPTMain()
         {
             InitializeComponent();
+            var chatButton = new Button { Text = "Trợ lý AI", FlatStyle = FlatStyle.Flat, Size = new Size(96, btnNotificationBell.Height), Location = new Point(btnNotificationBell.Left - 104, btnNotificationBell.Top), Anchor = AnchorStyles.Top | AnchorStyles.Right, ForeColor = Color.White, BackColor = btnNotificationBell.BackColor };
+            chatButton.Click += (_, _) =>
+            {
+                var chat = OwnedForms.OfType<QuanLyGym.UI.Forms.Chat.frmChatbot>().FirstOrDefault();
+                if (chat == null) new QuanLyGym.UI.Forms.Chat.frmChatbot().Show(this);
+                else
+                {
+                    if (chat.WindowState == FormWindowState.Minimized) chat.WindowState = FormWindowState.Normal;
+                    chat.Activate();
+                }
+            };
+            pnlTopHeader.Controls.Add(chatButton);
             this.DoubleBuffered = true;
             this.StartPosition = FormStartPosition.CenterScreen;
             this.MinimumSize = new Size(1100, 680);

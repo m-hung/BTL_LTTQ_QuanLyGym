@@ -24,6 +24,8 @@ namespace QuanLyGym.UI.Forms.Admin
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
         private static readonly Color Blue = Color.FromArgb(59, 130, 246);
 
+        private readonly Button _btnPlans = new();
+        private AdminTrainingPlans? _plans;
         private readonly Button _btnNavQrCheckIn = new();
         private ucAdminQrCheckIn? _ucQrCheckIn;
         private Button? _activeNav;
@@ -398,6 +400,15 @@ namespace QuanLyGym.UI.Forms.Admin
                 _ucAccount.Visible = false;
             }
 
+            if (btn == _btnPlans)
+            {
+                if (_plans == null) { _plans = new AdminTrainingPlans { Dock = DockStyle.Fill }; Controls.Add(_plans); }
+                _plans.Visible = true;
+                _plans.BringToFront();
+                _plans.Reload();
+            }
+            else if (_plans != null) _plans.Visible = false;
+
             if (btn == _btnNavQrCheckIn)
             {
                 if (_ucQrCheckIn == null)
@@ -457,12 +468,29 @@ namespace QuanLyGym.UI.Forms.Admin
             ConfigureNavButton(btnNavPTSchedule, "btnNavPTSchedule", "📅  Lịch hẹn PT");
             ConfigureNavButton(btnNavAccount, "btnNavAccount", "🔑  Tài khoản");
 
+            ConfigureNavButton(_btnPlans, "btnTrainingPlans", "▤  Giáo án");
+            _btnPlans.Click += btnNav_Click;
+            flpNav.Controls.Add(_btnPlans);
+
             // Nút Check-in QR
             _btnNavQrCheckIn.TabIndex = btnNavAccount.TabIndex + 1;
             ConfigureNavButton(_btnNavQrCheckIn, "btnNavQrCheckIn", "▣  Check-in QR");
             _btnNavQrCheckIn.Click += btnNav_Click;
             flpNav.Controls.Add(_btnNavQrCheckIn);
 
+            var chatButton = new Button { TabIndex = _btnNavQrCheckIn.TabIndex + 1 };
+            ConfigureNavButton(chatButton, "btnChatAssistant", "✦  Trợ lý AI");
+            chatButton.Click += (_, _) =>
+            {
+                var chat = OwnedForms.OfType<QuanLyGym.UI.Forms.Chat.frmChatbot>().FirstOrDefault();
+                if (chat == null) new QuanLyGym.UI.Forms.Chat.frmChatbot().Show(this);
+                else
+                {
+                    if (chat.WindowState == FormWindowState.Minimized) chat.WindowState = FormWindowState.Normal;
+                    chat.Activate();
+                }
+            };
+            flpNav.Controls.Add(chatButton);
             // Đường viền phân cách thanh sidebar dọc & header
             pnlHeader.Paint += (s, ev) =>
             {

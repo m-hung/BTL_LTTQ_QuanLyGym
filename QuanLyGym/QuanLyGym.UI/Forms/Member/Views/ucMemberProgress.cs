@@ -903,6 +903,58 @@ namespace QuanLyGym.UI.Forms.Member.Views
             return Math.Abs(mouseX - pointX) <= Math.Max(28f, stepX / 2f) ? nearest : -1;
         }
 
+        private async void AnalyzeProgress_Click(object? sender, EventArgs e)
+        {
+            if (sender is not Button button) return;
+            var records = _historyDesc.Take(5).Reverse().ToArray();
+            const string title = "Phân tích tiến độ";
+            if (records.Length == 0)
+            {
+                MessageBox.Show(this, "Chưa có lần đo nào để phân tích.", title);
+                return;
+            }
+            var last = records[^1];
+            if (records.Length == 1)
+            {
+                MessageBox.Show(this, $"Mốc ban đầu ngày {last.RecordDate:dd/MM/yyyy}\nCân nặng {last.Weight:0.##} kg, khối lượng cơ {last.MuscleMass:0.##} kg, tỷ lệ mỡ {last.BodyFat:0.##}%.", title);
+                return;
+            }
+            var first = records[0];
+            string summary = $"{records.Length} lần đo từ {first.RecordDate:dd/MM/yyyy} đến {last.RecordDate:dd/MM/yyyy}\n" +
+                $"Cân nặng: {first.Weight:0.##} → {last.Weight:0.##} kg\n" +
+                $"Khối lượng cơ: {first.MuscleMass:0.##} → {last.MuscleMass:0.##} kg\n" +
+                $"Tỷ lệ mỡ: {first.BodyFat:0.##} → {last.BodyFat:0.##}%";
+            if (MessageBox.Show(this, summary + "\n\nGửi mức thay đổi của ba chỉ số giữa từng lần đo đến dịch vụ Trợ lý AI trực tuyến để phân tích?",
+                title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+
+            var changes = records.Zip(records.Skip(1), (a, b) => new[] {
+                b.Weight - a.Weight, b.MuscleMass - a.MuscleMass, b.BodyFat - a.BodyFat }).ToArray();
+            using var cancellation = new CancellationTokenSource();
+            void Cancel(object? _, EventArgs __) => cancellation.Cancel();
+            Disposed += Cancel;
+            button.Enabled = false;
+            button.Text = "Đang phân tích…";
+            try
+            {
+                var explanation = await QuanLyGym.BLL.Services.GeminiChatSession.ExplainProgressAsync(changes, cancellation.Token);
+                if (!IsDisposed) MessageBox.Show(this, summary + "\n\n" + explanation, title);
+            }
+            catch (Exception ex) when (!IsDisposed)
+            {
+                MessageBox.Show(this, $"Chưa nhận được phân tích. {ex.Message}", title);
+            }
+            catch (OperationCanceledException) when (IsDisposed) { }
+            finally
+            {
+                Disposed -= Cancel;
+                if (!IsDisposed)
+                {
+                    button.Text = "✨ AI Phân tích tiến độ";
+                    button.Enabled = true;
+                }
+            }
+        }
+
         private RoundedPanel CreateHistoryCard(float scale)
         {
             RoundedPanel card = new RoundedPanel
@@ -932,6 +984,10 @@ namespace QuanLyGym.UI.Forms.Member.Views
             };
 
             pnlHeader.Controls.Add(lblTitle);
+
+            var analyze = new Button { Text = "✨ AI Phân tích tiến độ", AutoSize = true, Dock = DockStyle.Right };
+            analyze.Click += AnalyzeProgress_Click;
+            pnlHeader.Controls.Add(analyze);
 
             // Compact Summary Comparison Banner
             Panel pnlSummary = new Panel
