@@ -54,6 +54,18 @@ namespace QuanLyGym.UI
                 return;
             }
 
+            if (args != null && args.Length > 0 && args[0] == "--test-groupclass")
+            {
+                RunAdminNavTest("btnNavGroupClass", "groupclass_management_view.png");
+                return;
+            }
+
+            if (args != null && args.Length > 0 && args[0] == "--test-attendance")
+            {
+                RunAdminNavTest("btnNavClassAttendance", "class_attendance_view.png");
+                return;
+            }
+
             while (true)
             {
                 if (!ShowLogin())
@@ -483,6 +495,51 @@ namespace QuanLyGym.UI
             catch (Exception ex)
             {
                 File.WriteAllText(Path.Combine(artifactDir, "err_room_outer.txt"), ex.ToString());
+            }
+        }
+
+        private static void RunAdminNavTest(string navButtonName, string outputFileName)
+        {
+            string artifactDir = @"C:\Users\nguye\.gemini\antigravity\brain\5a3d5ae3-f8cd-4657-8577-1cb0eb9d48bf";
+            try
+            {
+                UserSession.Role = UserSession.ROLE_ADMIN;
+                UserSession.FullName = "Nguyễn Quản Trị";
+                UserSession.AccountID = 1;
+
+                using var form = new frmAdminMain();
+                form.WindowState = FormWindowState.Maximized;
+                form.Shown += (s, e) =>
+                {
+                    var t = new System.Windows.Forms.Timer { Interval = 1200 };
+                    t.Tick += (ts, te) =>
+                    {
+                        try
+                        {
+                            t.Stop();
+                            var btn = form.Controls.Find(navButtonName, true).FirstOrDefault() as Button;
+                            btn?.PerformClick();
+                            form.Update();
+                            Application.DoEvents();
+
+                            using var bmp = new Bitmap(form.Width, form.Height);
+                            form.DrawToBitmap(bmp, new Rectangle(0, 0, form.Width, form.Height));
+                            bmp.Save(Path.Combine(artifactDir, outputFileName), ImageFormat.Png);
+                            form.Close();
+                        }
+                        catch (Exception ex)
+                        {
+                            File.WriteAllText(Path.Combine(artifactDir, $"err_{navButtonName}.txt"), ex.ToString());
+                            form.Close();
+                        }
+                    };
+                    t.Start();
+                };
+                Application.Run(form);
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(Path.Combine(artifactDir, $"err_{navButtonName}_outer.txt"), ex.ToString());
             }
         }
     }

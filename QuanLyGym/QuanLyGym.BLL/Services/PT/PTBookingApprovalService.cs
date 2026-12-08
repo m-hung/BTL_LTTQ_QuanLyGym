@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using QuanLyGym.BLL.DTOs.PT;
+using QuanLyGym.BLL.Helpers;
 using QuanLyGym.BLL.Models;
 
 namespace QuanLyGym.BLL.Services.PT
@@ -67,9 +68,11 @@ namespace QuanLyGym.BLL.Services.PT
                             .Include(s => s.Member)
                             .Include(s => s.Room)
                             .AsNoTracking()
-                            .Where(s => s.PTID == ptId && s.Status == "Approved")
+                            .Where(s => s.PTID == ptId)
                             .OrderBy(s => s.TrainingDate)
                             .ThenBy(s => s.StartTime)
+                            .ToList()
+                            .Where(s => PTScheduleStatus.IsApproved(s.Status))
                             .ToList();
 
                         return rows.Select((s, idx) => new BookingRequestDto
@@ -121,15 +124,17 @@ namespace QuanLyGym.BLL.Services.PT
                         if (booking == null)
                             return ServiceResult<BookingRequestDto>.Fail("Không tìm thấy ca tập hoặc bạn không có quyền duyệt.");
 
-                        if (booking.Status != "Pending")
+                        if (!PTScheduleStatus.IsPending(booking.Status))
                             return ServiceResult<BookingRequestDto>.Fail("Chỉ có thể duyệt các ca tập đang ở trạng thái chờ duyệt.");
 
-                        // Chống trùng lịch: Kiểm tra HLV đã có ca tập Approved nào giao nhau trong cùng ngày chưa
-                        bool hasConflict = db.Schedules.Any(s =>
-                            s.ScheduleID != scheduleId &&
-                            s.PTID == booking.PTID &&
-                            s.TrainingDate.Date == booking.TrainingDate.Date &&
-                            s.Status == "Approved" &&
+                        // Chống trùng lịch: Kiểm tra HLV đã có ca tập đã duyệt (Confirmed/Scheduled/Approved/Đã duyệt) nào giao nhau trong cùng ngày chưa
+                        var sameDaySchedules = db.Schedules
+                            .AsNoTracking()
+                            .Where(s => s.ScheduleID != scheduleId && s.PTID == booking.PTID && s.TrainingDate.Date == booking.TrainingDate.Date)
+                            .ToList();
+
+                        bool hasConflict = sameDaySchedules.Any(s =>
+                            PTScheduleStatus.IsApproved(s.Status) &&
                             s.StartTime < booking.EndTime &&
                             booking.StartTime < s.EndTime);
 
@@ -140,7 +145,7 @@ namespace QuanLyGym.BLL.Services.PT
                                 $"Bạn đã duyệt một ca dạy khác vào khung giờ {slot} ngày {booking.TrainingDate:dd/MM/yyyy} rồi. Không thể duyệt trùng.");
                         }
 
-                        booking.Status = "Approved";
+                        booking.Status = PTScheduleStatus.DbConfirmed;
                         db.SaveChanges();
 
                         var dto = MapEntityToDto(booking, 0);
@@ -211,10 +216,10 @@ namespace QuanLyGym.BLL.Services.PT
                         if (booking == null)
                             return ServiceResult<BookingRequestDto>.Fail("Không tìm thấy ca tập.");
 
-                        if (booking.Status != "Pending")
+                        if (!PTScheduleStatus.IsPending(booking.Status))
                             return ServiceResult<BookingRequestDto>.Fail("Chỉ có thể từ chối các yêu cầu đang ở trạng thái chờ duyệt.");
 
-                        booking.Status = "Cancelled";
+                        booking.Status = PTScheduleStatus.DbCancelled;
                         booking.Note = cleanReason;
                         db.SaveChanges();
 
@@ -261,9 +266,11 @@ namespace QuanLyGym.BLL.Services.PT
                             .Include(s => s.Member)
                             .Include(s => s.Room)
                             .AsNoTracking()
-                            .Where(s => s.PTID == ptId && s.Status == "Pending")
+                            .Where(s => s.PTID == ptId)
                             .OrderBy(s => s.TrainingDate)
                             .ThenBy(s => s.StartTime)
+                            .ToList()
+                            .Where(s => PTScheduleStatus.IsPending(s.Status))
                             .ToList();
 
                         return rows.Select((s, idx) => MapEntityToDto(s, idx)).ToList();

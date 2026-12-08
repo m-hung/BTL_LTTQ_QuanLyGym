@@ -224,14 +224,36 @@ namespace QuanLyGym.BLL.Services
                 .Select(g => new { RoomID = g.Key, Count = g.Count() })
                 .ToDictionary(x => x.RoomID, x => x.Count);
 
+            // Đọc danh sách lớp học thực tế từ bảng Classes
+            Dictionary<int, List<string>> dbClassesByRoom = new();
+            try
+            {
+                GroupClassService.Instance.EnsureInitialized();
+                dbClassesByRoom = db.Classes
+                    .AsNoTracking()
+                    .Where(c => c.Status)
+                    .Select(c => new { c.RoomID, c.ClassName })
+                    .ToList()
+                    .GroupBy(c => c.RoomID)
+                    .ToDictionary(g => g.Key, g => g.Select(x => x.ClassName).ToList());
+            }
+            catch
+            {
+                // Fallback về map tĩnh nếu bảng Classes chưa khởi tạo
+            }
+
             var result = new List<RoomDto>();
             foreach (var r in rooms)
             {
                 int eqCount = eqCounts.TryGetValue(r.RoomID, out int c) ? c : 0;
 
-                // Lấy danh sách lớp học tương ứng
+                // Ưu tiên lấy lớp học từ bảng Classes trong Database, fallback về map nếu rỗng
                 var classes = new List<string>();
-                if (_roomClassesMap.TryGetValue(r.RoomName, out var clsList))
+                if (dbClassesByRoom.TryGetValue(r.RoomID, out var dbClsList) && dbClsList.Count > 0)
+                {
+                    classes.AddRange(dbClsList);
+                }
+                else if (_roomClassesMap.TryGetValue(r.RoomName, out var clsList))
                 {
                     classes.AddRange(clsList);
                 }
@@ -266,15 +288,24 @@ namespace QuanLyGym.BLL.Services
         }
 
         /// <summary>
-        /// Lấy thống kê KPI phòng tập
+        /// Lấy thống kê KPI phòng tập (hỗ trợ lọc theo chi nhánh)
         /// </summary>
-        public RoomSummaryDto GetSummary()
+        public RoomSummaryDto GetSummary(int? branchId = null)
         {
             EnsureInitialRooms();
 
             using var db = new AppDbContext();
-            var rooms = db.Rooms.AsNoTracking().ToList();
-            int totalEquipments = db.Equipments.Count();
+            var roomQuery = db.Rooms.AsNoTracking().AsQueryable();
+            if (branchId.HasValue && branchId.Value > 0)
+            {
+                roomQuery = roomQuery.Where(r => r.BranchID == branchId.Value);
+            }
+
+            var rooms = roomQuery.ToList();
+            var roomIds = rooms.Select(r => r.RoomID).ToList();
+            int totalEquipments = branchId.HasValue && branchId.Value > 0
+                ? db.Equipments.Count(e => roomIds.Contains(e.RoomID))
+                : db.Equipments.Count();
 
             return new RoomSummaryDto
             {

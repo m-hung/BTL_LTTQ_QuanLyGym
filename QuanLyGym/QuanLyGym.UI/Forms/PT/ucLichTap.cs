@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
+using QuanLyGym.BLL.DTOs.PT;
+using QuanLyGym.BLL.Services.PT;
 
 namespace QuanLyGym.UI.Forms.PT
 {
@@ -11,9 +14,10 @@ namespace QuanLyGym.UI.Forms.PT
     {
         public class Session1On1
         {
-            public int SessionId { get; set; }
-            public int WeekOffset { get; set; } = 0; // 0 = Tuần 45 (hiện tại), +1 = Tuần 46, -1 = Tuần 44...
-            public int DayIndex { get; set; } // 1: Thứ 2, 2: Thứ 3, 3: Thứ 4, 4: Thứ 5, 5: Thứ 6, 6: Thứ 7
+            public int ScheduleID { get; set; }
+            public int MemberID { get; set; }
+            public DateTime TrainingDate { get; set; }
+            public int DayIndex { get; set; } // 1: Thứ 2 .. 7: Chủ Nhật
             public int SlotIndex { get; set; } // 0: 07:00, 1: 09:00, 2: 14:00, 3: 17:00
             public string MemberInitials { get; set; } = "";
             public string MemberName { get; set; } = "";
@@ -24,40 +28,214 @@ namespace QuanLyGym.UI.Forms.PT
             public string TimeText => $"{StartTime:hh\\:mm} – {EndTime:hh\\:mm}";
             public string DayName { get; set; } = "";
             public string Location { get; set; } = "";
+            public string TrainingType { get; set; } = "";
+            public string Note { get; set; } = "";
             public string[] Exercises { get; set; } = Array.Empty<string>();
             public bool IsToday { get; set; }
             public bool IsUrgent { get; set; }
-            public string StatusBadge { get; set; } = "Sắp tới giờ";
+            public bool IsCompleted { get; set; }
+            public bool IsPending { get; set; }
+            public string StatusBadge { get; set; } = "ĐÃ ĐẶT";
         }
 
-        // Lưu trữ lịch tập theo tuần offset (-1: Tuần 44, 0: Tuần 45, 1: Tuần 46, ...)
-        private Dictionary<int, List<Session1On1>> _weekSchedules = new Dictionary<int, List<Session1On1>>();
+        private readonly PTScheduleService _scheduleService = new PTScheduleService();
+        private readonly int _ptId;
+
+        private List<Session1On1> _currentWeekSessions = new List<Session1On1>();
+        private PTWeekTopStatsDto _currentTopStats = new PTWeekTopStatsDto();
         private Session1On1? _selectedSession;
         private Session1On1? _hoveredSession;
 
-        // Trạng thái hiển thị: false = Theo Tuần, true = Theo Ngày
         private bool _isDayView = false;
-        private int _currentWeekOffset = 0; // 0 = Tuần 45 (hiện tại), +1: tuần sau, -1: tuần trước
+        private int _currentWeekOffset = 0; // 0 = Tuần hiện tại thực tế (DateTime.Today)
 
-        // Vùng hit-test khi người dùng click chuột
-        private Dictionary<Rectangle, Session1On1> _weekSessionRects = new Dictionary<Rectangle, Session1On1>();
-        private Dictionary<Rectangle, Session1On1?> _daySessionRects = new Dictionary<Rectangle, Session1On1?>();
+        private readonly Dictionary<Rectangle, Session1On1> _weekSessionRects = new Dictionary<Rectangle, Session1On1>();
+        private readonly Dictionary<Rectangle, Session1On1?> _daySessionRects = new Dictionary<Rectangle, Session1On1?>();
 
-        public ucLichTap()
+        public ucLichTap() : this(1)
         {
+        }
+
+        public ucLichTap(int ptId)
+        {
+            _ptId = ptId > 0 ? ptId : 1;
             InitializeComponent();
             this.DoubleBuffered = true;
             this.ResizeRedraw = true;
             this.BackColor = PTUITheme.BgDark;
 
-            InitSampleData();
             SetupCalendarHeader();
             SetupScheduleGrid();
             SetupRightPanel();
+            RefreshData();
 
-            // Tự động co giãn layout các cột theo kích thước cửa sổ
+            PTPortalSync.DataChanged += OnSharedDataChanged;
+            this.Disposed += (s, e) => PTPortalSync.DataChanged -= OnSharedDataChanged;
+
             pnlContent.Resize += (s, e) => UpdateResponsiveLayout();
             this.Load += (s, e) => UpdateResponsiveLayout();
+        }
+
+        private void OnSharedDataChanged()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(RefreshData));
+                return;
+            }
+            RefreshData();
+        }
+
+        private static DateTime GetMondayOfWeek(DateTime date)
+        {
+            int diff = (7 + (date.DayOfWeek - DayOfWeek.Monday)) % 7;
+            return date.Date.AddDays(-diff);
+        }
+
+        private DateTime GetCurrentWeekMonday()
+        {
+            return GetMondayOfWeek(DateTime.Today).AddDays(_currentWeekOffset * 7);
+        }
+
+        private static int GetDayIndex(DateTime date)
+        {
+            return date.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)date.DayOfWeek;
+        }
+
+        private static string GetVietnameseDayName(DateTime date)
+        {
+            return date.DayOfWeek switch
+            {
+                DayOfWeek.Monday => "Thứ 2",
+                DayOfWeek.Tuesday => "Thứ 3",
+                DayOfWeek.Wednesday => "Thứ 4",
+                DayOfWeek.Thursday => "Thứ 5",
+                DayOfWeek.Friday => "Thứ 6",
+                DayOfWeek.Saturday => "Thứ 7",
+                _ => "Chủ Nhật"
+            };
+        }
+
+        private static int MapStartTimeToSlotIndex(TimeSpan startTime)
+        {
+            if (startTime < new TimeSpan(9, 0, 0)) return 0;   // Sáng sớm (07:00 – 08:59)
+            if (startTime < new TimeSpan(13, 0, 0)) return 1;  // Sáng muộn (09:00 – 12:59)
+            if (startTime < new TimeSpan(16, 30, 0)) return 2; // Chiều (13:00 – 16:29)
+            return 3;                                          // Tối (16:30 trở đi)
+        }
+
+        public void RefreshData()
+        {
+            int? prevSelectedId = _selectedSession?.ScheduleID;
+
+            DateTime monday = GetCurrentWeekMonday();
+            LayoutCalendarHeaderControls();
+
+            // Tải KPI thực tế từ DB
+            _currentTopStats = _scheduleService.GetTopStats(_ptId, monday);
+            topStats?.SetStats(_currentTopStats);
+
+            // Tải danh sách lịch trong tuần từ DB
+            var dtos = _scheduleService.GetWeekSchedules(_ptId, monday);
+            DateTime now = DateTime.Now;
+
+            _currentWeekSessions = dtos.Select(d =>
+            {
+                DateTime sStart = d.TrainingDate.Date + d.StartTime;
+                DateTime sEnd = d.TrainingDate.Date + d.EndTime;
+                bool isToday = d.TrainingDate.Date == DateTime.Today;
+
+                string badge;
+                bool isUrgent = false;
+                if (d.IsCompleted)
+                {
+                    badge = "HOÀN THÀNH";
+                }
+                else if (d.IsPending)
+                {
+                    badge = "CHỜ DUYỆT";
+                    isUrgent = true;
+                }
+                else if (now >= sStart && now <= sEnd)
+                {
+                    badge = "ĐANG TẬP";
+                    isUrgent = true;
+                }
+                else if (isToday && sStart > now && (sStart - now).TotalMinutes <= 90)
+                {
+                    badge = "SẮP TỚI GIỜ";
+                    isUrgent = true;
+                }
+                else if (isToday)
+                {
+                    badge = "HÔM NAY";
+                }
+                else if (sEnd < now)
+                {
+                    badge = "CHƯA ĐIỂM DANH";
+                }
+                else
+                {
+                    badge = "ĐÃ DUYỆT";
+                }
+
+                var exLines = new List<string> { $"• Nội dung: {d.TrainingType}" };
+                if (!string.IsNullOrWhiteSpace(d.Note))
+                {
+                    exLines.Add($"• Ghi chú: {d.Note}");
+                }
+                else
+                {
+                    exLines.Add("• Ghi chú: Chưa có ghi chú thêm cho buổi tập này.");
+                }
+                if (!string.IsNullOrWhiteSpace(d.Phone))
+                {
+                    exLines.Add($"• Liên hệ HV: {d.Phone}");
+                }
+
+                return new Session1On1
+                {
+                    ScheduleID = d.ScheduleID,
+                    MemberID = d.MemberID,
+                    TrainingDate = d.TrainingDate.Date,
+                    DayIndex = GetDayIndex(d.TrainingDate),
+                    SlotIndex = MapStartTimeToSlotIndex(d.StartTime),
+                    MemberInitials = d.MemberInitials,
+                    MemberName = d.MemberName,
+                    MemberCode = d.MemberCode,
+                    ProgressText = d.ProgressText,
+                    StartTime = d.StartTime,
+                    EndTime = d.EndTime,
+                    DayName = GetVietnameseDayName(d.TrainingDate),
+                    Location = d.RoomName,
+                    TrainingType = d.TrainingType,
+                    Note = d.Note,
+                    Exercises = exLines.ToArray(),
+                    IsToday = isToday,
+                    IsUrgent = isUrgent,
+                    IsCompleted = d.IsCompleted,
+                    IsPending = d.IsPending,
+                    StatusBadge = badge
+                };
+            }).ToList();
+
+            // Giữ lại buổi tập đang chọn nếu vẫn nằm trong tuần, nếu không chọn buổi phù hợp nhất
+            _selectedSession = prevSelectedId.HasValue
+                ? _currentWeekSessions.FirstOrDefault(s => s.ScheduleID == prevSelectedId.Value)
+                : null;
+
+            if (_selectedSession == null)
+            {
+                _selectedSession = _currentWeekSessions.FirstOrDefault(s => s.IsToday && !s.IsCompleted)
+                    ?? _currentWeekSessions.FirstOrDefault(s => s.IsToday)
+                    ?? _currentWeekSessions.FirstOrDefault(s => !s.IsCompleted)
+                    ?? _currentWeekSessions.FirstOrDefault();
+            }
+
+            UpdateTodaySessionsButtons();
+            pnlScheduleGrid.Invalidate();
+            pnlRightDetails.Invalidate();
         }
 
         private void UpdateResponsiveLayout()
@@ -65,890 +243,43 @@ namespace QuanLyGym.UI.Forms.PT
             int totalW = pnlContent.ClientSize.Width;
             if (totalW <= 0) return;
 
-            // Co giãn chiều rộng panel chi tiết bên phải theo kích thước cửa sổ
-            int rightW = 360;
-            if (totalW >= 1350)
-                rightW = 390;
-            else if (totalW >= 1150)
-                rightW = 360;
-            else
-                rightW = 345;
-
+            int rightW = totalW >= 1280 ? 375 : (totalW >= 1020 ? 345 : 310);
             if (pnlRightContainer.Width != rightW)
             {
                 pnlRightContainer.Width = rightW;
             }
+            LayoutCalendarHeaderControls();
         }
 
-        public List<Session1On1> GetSessionsForWeek(int weekOffset)
+        private void LayoutCalendarHeaderControls()
         {
-            if (!_weekSchedules.TryGetValue(weekOffset, out var list))
-            {
-                list = GenerateDynamicScheduleForWeek(weekOffset);
-                _weekSchedules[weekOffset] = list;
-            }
+            if (pnlCalendarHeader == null || lblWeekRange == null) return;
+            int headerW = pnlCalendarHeader.ClientSize.Width;
+            if (headerW <= 0) return;
 
-            RefreshSessionsLiveStatus();
-            return list;
-        }
+            btnDayView.Location = new Point(headerW - btnDayView.Width, 8);
+            btnWeekView.Location = new Point(btnDayView.Left - btnWeekView.Width - 6, 8);
 
-        public void RefreshSessionsLiveStatus()
-        {
-            DateTime now = DateTime.Now;
+            DateTime monday = GetCurrentWeekMonday();
+            DateTime sunday = monday.AddDays(6);
+            int weekNumber = ISOWeek.GetWeekOfYear(monday);
 
-            foreach (var kvp in _weekSchedules)
-            {
-                int weekOffset = kvp.Key;
-                DateTime monday = new DateTime(2026, 11, 2).AddDays(weekOffset * 7);
+            string fullText = $"{monday:dd/MM/yyyy} – {sunday:dd/MM/yyyy} (Tuần {weekNumber})";
+            string compactText = $"{monday:dd/MM} – {sunday:dd/MM/yy} (T{weekNumber})";
 
-                foreach (var s in kvp.Value)
-                {
-                    DateTime sDate = monday.AddDays(s.DayIndex - 1);
-                    DateTime sStart = sDate.Date + s.StartTime;
-                    DateTime sEnd = sDate.Date + s.EndTime;
-
-                    if (weekOffset < 0 || sEnd <= now)
-                    {
-                        s.StatusBadge = "HOÀN THÀNH";
-                        s.IsUrgent = false;
-                    }
-                    else if (now >= sStart && now <= sEnd)
-                    {
-                        s.StatusBadge = "ĐANG TẬP";
-                        s.IsUrgent = true;
-                    }
-                    else if (sDate.Date == now.Date)
-                    {
-                        TimeSpan diff = sStart - now;
-                        if (diff.TotalMinutes <= 90 && diff.TotalMinutes > 0)
-                        {
-                            s.StatusBadge = "SẮP TỚI GIỜ";
-                            s.IsUrgent = true;
-                        }
-                        else
-                        {
-                            s.StatusBadge = "CHỜ TẬP";
-                            s.IsUrgent = false;
-                        }
-                    }
-                    else
-                    {
-                        s.StatusBadge = "ĐÃ ĐẶT";
-                        s.IsUrgent = false;
-                    }
-                }
-            }
-        }
-
-        public DateTime GetDateForSession(Session1On1 session)
-        {
-            DateTime monday = new DateTime(2026, 11, 2).AddDays(session.WeekOffset * 7);
-            return monday.AddDays(session.DayIndex - 1);
-        }
-
-        private void UpdateTopStatsForWeek(int weekOffset)
-        {
-            if (topStats == null) return;
-
-            if (weekOffset == 0)
-            {
-                topStats.SetWeekStats(0, "24", "28.5");
-            }
-            else if (weekOffset == 1)
-            {
-                topStats.SetWeekStats(1, "26", "31.0");
-            }
-            else if (weekOffset == -1)
-            {
-                topStats.SetWeekStats(-1, "22", "26.0");
-            }
-            else
-            {
-                int count = 20 + Math.Abs(weekOffset * 3) % 8;
-                double hours = 24.0 + (count - 20) * 1.5;
-                topStats.SetWeekStats(weekOffset, count.ToString(), hours.ToString("F1"));
-            }
-        }
-
-        private void InitSampleData()
-        {
-            // 1. TUẦN 45 (Tuần hiện tại: 02/11/2026 – 08/11/2026, Hôm nay là Thứ 5, 05/11/2026)
-            var week45 = new List<Session1On1>
-            {
-                // Thứ 2 (02/11)
-                new Session1On1
-                {
-                    SessionId = 1,
-                    WeekOffset = 0,
-                    DayIndex = 1, // Thứ 2
-                    SlotIndex = 0,
-                    MemberInitials = "DA",
-                    MemberName = "Nguyễn Đức An",
-                    MemberCode = "HV001",
-                    ProgressText = "Tiến độ: 17 / 36 Buổi",
-                    StartTime = new TimeSpan(7, 0, 0),
-                    EndTime = new TimeSpan(8, 30, 0),
-                    DayName = "Thứ 2",
-                    Location = "Zone A - Khu Tạ Tự Do (Free-weight)",
-                    Exercises = new string[]
-                    {
-                        "1. Barbell Flat Bench Press: 4 sets x 8 reps (65kg)",
-                        "2. Incline DB Press: 3 sets x 12 reps",
-                        "3. Cable Tricep Pushdown: 4 sets x 15 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                },
-                new Session1On1
-                {
-                    SessionId = 2,
-                    WeekOffset = 0,
-                    DayIndex = 1, // Thứ 2
-                    SlotIndex = 3,
-                    MemberInitials = "ML",
-                    MemberName = "Phạm Mai Linh",
-                    MemberCode = "HV002",
-                    ProgressText = "Tiến độ: 14 / 30 Buổi",
-                    StartTime = new TimeSpan(17, 0, 0),
-                    EndTime = new TimeSpan(18, 30, 0),
-                    DayName = "Thứ 2",
-                    Location = "Zone B - Cardio & Giảm Mỡ Siết Eo",
-                    Exercises = new string[]
-                    {
-                        "1. Romanian Deadlift: 4 sets x 12 reps (45kg)",
-                        "2. Dumbbell Walking Lunges: 3 sets x 20 bước",
-                        "3. HIIT Cardio Máy Chạy: 20 phút chạy ngắt quãng"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                },
-
-                // Thứ 3 (03/11)
-                new Session1On1
-                {
-                    SessionId = 3,
-                    WeekOffset = 0,
-                    DayIndex = 2, // Thứ 3
-                    SlotIndex = 1,
-                    MemberInitials = "HN",
-                    MemberName = "Lê Hoàng Nam",
-                    MemberCode = "HV003",
-                    ProgressText = "Tiến độ: 11 / 24 Buổi",
-                    StartTime = new TimeSpan(9, 0, 0),
-                    EndTime = new TimeSpan(10, 30, 0),
-                    DayName = "Thứ 3",
-                    Location = "Zone C - Khu Tập Chân & Squat Rack",
-                    Exercises = new string[]
-                    {
-                        "1. Barbell Back Squat: 5 sets x 5 reps (90kg)",
-                        "2. Bulgarian Split Squat: 3 sets x 10 reps / chân",
-                        "3. Standing Calf Raise: 4 sets x 15 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                },
-
-                // Thứ 4 (04/11)
-                new Session1On1
-                {
-                    SessionId = 4,
-                    WeekOffset = 0,
-                    DayIndex = 3, // Thứ 4
-                    SlotIndex = 2,
-                    MemberInitials = "BT",
-                    MemberName = "Trần Bảo Trâm",
-                    MemberCode = "HV005",
-                    ProgressText = "Tiến độ: 8 / 20 Buổi",
-                    StartTime = new TimeSpan(14, 0, 0),
-                    EndTime = new TimeSpan(15, 30, 0),
-                    DayName = "Thứ 4",
-                    Location = "Zone D - Functional & Pilates Mat",
-                    Exercises = new string[]
-                    {
-                        "1. Kettlebell Swing: 4 sets x 20 reps (16kg)",
-                        "2. Battle Ropes Wave: 4 sets x 30s",
-                        "3. Mat Pilates Glute Bridge: 3 sets x 15 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                },
-
-                // Thứ 5 (05/11 - HÔM NAY)
-                new Session1On1
-                {
-                    SessionId = 5,
-                    WeekOffset = 0,
-                    DayIndex = 4, // Thứ 5 (HÔM NAY)
-                    SlotIndex = 1,
-                    MemberInitials = "HN",
-                    MemberName = "Lê Hoàng Nam",
-                    MemberCode = "HV003",
-                    ProgressText = "Tiến độ: 12 / 24 Buổi",
-                    StartTime = new TimeSpan(9, 0, 0),
-                    EndTime = new TimeSpan(10, 30, 0),
-                    DayName = "Thứ 5",
-                    Location = "Zone C - Khu Tập Thể Lực & Plyometrics",
-                    Exercises = new string[]
-                    {
-                        "1. Hex Bar Deadlift: 4 sets x 8 reps (100kg)",
-                        "2. Box Jump: 4 sets x 10 reps",
-                        "3. Core Plank with Weight: 3 sets x 60s"
-                    },
-                    IsToday = true,
-                    IsUrgent = false,
-                    StatusBadge = "HÔM NAY"
-                },
-                new Session1On1
-                {
-                    SessionId = 6,
-                    WeekOffset = 0,
-                    DayIndex = 4, // Thứ 5 (HÔM NAY)
-                    SlotIndex = 3,
-                    MemberInitials = "DA",
-                    MemberName = "Nguyễn Đức An",
-                    MemberCode = "HV001",
-                    ProgressText = "Tiến độ: 18 / 36 Buổi",
-                    StartTime = new TimeSpan(17, 0, 0),
-                    EndTime = new TimeSpan(18, 30, 0),
-                    DayName = "Thứ 5",
-                    Location = "Zone A - Khu Tạ Tự Do (Free-weight)",
-                    Exercises = new string[]
-                    {
-                        "1. Barbell Flat Bench Press: 4 sets x 8–10 reps (65kg)",
-                        "2. Incline DB Press: 3 sets x 12 reps",
-                        "3. Cable Tricep Pushdown: 4 sets x 15 reps"
-                    },
-                    IsToday = true,
-                    IsUrgent = true,
-                    StatusBadge = "SẮP TỚI GIỜ"
-                },
-
-                // Thứ 6 (06/11)
-                new Session1On1
-                {
-                    SessionId = 7,
-                    WeekOffset = 0,
-                    DayIndex = 5, // Thứ 6
-                    SlotIndex = 0,
-                    MemberInitials = "DA",
-                    MemberName = "Nguyễn Đức An",
-                    MemberCode = "HV001",
-                    ProgressText = "Tiến độ: 19 / 36 Buổi",
-                    StartTime = new TimeSpan(7, 0, 0),
-                    EndTime = new TimeSpan(8, 30, 0),
-                    DayName = "Thứ 6",
-                    Location = "Zone A - Khu Tạ Tự Do (Free-weight)",
-                    Exercises = new string[]
-                    {
-                        "1. Barbell Overhead Press: 4 sets x 10 reps (40kg)",
-                        "2. Lateral Dumbbell Raise: 4 sets x 15 reps (8kg)",
-                        "3. Face Pull Cable: 3 sets x 15 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "THỨ 6"
-                },
-                new Session1On1
-                {
-                    SessionId = 8,
-                    WeekOffset = 0,
-                    DayIndex = 5, // Thứ 6
-                    SlotIndex = 3,
-                    MemberInitials = "ML",
-                    MemberName = "Phạm Mai Linh",
-                    MemberCode = "HV002",
-                    ProgressText = "Tiến độ: 15 / 30 Buổi",
-                    StartTime = new TimeSpan(17, 0, 0),
-                    EndTime = new TimeSpan(18, 30, 0),
-                    DayName = "Thứ 6",
-                    Location = "Zone B - Cardio & Giảm Mỡ Siết Eo",
-                    Exercises = new string[]
-                    {
-                        "1. Hip Thrust with Barbell: 4 sets x 12 reps (60kg)",
-                        "2. Cable Kickback: 3 sets x 15 reps / chân",
-                        "3. Treadmill Incline Walk: 25 phút dốc 12%"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "THỨ 6"
-                },
-
-                // Thứ 7 (07/11)
-                new Session1On1
-                {
-                    SessionId = 9,
-                    WeekOffset = 0,
-                    DayIndex = 6, // Thứ 7
-                    SlotIndex = 1,
-                    MemberInitials = "TD",
-                    MemberName = "Đỗ Thùy Dung",
-                    MemberCode = "HV006",
-                    ProgressText = "Tiến độ: 4 / 15 Buổi",
-                    StartTime = new TimeSpan(9, 0, 0),
-                    EndTime = new TimeSpan(10, 30, 0),
-                    DayName = "Thứ 7",
-                    Location = "Zone B - Máy Tập Toàn Thân",
-                    Exercises = new string[]
-                    {
-                        "1. Seated Cable Row: 4 sets x 12 reps",
-                        "2. Dumbbell Lunges: 3 sets x 15 bước",
-                        "3. Cooldown & Kéo giãn thắt lưng"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "THỨ 7"
-                }
-            };
-            _weekSchedules[0] = week45;
-
-            // 2. TUẦN 46 (Tuần tiếp theo: 09/11/2026 – 15/11/2026) - Lịch tuần tới
-            var week46 = new List<Session1On1>
-            {
-                new Session1On1
-                {
-                    SessionId = 21,
-                    WeekOffset = 1,
-                    DayIndex = 1, // Thứ 2 (09/11)
-                    SlotIndex = 1, // 09:00 - 10:30
-                    MemberInitials = "DA",
-                    MemberName = "Nguyễn Đức An",
-                    MemberCode = "HV001",
-                    ProgressText = "Tiến độ: 20 / 36 Buổi",
-                    StartTime = new TimeSpan(9, 0, 0),
-                    EndTime = new TimeSpan(10, 30, 0),
-                    DayName = "Thứ 2",
-                    Location = "Zone A - Khu Tạ Tự Do (Free-weight)",
-                    Exercises = new string[]
-                    {
-                        "1. Incline Dumbbell Press: 4 sets x 10 reps (24kg)",
-                        "2. Flat Dumbbell Fly: 3 sets x 12 reps",
-                        "3. Chest Dips Bodyweight: 3 sets x 10 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                },
-                new Session1On1
-                {
-                    SessionId = 22,
-                    WeekOffset = 1,
-                    DayIndex = 1, // Thứ 2 (09/11)
-                    SlotIndex = 2, // 14:00 - 15:30
-                    MemberInitials = "MT",
-                    MemberName = "Vũ Minh Tuấn",
-                    MemberCode = "HV004",
-                    ProgressText = "Tiến độ: 8 / 24 Buổi",
-                    StartTime = new TimeSpan(14, 0, 0),
-                    EndTime = new TimeSpan(15, 30, 0),
-                    DayName = "Thứ 2",
-                    Location = "Zone D - Functional & Thể Lực",
-                    Exercises = new string[]
-                    {
-                        "1. Clean & Jerk kỹ thuật: 4 sets x 6 reps (40kg)",
-                        "2. Kettlebell Snatch: 4 sets x 12 reps / tay",
-                        "3. Row Ergometer: 15 phút đốt mỡ"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                },
-                new Session1On1
-                {
-                    SessionId = 23,
-                    WeekOffset = 1,
-                    DayIndex = 2, // Thứ 3 (10/11)
-                    SlotIndex = 0, // 07:00 - 08:30
-                    MemberInitials = "ML",
-                    MemberName = "Phạm Mai Linh",
-                    MemberCode = "HV002",
-                    ProgressText = "Tiến độ: 16 / 30 Buổi",
-                    StartTime = new TimeSpan(7, 0, 0),
-                    EndTime = new TimeSpan(8, 30, 0),
-                    DayName = "Thứ 3",
-                    Location = "Zone B - Cardio & Giảm Mỡ Siết Eo",
-                    Exercises = new string[]
-                    {
-                        "1. Barbell Sumo Squat: 4 sets x 12 reps (50kg)",
-                        "2. Glute Abductor Machine: 3 sets x 15 reps",
-                        "3. Plank Hold: 4 sets x 45s"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                },
-                new Session1On1
-                {
-                    SessionId = 24,
-                    WeekOffset = 1,
-                    DayIndex = 2, // Thứ 3 (10/11)
-                    SlotIndex = 3, // 17:00 - 18:30
-                    MemberInitials = "HN",
-                    MemberName = "Lê Hoàng Nam",
-                    MemberCode = "HV003",
-                    ProgressText = "Tiến độ: 13 / 24 Buổi",
-                    StartTime = new TimeSpan(17, 0, 0),
-                    EndTime = new TimeSpan(18, 30, 0),
-                    DayName = "Thứ 3",
-                    Location = "Zone A - Khu Tạ Đòn & Xô Lưng",
-                    Exercises = new string[]
-                    {
-                        "1. Lat Pulldown Wide Grip: 4 sets x 10 reps (60kg)",
-                        "2. Seated Cable Row: 4 sets x 12 reps",
-                        "3. Bicep Barbell Curl: 3 sets x 12 reps (25kg)"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                },
-                new Session1On1
-                {
-                    SessionId = 25,
-                    WeekOffset = 1,
-                    DayIndex = 3, // Thứ 4 (11/11)
-                    SlotIndex = 1, // 09:00 - 10:30
-                    MemberInitials = "BT",
-                    MemberName = "Trần Bảo Trâm",
-                    MemberCode = "HV005",
-                    ProgressText = "Tiến độ: 9 / 20 Buổi",
-                    StartTime = new TimeSpan(9, 0, 0),
-                    EndTime = new TimeSpan(10, 30, 0),
-                    DayName = "Thứ 4",
-                    Location = "Zone D - Thảm Pilates & Dây Kháng Lực",
-                    Exercises = new string[]
-                    {
-                        "1. Reformer Footwork Core: 4 sets x 15 reps",
-                        "2. Resistance Band Side Walk: 3 sets x 20 bước",
-                        "3. Cooldown & Giãn cơ lưng xô"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                },
-                new Session1On1
-                {
-                    SessionId = 26,
-                    WeekOffset = 1,
-                    DayIndex = 3, // Thứ 4 (11/11)
-                    SlotIndex = 3, // 17:00 - 18:30
-                    MemberInitials = "TD",
-                    MemberName = "Đỗ Thùy Dung",
-                    MemberCode = "HV006",
-                    ProgressText = "Tiến độ: 5 / 15 Buổi",
-                    StartTime = new TimeSpan(17, 0, 0),
-                    EndTime = new TimeSpan(18, 30, 0),
-                    DayName = "Thứ 4",
-                    Location = "Zone B - Máy Tập Đa Năng",
-                    Exercises = new string[]
-                    {
-                        "1. Leg Press Máy Ngang: 4 sets x 12 reps (80kg)",
-                        "2. Dumbbell Lunges: 3 sets x 15 bước",
-                        "3. Máy leo cầu thang Stairmaster: 15 phút"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                },
-                new Session1On1
-                {
-                    SessionId = 27,
-                    WeekOffset = 1,
-                    DayIndex = 4, // Thứ 5 (12/11)
-                    SlotIndex = 0, // 07:00 - 08:30
-                    MemberInitials = "DA",
-                    MemberName = "Nguyễn Đức An",
-                    MemberCode = "HV001",
-                    ProgressText = "Tiến độ: 21 / 36 Buổi",
-                    StartTime = new TimeSpan(7, 0, 0),
-                    EndTime = new TimeSpan(8, 30, 0),
-                    DayName = "Thứ 5",
-                    Location = "Zone A - Khu Tạ Tự Do (Free-weight)",
-                    Exercises = new string[]
-                    {
-                        "1. Standing Military Press: 4 sets x 8 reps (45kg)",
-                        "2. Lateral Raise Dumbbell: 4 sets x 15 reps (10kg)",
-                        "3. Face Pull Cable: 3 sets x 15 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                },
-                new Session1On1
-                {
-                    SessionId = 28,
-                    WeekOffset = 1,
-                    DayIndex = 4, // Thứ 5 (12/11)
-                    SlotIndex = 2, // 14:00 - 15:30
-                    MemberInitials = "HN",
-                    MemberName = "Lê Hoàng Nam",
-                    MemberCode = "HV003",
-                    ProgressText = "Tiến độ: 14 / 24 Buổi",
-                    StartTime = new TimeSpan(14, 0, 0),
-                    EndTime = new TimeSpan(15, 30, 0),
-                    DayName = "Thứ 5",
-                    Location = "Zone C - Khu Tập Chân & Squat Rack",
-                    Exercises = new string[]
-                    {
-                        "1. Front Squat Barbell: 4 sets x 6 reps (70kg)",
-                        "2. Leg Extension Máy: 3 sets x 15 reps",
-                        "3. Lying Leg Curl: 3 sets x 12 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                },
-                new Session1On1
-                {
-                    SessionId = 29,
-                    WeekOffset = 1,
-                    DayIndex = 5, // Thứ 6 (13/11)
-                    SlotIndex = 1, // 09:00 - 10:30
-                    MemberInitials = "MT",
-                    MemberName = "Vũ Minh Tuấn",
-                    MemberCode = "HV004",
-                    ProgressText = "Tiến độ: 9 / 24 Buổi",
-                    StartTime = new TimeSpan(9, 0, 0),
-                    EndTime = new TimeSpan(10, 30, 0),
-                    DayName = "Thứ 6",
-                    Location = "Zone D - Thể Lực & HIIT",
-                    Exercises = new string[]
-                    {
-                        "1. Kettlebell Complex: 5 rounds x 1 phút",
-                        "2. Plyo Push-up: 4 sets x 10 reps",
-                        "3. Battle Ropes Wave: 4 sets x 40s"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                },
-                new Session1On1
-                {
-                    SessionId = 30,
-                    WeekOffset = 1,
-                    DayIndex = 5, // Thứ 6 (13/11)
-                    SlotIndex = 3, // 17:00 - 18:30
-                    MemberInitials = "ML",
-                    MemberName = "Phạm Mai Linh",
-                    MemberCode = "HV002",
-                    ProgressText = "Tiến độ: 17 / 30 Buổi",
-                    StartTime = new TimeSpan(17, 0, 0),
-                    EndTime = new TimeSpan(18, 30, 0),
-                    DayName = "Thứ 6",
-                    Location = "Zone B - Cardio & Siết Mỡ",
-                    Exercises = new string[]
-                    {
-                        "1. Barbell Hip Thrust: 4 sets x 10 reps (65kg)",
-                        "2. Cable Pull Through: 3 sets x 15 reps",
-                        "3. HIIT Chạy Dốc: 20 phút interval"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                },
-                new Session1On1
-                {
-                    SessionId = 31,
-                    WeekOffset = 1,
-                    DayIndex = 6, // Thứ 7 (14/11)
-                    SlotIndex = 0, // 07:00 - 08:30
-                    MemberInitials = "QH",
-                    MemberName = "Đặng Quốc Huy",
-                    MemberCode = "HV007",
-                    ProgressText = "Tiến độ: 1 / 20 Buổi",
-                    StartTime = new TimeSpan(7, 0, 0),
-                    EndTime = new TimeSpan(8, 30, 0),
-                    DayName = "Thứ 7",
-                    Location = "Zone A - Đo Chỉ Số & Thể Lực Ban Đầu",
-                    Exercises = new string[]
-                    {
-                        "1. Đo phân tích InBody 570 chi tiết",
-                        "2. Đánh giá tư thế chuyển động Overhead Squat",
-                        "3. Khởi động các bài tập kích hoạt thân dưới"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "ĐÃ ĐẶT"
-                }
-            };
-            _weekSchedules[1] = week46;
-
-            // 3. TUẦN 44 (Tuần trước: 26/10/2026 – 01/11/2026) - Lịch tuần đã hoàn thành
-            var week44 = new List<Session1On1>
-            {
-                new Session1On1
-                {
-                    SessionId = 11,
-                    WeekOffset = -1,
-                    DayIndex = 1, // Thứ 2 (26/10)
-                    SlotIndex = 0,
-                    MemberInitials = "DA",
-                    MemberName = "Nguyễn Đức An",
-                    MemberCode = "HV001",
-                    ProgressText = "Tiến độ: 16 / 36 Buổi",
-                    StartTime = new TimeSpan(7, 0, 0),
-                    EndTime = new TimeSpan(8, 30, 0),
-                    DayName = "Thứ 2",
-                    Location = "Zone A - Khu Tạ Tự Do (Free-weight)",
-                    Exercises = new string[]
-                    {
-                        "1. Barbell Bench Press: 4 sets x 8 reps (62.5kg)",
-                        "2. Dumbbell Incline Press: 3 sets x 12 reps",
-                        "3. Tricep Cable Rope: 4 sets x 15 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                },
-                new Session1On1
-                {
-                    SessionId = 12,
-                    WeekOffset = -1,
-                    DayIndex = 1, // Thứ 2 (26/10)
-                    SlotIndex = 3,
-                    MemberInitials = "ML",
-                    MemberName = "Phạm Mai Linh",
-                    MemberCode = "HV002",
-                    ProgressText = "Tiến độ: 13 / 30 Buổi",
-                    StartTime = new TimeSpan(17, 0, 0),
-                    EndTime = new TimeSpan(18, 30, 0),
-                    DayName = "Thứ 2",
-                    Location = "Zone B - Cardio & Giảm Mỡ",
-                    Exercises = new string[]
-                    {
-                        "1. Deadlift Romanian: 4 sets x 12 reps (40kg)",
-                        "2. Lunge bước đi: 3 sets x 20 bước",
-                        "3. Máy chạy bộ dốc: 20 phút"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                },
-                new Session1On1
-                {
-                    SessionId = 13,
-                    WeekOffset = -1,
-                    DayIndex = 2, // Thứ 3 (27/10)
-                    SlotIndex = 1,
-                    MemberInitials = "HN",
-                    MemberName = "Lê Hoàng Nam",
-                    MemberCode = "HV003",
-                    ProgressText = "Tiến độ: 10 / 24 Buổi",
-                    StartTime = new TimeSpan(9, 0, 0),
-                    EndTime = new TimeSpan(10, 30, 0),
-                    DayName = "Thứ 3",
-                    Location = "Zone C - Khu Squat Rack",
-                    Exercises = new string[]
-                    {
-                        "1. Back Squat Barbell: 5 sets x 5 reps (85kg)",
-                        "2. Leg Press Máy Đạp: 3 sets x 12 reps",
-                        "3. Bắp chuối đứng: 4 sets x 15 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                },
-                new Session1On1
-                {
-                    SessionId = 14,
-                    WeekOffset = -1,
-                    DayIndex = 3, // Thứ 4 (28/10)
-                    SlotIndex = 2,
-                    MemberInitials = "BT",
-                    MemberName = "Trần Bảo Trâm",
-                    MemberCode = "HV005",
-                    ProgressText = "Tiến độ: 7 / 20 Buổi",
-                    StartTime = new TimeSpan(14, 0, 0),
-                    EndTime = new TimeSpan(15, 30, 0),
-                    DayName = "Thứ 4",
-                    Location = "Zone D - Thảm Pilates",
-                    Exercises = new string[]
-                    {
-                        "1. Kettlebell Swing: 4 sets x 15 reps",
-                        "2. Battle Ropes: 4 sets x 30s",
-                        "3. Glute Bridge Mat: 3 sets x 15 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                },
-                new Session1On1
-                {
-                    SessionId = 15,
-                    WeekOffset = -1,
-                    DayIndex = 4, // Thứ 5 (29/10)
-                    SlotIndex = 1,
-                    MemberInitials = "HN",
-                    MemberName = "Lê Hoàng Nam",
-                    MemberCode = "HV003",
-                    ProgressText = "Tiến độ: 10 / 24 Buổi",
-                    StartTime = new TimeSpan(9, 0, 0),
-                    EndTime = new TimeSpan(10, 30, 0),
-                    DayName = "Thứ 5",
-                    Location = "Zone C - Khu Thể Lực & Deadlift",
-                    Exercises = new string[]
-                    {
-                        "1. Deadlift Trap Bar: 4 sets x 8 reps (95kg)",
-                        "2. Box Jump Bật Nhảy: 4 sets x 10 reps",
-                        "3. Plank gánh bánh tạ: 3 sets x 45s"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                },
-                new Session1On1
-                {
-                    SessionId = 16,
-                    WeekOffset = -1,
-                    DayIndex = 5, // Thứ 6 (30/10)
-                    SlotIndex = 0,
-                    MemberInitials = "DA",
-                    MemberName = "Nguyễn Đức An",
-                    MemberCode = "HV001",
-                    ProgressText = "Tiến độ: 16 / 36 Buổi",
-                    StartTime = new TimeSpan(7, 0, 0),
-                    EndTime = new TimeSpan(8, 30, 0),
-                    DayName = "Thứ 6",
-                    Location = "Zone A - Khu Tạ Tự Do (Free-weight)",
-                    Exercises = new string[]
-                    {
-                        "1. Overhead Press Barbell: 4 sets x 10 reps (37.5kg)",
-                        "2. Dumbbell Side Raise: 4 sets x 15 reps",
-                        "3. Face Pull Cable: 3 sets x 15 reps"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                },
-                new Session1On1
-                {
-                    SessionId = 17,
-                    WeekOffset = -1,
-                    DayIndex = 5, // Thứ 6 (30/10)
-                    SlotIndex = 3,
-                    MemberInitials = "ML",
-                    MemberName = "Phạm Mai Linh",
-                    MemberCode = "HV002",
-                    ProgressText = "Tiến độ: 13 / 30 Buổi",
-                    StartTime = new TimeSpan(17, 0, 0),
-                    EndTime = new TimeSpan(18, 30, 0),
-                    DayName = "Thứ 6",
-                    Location = "Zone B - Cardio & Giảm Mỡ",
-                    Exercises = new string[]
-                    {
-                        "1. Hip Thrust Barbell: 4 sets x 12 reps (55kg)",
-                        "2. Cable Đá Mông: 3 sets x 15 reps",
-                        "3. Đi bộ dốc máy chạy: 25 phút"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = "HOÀN THÀNH"
-                }
-            };
-            _weekSchedules[-1] = week44;
-
-            // Thiết lập phiên tập đang chọn và thống kê ban đầu (Ưu tiên ca hôm nay Thứ 5)
-            RefreshSessionsLiveStatus();
-            var currentSessions = GetSessionsForWeek(0);
-            _selectedSession = currentSessions.FirstOrDefault(s => s.IsToday && s.IsUrgent) 
-                ?? currentSessions.Where(s => s.IsToday).OrderByDescending(s => s.EndTime).FirstOrDefault()
-                ?? currentSessions.FirstOrDefault();
-            UpdateTopStatsForWeek(0);
-        }
-
-        private List<Session1On1> GenerateDynamicScheduleForWeek(int weekOffset)
-        {
-            var list = new List<Session1On1>();
-            string[] memberNames = new string[] { "Nguyễn Đức An", "Phạm Mai Linh", "Lê Hoàng Nam", "Vũ Minh Tuấn", "Trần Bảo Trâm", "Đỗ Thùy Dung", "Đặng Quốc Huy" };
-            string[] memberCodes = new string[] { "HV001", "HV002", "HV003", "HV004", "HV005", "HV006", "HV007" };
-            string[] memberInitials = new string[] { "DA", "ML", "HN", "MT", "BT", "TD", "QH" };
-            string[] dayNames = new string[] { "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7" };
-
-            TimeSpan[] startTimes = new TimeSpan[] { new TimeSpan(7, 0, 0), new TimeSpan(9, 0, 0), new TimeSpan(14, 0, 0), new TimeSpan(17, 0, 0) };
-            TimeSpan[] endTimes = new TimeSpan[] { new TimeSpan(8, 30, 0), new TimeSpan(10, 30, 0), new TimeSpan(15, 30, 0), new TimeSpan(18, 30, 0) };
-
-            string badge = weekOffset > 0 ? "ĐÃ ĐẶT" : "HOÀN THÀNH";
-            int baseId = Math.Abs(weekOffset) * 100;
-
-            // Tạo các ca tập rải rác trong tuần cho các tuần xa hơn
-            int[] daysToInclude = (Math.Abs(weekOffset) % 2 == 0) ? new int[] { 1, 2, 4, 5, 6 } : new int[] { 1, 3, 4, 5, 6 };
-            int idCounter = 0;
-
-            foreach (int day in daysToInclude)
-            {
-                int slot1 = (day + Math.Abs(weekOffset)) % 4;
-                int memberIdx = (day + Math.Abs(weekOffset)) % memberNames.Length;
-
-                list.Add(new Session1On1
-                {
-                    SessionId = baseId + (++idCounter),
-                    WeekOffset = weekOffset,
-                    DayIndex = day,
-                    SlotIndex = slot1,
-                    MemberInitials = memberInitials[memberIdx],
-                    MemberName = memberNames[memberIdx],
-                    MemberCode = memberCodes[memberIdx],
-                    ProgressText = $"Tiến độ: {10 + (Math.Abs(weekOffset) * 2) % 15} / 30 Buổi",
-                    StartTime = startTimes[slot1],
-                    EndTime = endTimes[slot1],
-                    DayName = dayNames[day - 1],
-                    Location = "Zone A - Huấn Luyện 1:1 Cao Cấp",
-                    Exercises = new string[]
-                    {
-                        "1. Khởi động động học & Kích hoạt cơ chính",
-                        "2. Bài tập sức mạnh trọng tâm: 4 sets x 10 reps",
-                        "3. Giãn cơ hồi phục & Điều hòa nhịp tim"
-                    },
-                    IsToday = false,
-                    IsUrgent = false,
-                    StatusBadge = badge
-                });
-
-                if (day == 1 || day == 5)
-                {
-                    int slot2 = (slot1 + 2) % 4;
-                    int m2Idx = (memberIdx + 3) % memberNames.Length;
-                    list.Add(new Session1On1
-                    {
-                        SessionId = baseId + (++idCounter),
-                        WeekOffset = weekOffset,
-                        DayIndex = day,
-                        SlotIndex = slot2,
-                        MemberInitials = memberInitials[m2Idx],
-                        MemberName = memberNames[m2Idx],
-                        MemberCode = memberCodes[m2Idx],
-                        ProgressText = $"Tiến độ: {8 + (Math.Abs(weekOffset) * 2) % 12} / 24 Buổi",
-                        StartTime = startTimes[slot2],
-                        EndTime = endTimes[slot2],
-                        DayName = dayNames[day - 1],
-                        Location = "Zone B - Khu Giảm Mỡ & Thể Lực",
-                        Exercises = new string[]
-                        {
-                            "1. Khởi động khớp & Kích hoạt chuỗi cơ sau",
-                            "2. Bài tập sức bền & Phản xạ cơ bắp: 4 sets x 12 reps",
-                            "3. Giãn cơ căng thẳng & Điều hòa hô hấp"
-                        },
-                        IsToday = false,
-                        IsUrgent = false,
-                        StatusBadge = badge
-                    });
-                }
-            }
-
-            return list;
+            int maxLabelSpace = btnWeekView.Left - btnPrevWeek.Right - btnNextWeek.Width - 28;
+            lblWeekRange.Text = maxLabelSpace < 235 ? compactText : fullText;
+            lblWeekRange.Location = new Point(btnPrevWeek.Right + 10, 14);
+            btnNextWeek.Location = new Point(Math.Min(lblWeekRange.Right + 10, btnWeekView.Left - btnNextWeek.Width - 10), 8);
         }
 
         private void SetupCalendarHeader()
         {
-            // Nút chuyển chế độ xem Theo Tuần / Theo Ngày
             btnWeekView.Click += (s, e) => SwitchCalendarView(false);
             btnDayView.Click += (s, e) => SwitchCalendarView(true);
-
-            // Nút chuyển tuần trước / tuần sau (< và >)
             btnPrevWeek.Click += (s, e) => NavigateWeek(-1);
             btnNextWeek.Click += (s, e) => NavigateWeek(1);
+            pnlCalendarHeader.Resize += (s, e) => LayoutCalendarHeaderControls();
         }
 
         private void SwitchCalendarView(bool isDayView)
@@ -957,7 +288,6 @@ namespace QuanLyGym.UI.Forms.PT
 
             if (!_isDayView)
             {
-                // Chế độ Theo Tuần đang chọn
                 btnWeekView.BackColor = Color.FromArgb(34, 45, 22);
                 btnWeekView.ForeColor = PTUITheme.PrimaryLime;
                 btnWeekView.Font = PTUITheme.FontBold;
@@ -970,7 +300,6 @@ namespace QuanLyGym.UI.Forms.PT
             }
             else
             {
-                // Chế độ Theo Ngày đang chọn
                 btnDayView.BackColor = Color.FromArgb(34, 45, 22);
                 btnDayView.ForeColor = PTUITheme.PrimaryLime;
                 btnDayView.Font = PTUITheme.FontBold;
@@ -988,41 +317,12 @@ namespace QuanLyGym.UI.Forms.PT
         private void NavigateWeek(int direction)
         {
             _currentWeekOffset += direction;
-
-            DateTime baseMonday = new DateTime(2026, 11, 2).AddDays(_currentWeekOffset * 7);
-            DateTime baseSunday = baseMonday.AddDays(6);
-            int weekNumber = 45 + _currentWeekOffset;
-
-            lblWeekRange.Text = $"{baseMonday:dd/MM/yyyy} – {baseSunday:dd/MM/yyyy} (Tuần {weekNumber})";
-            btnNextWeek.Location = new Point(lblWeekRange.Right + 12, 8);
-
-            // Cập nhật thống kê trên topStats (Card 3 & 4)
-            UpdateTopStatsForWeek(_currentWeekOffset);
-
-            // Cập nhật ca tập được chọn sang tuần mới
-            var weekSessions = GetSessionsForWeek(_currentWeekOffset);
-            if (_currentWeekOffset == 0)
-            {
-                _selectedSession = weekSessions.FirstOrDefault(s => s.IsToday && s.IsUrgent) 
-                    ?? weekSessions.Where(s => s.IsToday).OrderByDescending(s => s.EndTime).FirstOrDefault()
-                    ?? weekSessions.FirstOrDefault();
-            }
-            else
-            {
-                _selectedSession = weekSessions.FirstOrDefault();
-            }
-
-            // Cập nhật các nút danh sách ca tập ở panel bên phải
-            UpdateTodaySessionsButtons();
-
-            // Vẽ lại toàn bộ lưới lịch và panel chi tiết
-            pnlScheduleGrid.Invalidate();
-            pnlRightDetails.Invalidate();
+            _selectedSession = null;
+            RefreshData();
         }
 
         private void SetupScheduleGrid()
         {
-            // Kích hoạt DoubleBuffered cho grid và panel chi tiết
             try
             {
                 typeof(Control).InvokeMember("DoubleBuffered",
@@ -1037,8 +337,6 @@ namespace QuanLyGym.UI.Forms.PT
 
             pnlScheduleGrid.Paint += PnlScheduleGrid_Paint;
             pnlScheduleGrid.Resize += (s, e) => pnlScheduleGrid.Invalidate();
-
-            // Tương tác chuột: rê chuột đổi con trỏ bàn tay, bấm chuột để xem chi tiết ca tập
             pnlScheduleGrid.MouseMove += PnlScheduleGrid_MouseMove;
             pnlScheduleGrid.MouseLeave += (s, e) =>
             {
@@ -1130,38 +428,31 @@ namespace QuanLyGym.UI.Forms.PT
             Rectangle rect = pnlScheduleGrid.ClientRectangle;
             PTUITheme.DrawCard(g, new Rectangle(rect.X, rect.Y, rect.Width - 1, rect.Height - 1), radius: 12);
 
-            if (_isDayView)
-            {
-                PaintDayView(g, rect);
-            }
-            else
-            {
-                PaintWeekView(g, rect);
-            }
+            if (_isDayView) PaintDayView(g, rect);
+            else PaintWeekView(g, rect);
         }
 
-        // ================= VẼ GIAO DIỆN THEO TUẦN (WEEK VIEW) =================
         private void PaintWeekView(Graphics g, Rectangle rect)
         {
             _weekSessionRects.Clear();
 
-            // Tính toán ngày tháng thực tế theo tuần đang xem (Mốc Tuần 45 bắt đầu từ Thứ 2: 02/11/2026)
-            DateTime monday = new DateTime(2026, 11, 2).AddDays(_currentWeekOffset * 7);
-            string[] headers = new string[7];
-            headers[0] = rect.Width < 620 ? "Giờ" : "Khung Giờ";
-            for (int d = 0; d < 6; d++)
+            DateTime monday = GetCurrentWeekMonday();
+            string[] headers = new string[8]; // Khung Giờ + Thứ 2..CN
+            headers[0] = rect.Width < 680 ? "Giờ" : "Khung Giờ";
+            for (int d = 0; d < 7; d++)
             {
                 DateTime dayDate = monday.AddDays(d);
-                int dayNumber = d + 2; // Thứ 2 - Thứ 7
-                headers[d + 1] = rect.Width < 620
-                    ? $"T{dayNumber} ({dayDate.Day:D2})"
-                    : $"Thứ {dayNumber} ({dayDate.Day:D2})";
+                string shortDay = d == 6 ? "CN" : $"T{d + 2}";
+                string fullDay = d == 6 ? "CN" : $"Thứ {d + 2}";
+                headers[d + 1] = rect.Width < 720
+                    ? $"{shortDay} ({dayDate.Day:D2})"
+                    : $"{fullDay} ({dayDate.Day:D2})";
             }
 
             int colCount = headers.Length;
-            int timeColWidth = rect.Width < 620 ? 82 : 100;
+            int timeColWidth = rect.Width < 680 ? 78 : 96;
             int availableDayWidth = rect.Width - timeColWidth - 28;
-            int dayColWidth = Math.Max(50, availableDayWidth / (colCount - 1));
+            int dayColWidth = Math.Max(46, availableDayWidth / (colCount - 1));
 
             int headerY = 14;
             int headerHeight = 36;
@@ -1169,37 +460,33 @@ namespace QuanLyGym.UI.Forms.PT
             int tableRight = tableLeft + timeColWidth + (colCount - 1) * dayColWidth;
             int tableBottom = rect.Height - 16;
 
-            // Header background row
             Rectangle headerBg = new Rectangle(tableLeft, headerY, tableRight - tableLeft, headerHeight);
             using (SolidBrush bHdr = new SolidBrush(Color.FromArgb(20, 24, 33)))
             {
                 PTUITheme.FillRoundedRectangle(g, bHdr, headerBg, 6);
             }
 
-            // Draw Column Headers
             for (int i = 0; i < colCount; i++)
             {
                 int colX = (i == 0) ? tableLeft : tableLeft + timeColWidth + (i - 1) * dayColWidth;
                 int w = (i == 0) ? timeColWidth : dayColWidth;
                 Rectangle headerCell = new Rectangle(colX, headerY, w, headerHeight);
 
-                // i = 4 là Thứ 5 (05/11 - Hôm nay) khi đang ở tuần hiện tại (Tuần 45 - offset 0)
-                bool isTodayCol = (i == 4 && _currentWeekOffset == 0);
+                bool isTodayCol = i > 0 && monday.AddDays(i - 1).Date == DateTime.Today;
                 if (isTodayCol)
                 {
                     Rectangle todayBadge = new Rectangle(colX + 2, headerY + 4, w - 4, headerHeight - 8);
                     PTUITheme.DrawBadge(g, headers[i], todayBadge, PTUITheme.LimeDark, PTUITheme.PrimaryLime,
-                        w < 65 ? new Font("Segoe UI", 7.5f, FontStyle.Bold) : PTUITheme.FontSmallBold, 6);
+                        w < 68 ? new Font("Segoe UI", 7.25f, FontStyle.Bold) : PTUITheme.FontSmallBold, 6);
                 }
                 else
                 {
-                    Font hFont = (w < 65) ? new Font("Segoe UI", 7.5f, FontStyle.Regular) : PTUITheme.FontSmall;
+                    Font hFont = (w < 68) ? new Font("Segoe UI", 7.25f, FontStyle.Regular) : PTUITheme.FontSmall;
                     TextRenderer.DrawText(g, headers[i], (i == 0) ? PTUITheme.FontSmallBold : hFont, headerCell,
                         (i == 0) ? PTUITheme.TextWhite : PTUITheme.TextMuted,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
 
-                // Vertical column divider lines
                 if (i > 0)
                 {
                     using (Pen pDiv = new Pen(Color.FromArgb(32, 37, 50), 1))
@@ -1209,152 +496,137 @@ namespace QuanLyGym.UI.Forms.PT
                 }
             }
 
-            // Row definitions
-            string[] timeSlots = new string[] { "07:00 – 08:30", "09:00 – 10:30", "14:00 – 15:30", "17:00 – 18:30" };
+            string[] timeSlots = { "Sáng sớm\n(< 09:00)", "Buổi sáng\n(09:00–13:00)", "Buổi chiều\n(13:00–16:30)", "Buổi tối\n(≥ 16:30)" };
             int startRowY = headerY + headerHeight;
-            int rowHeight = (tableBottom - startRowY) / timeSlots.Length;
-
-            var currentWeekSessions = GetSessionsForWeek(_currentWeekOffset);
+            int rowHeight = Math.Max(56, (tableBottom - startRowY) / timeSlots.Length);
 
             for (int r = 0; r < timeSlots.Length; r++)
             {
                 int rowY = startRowY + r * rowHeight;
 
-                // Horizontal row grid line
                 using (Pen borderPen = new Pen(Color.FromArgb(32, 37, 50), 1))
                 {
                     g.DrawLine(borderPen, tableLeft, rowY, tableRight, rowY);
                 }
 
-                // Time label cell
                 Rectangle timeCell = new Rectangle(tableLeft + 4, rowY, timeColWidth - 8, rowHeight);
-                Font slotFont = timeColWidth < 90 ? new Font("Segoe UI", 7.5f, FontStyle.Regular) : PTUITheme.FontSmall;
-                string slotText = timeColWidth < 90 ? timeSlots[r].Replace(" – ", "-") : timeSlots[r];
-                TextRenderer.DrawText(g, slotText, slotFont, timeCell, PTUITheme.TextMuted,
+                Font slotFont = timeColWidth < 90 ? new Font("Segoe UI", 7.25f, FontStyle.Regular) : PTUITheme.FontSmall;
+                TextRenderer.DrawText(g, timeSlots[r], slotFont, timeCell, PTUITheme.TextMuted,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-                // Schedule Cells tương tác đầy đủ theo từng tuần
-                var sessionsInSlot = currentWeekSessions.Where(s => s.SlotIndex == r).ToList();
-                foreach (var session in sessionsInSlot)
+                // Nhóm theo từng ô (DayIndex, SlotIndex) để không bị vẽ chồng nếu có 2 ca cùng khung
+                var cellGroups = _currentWeekSessions
+                    .Where(s => s.SlotIndex == r)
+                    .GroupBy(s => s.DayIndex);
+
+                foreach (var grp in cellGroups)
                 {
-                    Rectangle cellRect = GetCellRect(session.DayIndex, rowY, tableLeft, timeColWidth, dayColWidth, rowHeight);
-                    _weekSessionRects[cellRect] = session;
+                    var items = grp.OrderBy(s => s.StartTime).ToList();
+                    Rectangle fullCell = GetCellRect(grp.Key, rowY, tableLeft, timeColWidth, dayColWidth, rowHeight);
 
-                    bool isSelected = (_selectedSession == session);
-                    bool isHovered = (_hoveredSession == session);
+                    int subH = (fullCell.Height - (items.Count - 1) * 3) / items.Count;
+                    for (int k = 0; k < items.Count; k++)
+                    {
+                        var session = items[k];
+                        Rectangle subRect = new Rectangle(fullCell.X, fullCell.Y + k * (subH + 3), fullCell.Width, subH);
+                        _weekSessionRects[subRect] = session;
 
-                    DrawScheduleCard(g, cellRect, session.MemberName, session.TimeText, isSelected, isHovered);
+                        DrawScheduleCard(g, subRect, session, _selectedSession == session, _hoveredSession == session);
+                    }
                 }
             }
 
-            // Bottom border
             using (Pen borderPen = new Pen(Color.FromArgb(32, 37, 50), 1))
             {
                 g.DrawLine(borderPen, tableLeft, tableBottom, tableRight, tableBottom);
             }
         }
 
-        // ================= VẼ GIAO DIỆN THEO NGÀY (DAY VIEW) =================
         private void PaintDayView(Graphics g, Rectangle rect)
         {
             _daySessionRects.Clear();
 
             int pad = 20;
-            DateTime monday = new DateTime(2026, 11, 2).AddDays(_currentWeekOffset * 7);
-            DateTime targetDay = monday.AddDays(3); // Thứ 5 (05/11/2026)
-            string dayDesc = (_currentWeekOffset == 0) ? " (HÔM NAY)" : $" (TUẦN {45 + _currentWeekOffset})";
+            DateTime monday = GetCurrentWeekMonday();
+            DateTime targetDay = _selectedSession != null
+                ? _selectedSession.TrainingDate.Date
+                : (_currentWeekOffset == 0 ? DateTime.Today : monday);
 
-            // 1. Banner tiêu đề ngày được chọn
+            string dayDesc = targetDay.Date == DateTime.Today
+                ? " (HÔM NAY)"
+                : $" (TUẦN {ISOWeek.GetWeekOfYear(monday)})";
+
             Rectangle dayHeaderRect = new Rectangle(pad, 16, rect.Width - (pad * 2), 48);
             PTUITheme.DrawCard(g, dayHeaderRect, radius: 8, customBg: Color.FromArgb(22, 26, 38), customBorder: Color.FromArgb(42, 52, 74));
 
-            TextRenderer.DrawText(g, $"LỊCH HUẤN LUYỆN NGÀY: THỨ NĂM, {targetDay:dd/MM/yyyy}{dayDesc}", PTUITheme.FontBold,
-                new Rectangle(dayHeaderRect.X + 16, dayHeaderRect.Y + 6, dayHeaderRect.Width - 32, 20), PTUITheme.PrimaryLime,
+            TextRenderer.DrawText(g, $"LỊCH HUẤN LUYỆN NGÀY: {GetVietnameseDayName(targetDay).ToUpper()}, {targetDay:dd/MM/yyyy}{dayDesc}",
+                PTUITheme.FontBold,
+                new Rectangle(dayHeaderRect.X + 16, dayHeaderRect.Y + 6, dayHeaderRect.Width - 32, 20),
+                PTUITheme.PrimaryLime,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-            TextRenderer.DrawText(g, "Ca trực cố định 08:00 - 16:00. Bấm vào ca tập để xem chi tiết giáo án bên phải.", PTUITheme.FontSmall,
-                new Rectangle(dayHeaderRect.X + 16, dayHeaderRect.Y + 26, dayHeaderRect.Width - 32, 18), PTUITheme.TextMuted,
+            TextRenderer.DrawText(g, $"Ca trực: {_currentTopStats.WorkShiftTitle} ({_currentTopStats.WorkShiftTime}). Bấm vào ca tập để xem chi tiết bên phải.",
+                PTUITheme.FontSmall,
+                new Rectangle(dayHeaderRect.X + 16, dayHeaderRect.Y + 26, dayHeaderRect.Width - 32, 18),
+                PTUITheme.TextMuted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-            // 2. Danh sách 4 khung giờ trong ngày của tuần hiện tại
-            string[] slots = new string[] { "07:00 – 08:30", "09:00 – 10:30", "14:00 – 15:30", "17:00 – 18:30" };
-            int startY = 74;
-            int availableH = rect.Height - startY - 20;
-            int cardH = (availableH - (slots.Length - 1) * 12) / slots.Length;
+            var daySessions = _currentWeekSessions
+                .Where(s => s.TrainingDate.Date == targetDay.Date)
+                .OrderBy(s => s.StartTime)
+                .ToList();
 
-            var currentWeekSessions = GetSessionsForWeek(_currentWeekOffset);
-
-            for (int i = 0; i < slots.Length; i++)
+            int startY = 76;
+            if (daySessions.Count == 0)
             {
-                int curY = startY + i * (cardH + 12);
-                Rectangle cardRect = new Rectangle(pad, curY, rect.Width - (pad * 2), cardH);
+                Rectangle emptyRect = new Rectangle(pad, startY, rect.Width - (pad * 2), 110);
+                PTUITheme.DrawCard(g, emptyRect, radius: 10, customBg: Color.FromArgb(18, 20, 28), customBorder: Color.FromArgb(35, 42, 56));
+                TextRenderer.DrawText(g, "Không có ca huấn luyện 1-1 nào trong ngày này. Bạn đang rảnh và sẵn sàng nhận lịch mới.",
+                    PTUITheme.FontRegular, emptyRect, PTUITheme.TextMuted,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                return;
+            }
 
-                // Tìm ca tập tương ứng của Thứ 5 (DayIndex = 4 - Ngày 05/11) trong tuần đang xem
-                var session = currentWeekSessions.FirstOrDefault(s => s.DayIndex == 4 && s.SlotIndex == i);
+            int cardH = Math.Min(82, Math.Max(66, (rect.Height - startY - 20 - (daySessions.Count - 1) * 10) / daySessions.Count));
+            for (int i = 0; i < daySessions.Count; i++)
+            {
+                var session = daySessions[i];
+                int curY = startY + i * (cardH + 10);
+                if (curY + cardH > rect.Height - 10) break;
+
+                Rectangle cardRect = new Rectangle(pad, curY, rect.Width - (pad * 2), cardH);
                 _daySessionRects[cardRect] = session;
 
-                bool isSelected = (_selectedSession == session && session != null);
-                bool isHovered = (_hoveredSession == session && session != null);
+                bool isSelected = _selectedSession == session;
+                bool isHovered = _hoveredSession == session;
 
-                if (session != null)
-                {
-                    // Ca tập đã có hội viên đặt
-                    Color cardBg = isSelected ? Color.FromArgb(36, 46, 24) : (isHovered ? Color.FromArgb(28, 36, 48) : Color.FromArgb(22, 26, 36));
-                    Color cardBorder = isSelected ? PTUITheme.PrimaryLime : (isHovered ? Color.FromArgb(140, 180, 50) : Color.FromArgb(45, 55, 75));
+                Color cardBg = isSelected ? Color.FromArgb(36, 46, 24) : (isHovered ? Color.FromArgb(28, 36, 48) : Color.FromArgb(22, 26, 36));
+                Color cardBorder = isSelected ? PTUITheme.PrimaryLime : (isHovered ? Color.FromArgb(140, 180, 50) : Color.FromArgb(45, 55, 75));
+                PTUITheme.DrawCard(g, cardRect, radius: 10, customBg: cardBg, customBorder: cardBorder);
 
-                    PTUITheme.DrawCard(g, cardRect, radius: 10, customBg: cardBg, customBorder: cardBorder);
+                Rectangle timeBadge = new Rectangle(cardRect.X + 14, cardRect.Y + (cardRect.Height - 28) / 2, 108, 28);
+                PTUITheme.DrawBadge(g, session.TimeText, timeBadge, Color.FromArgb(32, 40, 56), PTUITheme.PrimaryLime, PTUITheme.FontSmallBold, 6);
 
-                    // Badge giờ bên trái
-                    Rectangle timeBadge = new Rectangle(cardRect.X + 16, cardRect.Y + (cardRect.Height - 28) / 2, 110, 28);
-                    PTUITheme.DrawBadge(g, slots[i], timeBadge, Color.FromArgb(32, 40, 56), PTUITheme.PrimaryLime, PTUITheme.FontSmallBold, 6);
+                Rectangle avRect = new Rectangle(timeBadge.Right + 14, cardRect.Y + (cardRect.Height - 36) / 2, 36, 36);
+                using (SolidBrush bAv = new SolidBrush(PTUITheme.PrimaryLime))
+                    g.FillEllipse(bAv, avRect);
+                TextRenderer.DrawText(g, session.MemberInitials, PTUITheme.FontBold, avRect, Color.Black,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-                    // Avatar tròn viết tắt
-                    Rectangle avRect = new Rectangle(timeBadge.Right + 16, cardRect.Y + (cardRect.Height - 38) / 2, 38, 38);
-                    using (SolidBrush bAv = new SolidBrush(PTUITheme.PrimaryLime))
-                    {
-                        g.FillEllipse(bAv, avRect);
-                    }
-                    TextRenderer.DrawText(g, session.MemberInitials, PTUITheme.FontBold, avRect, Color.Black,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                int textLeft = avRect.Right + 12;
+                int textW = Math.Max(100, cardRect.Right - 140 - textLeft);
+                TextRenderer.DrawText(g, $"{session.MemberName} ({session.MemberCode})  •  {session.TrainingType}",
+                    PTUITheme.FontBold, new Rectangle(textLeft, cardRect.Y + 12, textW, 22), PTUITheme.TextWhite,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-                    // Tên hội viên & tiến độ
-                    Rectangle nameRect = new Rectangle(avRect.Right + 14, cardRect.Y + 12, cardRect.Width - avRect.Right - 160, 22);
-                    TextRenderer.DrawText(g, $"{session.MemberName} ({session.MemberCode})", PTUITheme.FontBold, nameRect, PTUITheme.TextWhite,
-                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, $"{session.Location}  •  {session.ProgressText}",
+                    PTUITheme.FontSmall, new Rectangle(textLeft, cardRect.Y + 34, textW, 20), PTUITheme.TextMuted,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-                    Rectangle descRect = new Rectangle(avRect.Right + 14, cardRect.Y + 34, cardRect.Width - avRect.Right - 160, 20);
-                    TextRenderer.DrawText(g, $"{session.Location}  •  {session.ProgressText}", PTUITheme.FontSmall, descRect, PTUITheme.TextMuted,
-                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-
-                    // Badge trạng thái bên phải
-                    Rectangle stRect = new Rectangle(cardRect.Right - 130, cardRect.Y + (cardRect.Height - 26) / 2, 114, 26);
-                    PTUITheme.DrawBadge(g, session.StatusBadge, stRect,
-                        session.IsUrgent ? PTUITheme.LimeDark : Color.FromArgb(32, 40, 56),
-                        session.IsUrgent ? PTUITheme.PrimaryLime : PTUITheme.Cyan,
-                        PTUITheme.FontSmallBold, 6);
-                }
-                else
-                {
-                    // Ca trực / rảnh nhận lịch
-                    PTUITheme.DrawCard(g, cardRect, radius: 10, customBg: Color.FromArgb(18, 20, 28), customBorder: Color.FromArgb(35, 42, 56));
-
-                    // Badge giờ bên trái
-                    Rectangle timeBadge = new Rectangle(cardRect.X + 16, cardRect.Y + (cardRect.Height - 28) / 2, 110, 28);
-                    PTUITheme.DrawBadge(g, slots[i], timeBadge, Color.FromArgb(24, 28, 38), PTUITheme.TextMuted, PTUITheme.FontSmallBold, 6);
-
-                    // Trạng thái Ca Rảnh
-                    Rectangle freeRect = new Rectangle(timeBadge.Right + 16, cardRect.Y + 12, cardRect.Width - timeBadge.Right - 180, 22);
-                    TextRenderer.DrawText(g, "Ca Trực Cố Định (Rảnh - Sẵn Sàng Nhận Lịch)", PTUITheme.FontBold, freeRect, Color.FromArgb(160, 170, 190),
-                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-
-                    Rectangle subFree = new Rectangle(timeBadge.Right + 16, cardRect.Y + 34, cardRect.Width - timeBadge.Right - 180, 20);
-                    TextRenderer.DrawText(g, "Hội viên có thể tự chọn khung giờ này để đăng ký tập cùng bạn.", PTUITheme.FontSmall, subFree, PTUITheme.TextMuted,
-                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-
-                    // Badge Trống
-                    Rectangle freeBadge = new Rectangle(cardRect.Right - 130, cardRect.Y + (cardRect.Height - 26) / 2, 114, 26);
-                    PTUITheme.DrawBadge(g, "CA TRỐNG", freeBadge, Color.FromArgb(24, 28, 38), PTUITheme.TextMuted, PTUITheme.FontSmallBold, 6);
-                }
+                Rectangle stRect = new Rectangle(cardRect.Right - 130, cardRect.Y + (cardRect.Height - 26) / 2, 116, 26);
+                Color stBg = session.IsPending ? Color.FromArgb(52, 38, 18) : (session.IsUrgent ? PTUITheme.LimeDark : Color.FromArgb(32, 40, 56));
+                Color stFg = session.IsPending ? Color.FromArgb(250, 204, 21) : (session.IsCompleted ? PTUITheme.PrimaryLime : PTUITheme.Cyan);
+                PTUITheme.DrawBadge(g, session.StatusBadge, stRect, stBg, stFg, PTUITheme.FontSmallBold, 6);
             }
         }
 
@@ -1362,45 +634,55 @@ namespace QuanLyGym.UI.Forms.PT
         {
             int x = tableLeft + timeColWidth + (dayIndex - 1) * dayColWidth + 3;
             int w = dayColWidth - 6;
-            int y = rowY + 5;
-            int h = rowHeight - 10;
+            int y = rowY + 4;
+            int h = rowHeight - 8;
             return new Rectangle(x, y, w, h);
         }
 
-        private void DrawScheduleCard(Graphics g, Rectangle rect, string memberName, string timeStr, bool isSelected, bool isHovered)
+        private void DrawScheduleCard(Graphics g, Rectangle rect, Session1On1 session, bool isSelected, bool isHovered)
         {
-            Color bg = isSelected ? Color.FromArgb(45, 60, 26) : (isHovered ? Color.FromArgb(35, 45, 30) : Color.FromArgb(26, 33, 25));
-            Color border = isSelected ? PTUITheme.PrimaryLime : (isHovered ? Color.FromArgb(160, 210, 40) : Color.FromArgb(60, 80, 36));
-            Color fg = PTUITheme.PrimaryLime;
-            float borderWidth = isSelected ? 2f : 1f;
+            Color bg;
+            Color border;
+            Color fg;
+
+            if (session.IsPending)
+            {
+                bg = isSelected ? Color.FromArgb(58, 46, 20) : Color.FromArgb(38, 32, 20);
+                border = isSelected ? Color.FromArgb(250, 204, 21) : Color.FromArgb(145, 110, 35);
+                fg = Color.FromArgb(250, 204, 21);
+            }
+            else if (session.IsCompleted)
+            {
+                bg = isSelected ? Color.FromArgb(38, 52, 32) : Color.FromArgb(24, 30, 26);
+                border = isSelected ? PTUITheme.PrimaryLime : Color.FromArgb(54, 72, 54);
+                fg = Color.FromArgb(165, 220, 120);
+            }
+            else
+            {
+                bg = isSelected ? Color.FromArgb(45, 60, 26) : (isHovered ? Color.FromArgb(35, 45, 30) : Color.FromArgb(26, 33, 25));
+                border = isSelected ? PTUITheme.PrimaryLime : (isHovered ? Color.FromArgb(160, 210, 40) : Color.FromArgb(60, 80, 36));
+                fg = PTUITheme.PrimaryLime;
+            }
 
             using (SolidBrush b = new SolidBrush(bg))
-            {
                 PTUITheme.FillRoundedRectangle(g, b, rect, 6);
-            }
-            using (Pen p = new Pen(border, borderWidth))
-            {
+            using (Pen p = new Pen(border, isSelected ? 2f : 1f))
                 PTUITheme.DrawRoundedRectangle(g, p, rect, 6);
-            }
 
-            // Tự động tinh chỉnh tên hiển thị theo độ rộng ô:
-            string displayName = memberName;
-            if (rect.Width < 85 && displayName.StartsWith("HV: "))
-            {
-                displayName = displayName.Substring(4);
-            }
+            Font nameFont = rect.Width < 78 ? new Font("Segoe UI", 7.25f, FontStyle.Bold) : PTUITheme.FontSmallBold;
+            Font timeFont = rect.Width < 78 ? new Font("Segoe UI", 6.75f, FontStyle.Regular) : PTUITheme.FontSmall;
 
-            Font nameFont = rect.Width < 80 ? new Font("Segoe UI", 7.5f, FontStyle.Bold) : PTUITheme.FontSmallBold;
-            Font timeFont = rect.Width < 80 ? new Font("Segoe UI", 7f, FontStyle.Regular) : PTUITheme.FontSmall;
-
-            Rectangle topText = new Rectangle(rect.X + 2, rect.Y + 4, rect.Width - 4, rect.Height / 2);
-            TextRenderer.DrawText(g, displayName, nameFont, topText, fg,
+            Rectangle topText = new Rectangle(rect.X + 2, rect.Y + 3, rect.Width - 4, Math.Max(14, rect.Height / 2));
+            TextRenderer.DrawText(g, session.MemberName, nameFont, topText, fg,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            string displayTime = rect.Width < 80 ? timeStr.Replace(" – ", "-").Replace(" - ", "-") : timeStr;
-            Rectangle btmText = new Rectangle(rect.X + 2, rect.Y + rect.Height / 2, rect.Width - 4, rect.Height / 2 - 4);
-            TextRenderer.DrawText(g, displayTime, timeFont, btmText, isSelected ? Color.White : PTUITheme.TextMuted,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            if (rect.Height >= 34)
+            {
+                string displayTime = rect.Width < 80 ? session.TimeText.Replace(" – ", "-") : session.TimeText;
+                Rectangle btmText = new Rectangle(rect.X + 2, rect.Y + rect.Height / 2, rect.Width - 4, rect.Height / 2 - 2);
+                TextRenderer.DrawText(g, displayTime, timeFont, btmText, isSelected ? Color.White : PTUITheme.TextMuted,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
         }
 
         private void SetupRightPanel()
@@ -1411,146 +693,193 @@ namespace QuanLyGym.UI.Forms.PT
                 RelayoutRightDetailsControls();
                 pnlRightDetails.Invalidate();
             };
-            UpdateTodaySessionsButtons();
+
+            pnlTodaySessionButtons.FlowDirection = FlowDirection.TopDown;
+            pnlTodaySessionButtons.WrapContents = false;
+            pnlTodaySessionButtons.AutoScroll = true;
+            pnlTodaySessionButtons.BackColor = Color.FromArgb(20, 23, 30);
+            pnlTodaySessionButtons.Resize += (s, e) => ResizeSessionListButtons();
+        }
+
+        private void ResizeSessionListButtons()
+        {
+            if (pnlTodaySessionButtons == null) return;
+            int totalItemsH = 0;
+            foreach (Control c in pnlTodaySessionButtons.Controls)
+                totalItemsH += c.Height + c.Margin.Vertical;
+
+            bool needsVScroll = totalItemsH > pnlTodaySessionButtons.ClientSize.Height;
+            int itemW = Math.Max(140, pnlTodaySessionButtons.ClientSize.Width - (needsVScroll ? 4 : 2));
+            foreach (Control c in pnlTodaySessionButtons.Controls)
+            {
+                if (c.Width != itemW)
+                    c.Width = itemW;
+            }
         }
 
         private void RelayoutRightDetailsControls()
         {
             int w = pnlRightDetails.ClientSize.Width;
             int h = pnlRightDetails.ClientSize.Height;
-            int pad = 16;
-            int innerW = w - (pad * 2);
+            int pad = 14;
+            int innerW = Math.Max(180, w - (pad * 2));
 
-            // btnCheckIn
-            btnCheckIn.Location = new Point(pad, 335);
-            btnCheckIn.Size = new Size(innerW, 40);
+            // Co gọn phần trên để danh sách ca tập phía dưới luôn có nhiều không gian hiển thị ở mọi kích thước cửa sổ
+            btnCheckIn.Location = new Point(pad, 278);
+            btnCheckIn.Size = new Size(innerW, 36);
 
-            // btnEditSchedule & btnCancelSchedule
-            int subBtnW = (innerW - 10) / 2;
-            btnEditSchedule.Location = new Point(pad, 382);
-            btnEditSchedule.Size = new Size(subBtnW, 36);
+            int subBtnW = (innerW - 8) / 2;
+            btnEditSchedule.Location = new Point(pad, 320);
+            btnEditSchedule.Size = new Size(subBtnW, 34);
 
-            btnCancelSchedule.Location = new Point(pad + subBtnW + 10, 382);
-            btnCancelSchedule.Size = new Size(subBtnW, 36);
+            btnCancelSchedule.Location = new Point(pad + subBtnW + 8, 320);
+            btnCancelSchedule.Size = new Size(innerW - subBtnW - 8, 34);
 
-            // Today sessions label & list
-            lblTodaySessionsHeader.Location = new Point(pad, 430);
+            lblTodaySessionsHeader.Location = new Point(pad, 364);
             lblTodaySessionsHeader.Size = new Size(innerW, 18);
             lblTodaySessionsHeader.AutoEllipsis = true;
-            pnlTodaySessionButtons.Location = new Point(pad, 452);
-            pnlTodaySessionButtons.Size = new Size(innerW, Math.Max(80, h - 465));
-            pnlTodaySessionButtons.AutoScroll = false;
 
-            foreach (Control c in pnlTodaySessionButtons.Controls)
-            {
-                c.Width = pnlTodaySessionButtons.ClientSize.Width;
-            }
+            int listTop = 386;
+            pnlTodaySessionButtons.Location = new Point(pad, listTop);
+            pnlTodaySessionButtons.Size = new Size(innerW, Math.Max(60, h - listTop - 12));
+            ResizeSessionListButtons();
         }
 
         private void UpdateTodaySessionsButtons()
         {
             pnlTodaySessionButtons.Controls.Clear();
             pnlTodaySessionButtons.SuspendLayout();
-            pnlTodaySessionButtons.AutoScroll = false;
+            pnlTodaySessionButtons.HorizontalScroll.Enabled = false;
+            pnlTodaySessionButtons.HorizontalScroll.Visible = false;
 
-            var currentWeekSessions = GetSessionsForWeek(_currentWeekOffset);
+            DateTime monday = GetCurrentWeekMonday();
+            int weekNumber = ISOWeek.GetWeekOfYear(monday);
+
             List<Session1On1> displayList;
-
             if (_currentWeekOffset == 0)
             {
-                lblTodaySessionsHeader.Text = "CÁC BUỔI TẬP HÔM NAY (ƯU TIÊN THEO KHUNG GIỜ):";
-                displayList = currentWeekSessions.Where(s => s.IsToday).OrderBy(s => s.StartTime).ToList();
-                if (displayList.Count == 0)
-                    displayList = currentWeekSessions.Take(4).ToList();
-            }
-            else
-            {
-                int weekNumber = 45 + _currentWeekOffset;
-                lblTodaySessionsHeader.Text = $"CÁC BUỔI TẬP TUẦN {weekNumber} (CHỌN ĐỂ XEM CHI TIẾT):";
-                displayList = currentWeekSessions.OrderBy(s => s.DayIndex).ThenBy(s => s.StartTime).Take(5).ToList();
-            }
-
-            // Cập nhật text nút điểm danh tương ứng theo trạng thái tuần và ca tập
-            if (_selectedSession != null && _selectedSession.StatusBadge == "HOÀN THÀNH")
-            {
-                btnCheckIn.Text = "Đã Hoàn Thành Buổi Tập";
-                btnCheckIn.BackColor = Color.FromArgb(28, 38, 26);
-                btnCheckIn.ForeColor = PTUITheme.PrimaryLime;
-                btnCheckIn.FlatAppearance.BorderColor = PTUITheme.PrimaryLime;
-                btnCheckIn.Enabled = true;
-            }
-            else if (_currentWeekOffset == 0)
-            {
-                btnCheckIn.Text = "Điểm Danh Hoàn Thành Buổi";
-                btnCheckIn.BackColor = PTUITheme.PrimaryLime;
-                btnCheckIn.ForeColor = Color.Black;
-                btnCheckIn.FlatAppearance.BorderColor = PTUITheme.PrimaryLime;
-                btnCheckIn.Enabled = true;
-            }
-            else if (_currentWeekOffset > 0)
-            {
-                btnCheckIn.Text = "Xác Nhận Giữ Ca & Chuẩn Bị Giáo Án";
-                btnCheckIn.BackColor = PTUITheme.PrimaryLime;
-                btnCheckIn.ForeColor = Color.Black;
-                btnCheckIn.Enabled = true;
-            }
-            else
-            {
-                btnCheckIn.Text = "Xem Lại Nhật Ký Buổi Tập Đã Dạy";
-                btnCheckIn.BackColor = Color.FromArgb(28, 38, 26);
-                btnCheckIn.ForeColor = PTUITheme.PrimaryLime;
-                btnCheckIn.Enabled = true;
-            }
-
-            for (int i = 0; i < displayList.Count; i++)
-            {
-                var s = displayList[i];
-                bool isSelected = (_selectedSession == s);
-
-                string badgeTag;
-                if (s.StatusBadge == "HOÀN THÀNH")
-                    badgeTag = "Đã xong";
-                else if (s.StatusBadge == "ĐANG TẬP")
-                    badgeTag = "Đang tập";
-                else if (s.IsUrgent)
-                    badgeTag = "Sắp tới";
-                else if (_currentWeekOffset == 0)
-                    badgeTag = "Hôm nay";
-                else
-                    badgeTag = s.DayName;
-
-                Button btn = new Button
+                var todayOnly = _currentWeekSessions.Where(s => s.IsToday).OrderBy(s => s.StartTime).ToList();
+                if (todayOnly.Count > 0)
                 {
-                    Width = pnlTodaySessionButtons.ClientSize.Width,
-                    Height = 44,
+                    lblTodaySessionsHeader.Text = $"CÁC BUỔI TẬP HÔM NAY ({todayOnly.Count} CA):";
+                    displayList = todayOnly;
+                }
+                else
+                {
+                    lblTodaySessionsHeader.Text = $"CÁC BUỔI TẬP TUẦN {weekNumber} ({_currentWeekSessions.Count} CA):";
+                    displayList = _currentWeekSessions.OrderBy(s => s.TrainingDate).ThenBy(s => s.StartTime).ToList();
+                }
+            }
+            else
+            {
+                lblTodaySessionsHeader.Text = $"CÁC BUỔI TẬP TUẦN {weekNumber} ({_currentWeekSessions.Count} CA):";
+                displayList = _currentWeekSessions.OrderBy(s => s.TrainingDate).ThenBy(s => s.StartTime).ToList();
+            }
+
+            bool hasSession = _selectedSession != null;
+            btnCheckIn.Visible = hasSession;
+            btnEditSchedule.Visible = hasSession;
+            btnCancelSchedule.Visible = hasSession;
+
+            if (_selectedSession != null)
+            {
+                if (_selectedSession.IsCompleted)
+                {
+                    btnCheckIn.Text = "Đã Hoàn Thành Buổi Tập";
+                    btnCheckIn.BackColor = Color.FromArgb(28, 38, 26);
+                    btnCheckIn.ForeColor = PTUITheme.PrimaryLime;
+                    btnCheckIn.Enabled = false;
+                    btnCancelSchedule.Enabled = false;
+                }
+                else
+                {
+                    btnCheckIn.Text = "Điểm Danh Hoàn Thành Buổi";
+                    btnCheckIn.BackColor = PTUITheme.PrimaryLime;
+                    btnCheckIn.ForeColor = Color.Black;
+                    btnCheckIn.Enabled = true;
+                    btnCancelSchedule.Enabled = true;
+                }
+                btnEditSchedule.Enabled = !_selectedSession.IsCompleted;
+            }
+
+            int itemH = 50;
+            int totalH = displayList.Count * (itemH + 6);
+            bool willScroll = totalH > pnlTodaySessionButtons.ClientSize.Height;
+            int cardW = Math.Max(160, pnlTodaySessionButtons.ClientSize.Width - (willScroll ? SystemInformation.VerticalScrollBarWidth + 4 : 2));
+
+            foreach (var s in displayList)
+            {
+                bool isSelected = _selectedSession == s;
+                string tag = s.IsCompleted ? "Đã xong" : (s.IsPending ? "Chờ duyệt" : s.DayName);
+                var captured = s;
+
+                var itemCard = new PTUITheme.DoubleBufferedPanel
+                {
+                    Width = cardW,
+                    Height = itemH,
                     Margin = new Padding(0, 0, 0, 6),
-                    FlatStyle = FlatStyle.Flat,
-                    BackColor = isSelected ? Color.FromArgb(38, 48, 28) : Color.FromArgb(24, 28, 38),
-                    ForeColor = isSelected ? PTUITheme.PrimaryLime : PTUITheme.TextWhite,
-                    Font = PTUITheme.FontSmallBold,
-                    TextAlign = ContentAlignment.MiddleLeft,
-                    Cursor = Cursors.Hand,
-                    UseMnemonic = false,
-                    AutoEllipsis = true,
-                    Text = $"  {s.TimeText}  •  {s.MemberName}  ({badgeTag})"
+                    BackColor = isSelected ? Color.FromArgb(34, 44, 24) : Color.FromArgb(24, 28, 38),
+                    Cursor = Cursors.Hand
                 };
 
-                btn.FlatAppearance.BorderColor = isSelected ? PTUITheme.PrimaryLime : Color.FromArgb(42, 50, 68);
-                btn.FlatAppearance.BorderSize = 1;
-
-                var currentSession = s;
-                btn.Click += (s2, e2) =>
+                bool isHovered = false;
+                itemCard.MouseEnter += (s2, e2) => { isHovered = true; itemCard.Invalidate(); };
+                itemCard.MouseLeave += (s2, e2) => { isHovered = false; itemCard.Invalidate(); };
+                itemCard.Click += (s2, e2) =>
                 {
-                    _selectedSession = currentSession;
+                    _selectedSession = captured;
                     UpdateTodaySessionsButtons();
                     pnlRightDetails.Invalidate();
                     pnlScheduleGrid.Invalidate();
                 };
 
-                pnlTodaySessionButtons.Controls.Add(btn);
+                itemCard.Paint += (s2, pe) =>
+                {
+                    Graphics g = pe.Graphics;
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    Rectangle r = itemCard.ClientRectangle;
+
+                    Color bg = isSelected
+                        ? Color.FromArgb(34, 45, 24)
+                        : (isHovered ? Color.FromArgb(30, 36, 48) : Color.FromArgb(24, 28, 38));
+                    Color border = isSelected
+                        ? PTUITheme.PrimaryLime
+                        : (isHovered ? Color.FromArgb(72, 86, 112) : Color.FromArgb(40, 48, 64));
+
+                    PTUITheme.DrawCard(g, new Rectangle(0, 0, r.Width - 1, r.Height - 1), radius: 7, customBg: bg, customBorder: border);
+
+                    // Badge ngày / trạng thái góc phải dòng 1
+                    using var tagFont = new Font("Segoe UI", 7.5f, FontStyle.Bold);
+                    Size tagSz = TextRenderer.MeasureText(g, tag, tagFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                    int tagW = Math.Max(54, tagSz.Width + 12);
+                    Rectangle tagRect = new Rectangle(r.Width - tagW - 8, 6, tagW, 19);
+
+                    Color tagBg = captured.IsPending
+                        ? Color.FromArgb(56, 42, 18)
+                        : (captured.IsCompleted ? Color.FromArgb(28, 42, 28) : Color.FromArgb(32, 40, 56));
+                    Color tagFg = captured.IsPending
+                        ? Color.FromArgb(250, 204, 21)
+                        : (captured.IsCompleted ? PTUITheme.PrimaryLime : PTUITheme.Cyan);
+                    PTUITheme.DrawBadge(g, tag, tagRect, tagBg, tagFg, tagFont, 5);
+
+                    // Dòng 1: Tên hội viên đầy đủ (không bị ghép chung với giờ nên KHÔNG BAO GIỜ bị cắt cụt)
+                    Rectangle nameRect = new Rectangle(10, 5, Math.Max(80, tagRect.Left - 16), 20);
+                    TextRenderer.DrawText(g, captured.MemberName, PTUITheme.FontSmallBold, nameRect,
+                        isSelected ? PTUITheme.PrimaryLime : PTUITheme.TextWhite,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+                    // Dòng 2: Khung giờ & loại buổi tập
+                    Rectangle subRect = new Rectangle(10, 26, r.Width - 20, 18);
+                    string subInfo = $"{captured.TimeText}  •  {captured.TrainingType}";
+                    TextRenderer.DrawText(g, subInfo, PTUITheme.FontSmall, subRect, PTUITheme.TextMuted,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                };
+
+                pnlTodaySessionButtons.Controls.Add(itemCard);
             }
 
             pnlTodaySessionButtons.ResumeLayout(true);
+            ResizeSessionListButtons();
         }
 
         private void PnlRightDetails_Paint(object? sender, PaintEventArgs e)
@@ -1561,162 +890,429 @@ namespace QuanLyGym.UI.Forms.PT
             Rectangle rect = pnlRightDetails.ClientRectangle;
             PTUITheme.DrawCard(g, new Rectangle(rect.X, rect.Y, rect.Width - 1, rect.Height - 1), radius: 12);
 
-            int pad = 16;
+            int pad = 14;
+            int weekNumber = ISOWeek.GetWeekOfYear(GetCurrentWeekMonday());
+            string titleBadgeText = _currentWeekOffset == 0 ? "BUỔI HUẤN LUYỆN 1-1" : $"LỊCH TUẦN {weekNumber}";
 
-            // Title Pill: Linh hoạt theo tuần
-            string titleBadgeText = (_currentWeekOffset == 0) ? "BUỔI HUẤN LUYỆN 1-1" : (_currentWeekOffset > 0 ? $"LỊCH TUẦN {45 + _currentWeekOffset}" : $"LỊCH SỬ TUẦN {45 + _currentWeekOffset}");
-
-            string noteText;
-            if (_currentWeekOffset == 0)
-            {
-                if (_selectedSession != null && _selectedSession.StatusBadge == "HOÀN THÀNH")
-                    noteText = "Ca gần nhất (Đã xong)";
-                else if (_selectedSession != null && _selectedSession.IsUrgent)
-                    noteText = "Sắp diễn ra";
-                else
-                    noteText = "Ưu tiên theo giờ";
-            }
-            else if (_currentWeekOffset > 0)
-            {
-                noteText = "Kế hoạch tuần tới";
-            }
-            else
-            {
-                noteText = "Đã hoàn thành";
-            }
-
-            Font titleBadgeFont = new Font("Segoe UI", 8.25f, FontStyle.Bold);
+            using Font titleBadgeFont = new Font("Segoe UI", 8f, FontStyle.Bold);
             Size titleTextSize = TextRenderer.MeasureText(g, titleBadgeText, titleBadgeFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-            int pillWidth = titleTextSize.Width + 16; // đệm gọn gàng
-            Rectangle pillRect = new Rectangle(pad, 16, pillWidth, 26);
+            Rectangle pillRect = new Rectangle(pad, 12, titleTextSize.Width + 14, 24);
             PTUITheme.DrawBadge(g, titleBadgeText, pillRect, PTUITheme.PrimaryLime, Color.Black, titleBadgeFont, 6);
 
-            // Priority notice text: Tự động vừa vặn, không bị cắt xén
-            Font noteFont = new Font("Segoe UI", 7.75f, FontStyle.Regular);
-            int noteX = pillRect.Right + 8;
-            int noteWidth = rect.Width - noteX - pad;
-            Rectangle noteRect = new Rectangle(noteX, 16, noteWidth, 26);
+            if (_selectedSession == null)
+            {
+                Rectangle emptyRect = new Rectangle(pad, 70, rect.Width - pad * 2, 160);
+                TextRenderer.DrawText(g, "Tuần này hiện chưa có ca huấn luyện 1-1 nào.\nBấm '<' hoặc '>' để xem các tuần khác.",
+                    PTUITheme.FontRegular, emptyRect, PTUITheme.TextMuted,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                return;
+            }
+
+            string noteText = _selectedSession.IsCompleted ? "Đã hoàn thành" : (_selectedSession.IsPending ? "Đang chờ duyệt" : "Đang lên lịch");
+            using Font noteFont = new Font("Segoe UI", 7.75f, FontStyle.Regular);
+            Rectangle noteRect = new Rectangle(pillRect.Right + 8, 12, rect.Width - pillRect.Right - pad - 8, 24);
             TextRenderer.DrawText(g, noteText, noteFont, noteRect, PTUITheme.PrimaryLime,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            if (_selectedSession == null) return;
-
-            // Member Info Card
-            Rectangle memCardRect = new Rectangle(pad, 52, rect.Width - (pad * 2), 68);
+            // Member Info Card (gọn 58px)
+            Rectangle memCardRect = new Rectangle(pad, 44, rect.Width - (pad * 2), 58);
             PTUITheme.DrawCard(g, memCardRect, radius: 10, customBg: Color.FromArgb(28, 32, 44), customBorder: Color.FromArgb(42, 48, 64));
 
-            // Avatar initial
-            Rectangle avatarRect = new Rectangle(memCardRect.X + 10, memCardRect.Y + 14, 40, 40);
+            Rectangle avatarRect = new Rectangle(memCardRect.X + 10, memCardRect.Y + 10, 38, 38);
             using (SolidBrush b = new SolidBrush(PTUITheme.PrimaryLime))
-            {
                 PTUITheme.FillRoundedRectangle(g, b, avatarRect, 8);
-            }
             TextRenderer.DrawText(g, _selectedSession.MemberInitials, PTUITheme.FontBold, avatarRect, Color.Black,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-            // Badge on top-right of member card: Tự động đo độ rộng theo nội dung badge
-            Font badgeFont = new Font("Segoe UI", 7.5f, FontStyle.Bold);
+            using Font badgeFont = new Font("Segoe UI", 7.25f, FontStyle.Bold);
             Size badgeTextSize = TextRenderer.MeasureText(g, _selectedSession.StatusBadge, badgeFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-            int badgeW = Math.Max(78, badgeTextSize.Width + 14);
-            Rectangle badgeRect = new Rectangle(memCardRect.Right - badgeW - 10, memCardRect.Y + 20, badgeW, 26);
+            int badgeW = Math.Max(68, badgeTextSize.Width + 12);
+            Rectangle badgeRect = new Rectangle(memCardRect.Right - badgeW - 8, memCardRect.Y + 16, badgeW, 24);
 
-            Color badgeBg = _selectedSession.IsUrgent
-                ? PTUITheme.LimeDark
-                : (_selectedSession.StatusBadge == "HOÀN THÀNH" ? Color.FromArgb(32, 42, 30) : Color.FromArgb(32, 38, 50));
-            Color badgeFg = _selectedSession.IsUrgent
-                ? PTUITheme.PrimaryLime
-                : (_selectedSession.StatusBadge == "HOÀN THÀNH" ? PTUITheme.PrimaryLime : PTUITheme.Cyan);
-
+            Color badgeBg = _selectedSession.IsPending ? Color.FromArgb(52, 38, 18) : (_selectedSession.IsCompleted ? Color.FromArgb(32, 42, 30) : Color.FromArgb(32, 38, 50));
+            Color badgeFg = _selectedSession.IsPending ? Color.FromArgb(250, 204, 21) : (_selectedSession.IsCompleted ? PTUITheme.PrimaryLime : PTUITheme.Cyan);
             PTUITheme.DrawBadge(g, _selectedSession.StatusBadge, badgeRect, badgeBg, badgeFg, badgeFont, 6);
 
-            // Name & Progress: Tận dụng toàn bộ khoảng trống từ avatar tới mép badge
             int nameX = avatarRect.Right + 10;
-            int nameWidth = badgeRect.Left - nameX - 8;
-            Rectangle nameRect = new Rectangle(nameX, memCardRect.Y + 12, nameWidth, 22);
-            TextRenderer.DrawText(g, _selectedSession.MemberName, PTUITheme.FontBold, nameRect, PTUITheme.TextWhite,
+            int nameWidth = Math.Max(60, badgeRect.Left - nameX - 6);
+            TextRenderer.DrawText(g, _selectedSession.MemberName, PTUITheme.FontBold,
+                new Rectangle(nameX, memCardRect.Y + 8, nameWidth, 20), PTUITheme.TextWhite,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            Rectangle progRect = new Rectangle(nameX, memCardRect.Y + 34, nameWidth, 20);
-            TextRenderer.DrawText(g, _selectedSession.ProgressText, PTUITheme.FontSmall, progRect, PTUITheme.PrimaryLime,
+            TextRenderer.DrawText(g, _selectedSession.ProgressText, PTUITheme.FontSmall,
+                new Rectangle(nameX, memCardRect.Y + 29, nameWidth, 18), PTUITheme.PrimaryLime,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
             // Section: THỜI GIAN & ĐỊA ĐIỂM
-            int yLocation = 130;
-            Rectangle secLocTitle = new Rectangle(pad, yLocation, rect.Width - (pad * 2), 18);
-            TextRenderer.DrawText(g, "THỜI GIAN & ĐỊA ĐIỂM", PTUITheme.FontSmallBold, secLocTitle, PTUITheme.TextMuted,
+            int yLocation = 110;
+            TextRenderer.DrawText(g, "THỜI GIAN & ĐỊA ĐIỂM", PTUITheme.FontSmallBold,
+                new Rectangle(pad, yLocation, rect.Width - (pad * 2), 16), PTUITheme.TextMuted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-            DateTime sessionDate = GetDateForSession(_selectedSession);
-            string timeTag = (_selectedSession.WeekOffset == 0 && _selectedSession.IsToday)
+            string timeTag = _selectedSession.IsToday
                 ? $"{_selectedSession.TimeText} ({_selectedSession.DayName} - Hôm nay)"
-                : $"{_selectedSession.TimeText} ({_selectedSession.DayName}, {sessionDate:dd/MM/yyyy})";
+                : $"{_selectedSession.TimeText} ({_selectedSession.DayName}, {_selectedSession.TrainingDate:dd/MM/yyyy})";
 
-            Rectangle timeValRect = new Rectangle(pad, yLocation + 20, rect.Width - (pad * 2), 22);
-            TextRenderer.DrawText(g, timeTag, PTUITheme.FontBold, timeValRect, PTUITheme.TextWhite,
+            TextRenderer.DrawText(g, timeTag, PTUITheme.FontSmallBold,
+                new Rectangle(pad, yLocation + 18, rect.Width - (pad * 2), 20), PTUITheme.TextWhite,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            Rectangle locValRect = new Rectangle(pad, yLocation + 42, rect.Width - (pad * 2), 20);
-            TextRenderer.DrawText(g, _selectedSession.Location, PTUITheme.FontSmall, locValRect, PTUITheme.Cyan,
+            TextRenderer.DrawText(g, _selectedSession.Location, PTUITheme.FontSmall,
+                new Rectangle(pad, yLocation + 38, rect.Width - (pad * 2), 18), PTUITheme.Cyan,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            // Section: GIÁO ÁN BUỔI TẬP
-            int yLesson = yLocation + 70;
-            Rectangle secLessonTitle = new Rectangle(pad, yLesson, rect.Width - (pad * 2), 18);
-            TextRenderer.DrawText(g, "GIÁO ÁN BUỔI TẬP", PTUITheme.FontSmallBold, secLessonTitle, PTUITheme.TextMuted,
+            // Section: NỘI DUNG & GHI CHÚ BUỔI TẬP
+            int yLesson = 172;
+            TextRenderer.DrawText(g, "NỘI DUNG & GHI CHÚ BUỔI TẬP", PTUITheme.FontSmallBold,
+                new Rectangle(pad, yLesson, rect.Width - (pad * 2), 16), PTUITheme.TextMuted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-            Rectangle lessonCard = new Rectangle(pad, yLesson + 22, rect.Width - (pad * 2), 98);
+            Rectangle lessonCard = new Rectangle(pad, yLesson + 20, rect.Width - (pad * 2), 78);
             PTUITheme.DrawCard(g, lessonCard, radius: 8, customBg: Color.FromArgb(17, 20, 27), customBorder: Color.FromArgb(34, 38, 50));
 
-            int lineY = lessonCard.Y + 8;
+            int lineY = lessonCard.Y + 6;
             foreach (var ex in _selectedSession.Exercises)
             {
-                Rectangle exRect = new Rectangle(lessonCard.X + 10, lineY, lessonCard.Width - 20, 24);
+                if (lineY + 20 > lessonCard.Bottom - 2) break;
+                Rectangle exRect = new Rectangle(lessonCard.X + 10, lineY, lessonCard.Width - 20, 21);
                 TextRenderer.DrawText(g, ex, PTUITheme.FontSmall, exRect, PTUITheme.TextWhite,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                lineY += 28;
+                lineY += 22;
             }
         }
 
         private void btnCheckIn_Click(object sender, EventArgs e)
         {
             if (_selectedSession == null) return;
-            string extra;
-            if (_selectedSession.StatusBadge == "HOÀN THÀNH")
+
+            var confirm = MessageBox.Show(
+                $"Xác nhận điểm danh hoàn thành buổi tập với hội viên {_selectedSession.MemberName}?\n" +
+                $"Khung giờ: {_selectedSession.TimeText} ({_selectedSession.TrainingDate:dd/MM/yyyy})\n\n" +
+                $"Hệ thống sẽ cập nhật trạng thái Hoàn thành và trừ 1 buổi vào gói tập của hội viên.",
+                "Xác Nhận Hoàn Thành Buổi Tập",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirm != DialogResult.Yes) return;
+
+            var res = _scheduleService.CompleteSession(_selectedSession.ScheduleID, _ptId);
+            if (!res.Success)
             {
-                extra = "Buổi tập đã kết thúc và hoàn thành hôm nay!\nNhật ký giáo án và chỉ số tập luyện đã được lưu trữ thành công.";
-            }
-            else if (_selectedSession.WeekOffset == 0)
-            {
-                extra = "Điểm danh hoàn thành buổi tập thành công!";
-            }
-            else if (_selectedSession.WeekOffset > 0)
-            {
-                extra = $"Lịch tập thuộc Tuần {45 + _selectedSession.WeekOffset}. Đã xác nhận giữ chỗ và chuẩn bị giáo án cho hội viên!";
-            }
-            else
-            {
-                extra = $"Buổi tập thuộc Tuần {45 + _selectedSession.WeekOffset}. Đã kiểm tra lại nhật ký buổi tập!";
+                MessageBox.Show(res.Message, "Không Thể Điểm Danh", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
 
-            MessageBox.Show($"{extra}\nHội viên: [{_selectedSession.MemberName}]\nKhung giờ: {_selectedSession.TimeText} ({_selectedSession.DayName})\nĐịa điểm: {_selectedSession.Location}",
-                "Thông Báo Buổi Tập", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            RefreshData();
+            MessageBox.Show(res.Message, "Hoàn Thành Buổi Tập", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private static (Panel Container, TextBox HourBox, TextBox MinuteBox) CreateTimeInputBox(TimeSpan initialTime, Point location, int width)
+        {
+            var container = new Panel
+            {
+                Location = location,
+                Size = new Size(width, 32),
+                BackColor = Color.FromArgb(27, 31, 42)
+            };
+
+            bool isFocused = false;
+            container.Paint += (s, e) =>
+            {
+                Color borderColor = isFocused ? PTUITheme.PrimaryLime : Color.FromArgb(62, 70, 92);
+                using var pen = new Pen(borderColor, 1f);
+                e.Graphics.DrawRectangle(pen, 0, 0, container.Width - 1, container.Height - 1);
+            };
+
+            int colonW = 18;
+            int boxW = (width - colonW - 12) / 2;
+
+            var txtHour = new TextBox
+            {
+                Location = new Point(6, 5),
+                Width = boxW,
+                BorderStyle = BorderStyle.None,
+                BackColor = Color.FromArgb(27, 31, 42),
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
+                TextAlign = HorizontalAlignment.Center,
+                MaxLength = 2,
+                Text = initialTime.Hours.ToString("00")
+            };
+
+            var lblColon = new Label
+            {
+                Location = new Point(6 + boxW, 2),
+                Size = new Size(colonW, 26),
+                Text = ":",
+                ForeColor = PTUITheme.PrimaryLime,
+                BackColor = Color.Transparent,
+                Font = new Font("Segoe UI", 12f, FontStyle.Bold),
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+
+            var txtMinute = new TextBox
+            {
+                Location = new Point(6 + boxW + colonW, 5),
+                Width = boxW,
+                BorderStyle = BorderStyle.None,
+                BackColor = Color.FromArgb(27, 31, 42),
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
+                TextAlign = HorizontalAlignment.Center,
+                MaxLength = 2,
+                Text = initialTime.Minutes.ToString("00")
+            };
+
+            void AttachNumericBehavior(TextBox box, TextBox? nextBox, TextBox? prevBox, int maxVal)
+            {
+                box.KeyPress += (s, e) =>
+                {
+                    if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar))
+                    {
+                        e.Handled = true;
+                    }
+                };
+
+                box.KeyUp += (s, e) =>
+                {
+                    if (nextBox != null && char.IsDigit((char)e.KeyValue) && box.Text.Length == 2 && box.SelectionStart == 2)
+                    {
+                        nextBox.Focus();
+                        nextBox.SelectAll();
+                    }
+                    else if (prevBox != null && e.KeyCode == Keys.Back && box.Text.Length == 0)
+                    {
+                        prevBox.Focus();
+                        prevBox.SelectionStart = prevBox.Text.Length;
+                    }
+                };
+
+                box.Enter += (s, e) =>
+                {
+                    isFocused = true;
+                    container.Invalidate();
+                    box.BeginInvoke(new Action(box.SelectAll));
+                };
+
+                box.Leave += (s, e) =>
+                {
+                    isFocused = txtHour.Focused || txtMinute.Focused;
+                    container.Invalidate();
+                    if (int.TryParse(box.Text, out int v))
+                    {
+                        v = Math.Clamp(v, 0, maxVal);
+                        box.Text = v.ToString("00");
+                    }
+                };
+            }
+
+            AttachNumericBehavior(txtHour, txtMinute, null, 23);
+            AttachNumericBehavior(txtMinute, null, txtHour, 59);
+
+            container.Click += (s, e) => txtHour.Focus();
+            lblColon.Click += (s, e) => txtMinute.Focus();
+
+            container.Controls.Add(txtHour);
+            container.Controls.Add(lblColon);
+            container.Controls.Add(txtMinute);
+
+            return (container, txtHour, txtMinute);
+        }
+
+        private static bool TryReadTimeBoxes(TextBox txtHour, TextBox txtMinute, out TimeSpan result)
+        {
+            result = default;
+            if (!int.TryParse(txtHour.Text.Trim(), out int h) || !int.TryParse(txtMinute.Text.Trim(), out int m))
+                return false;
+            if (h < 0 || h > 23 || m < 0 || m > 59)
+                return false;
+
+            result = new TimeSpan(h, m, 0);
+            return true;
         }
 
         private void btnEditSchedule_Click(object sender, EventArgs e)
         {
-            MessageBox.Show($"Mở form sửa lịch/đổi giờ cho buổi huấn luyện của [{_selectedSession?.MemberName}].\nKhung giờ hiện tại: {_selectedSession?.TimeText}",
-                "Sửa Lịch Buổi Tập", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (_selectedSession == null) return;
+
+            using var dlg = new Form
+            {
+                Text = $"Sửa Lịch Buổi Tập - {_selectedSession.MemberName}",
+                Size = new Size(450, 412),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = Color.FromArgb(18, 21, 28),
+                ForeColor = Color.White
+            };
+
+            Label MakeLbl(string text, int x, int y) => new Label
+            {
+                Text = text,
+                Location = new Point(x, y),
+                AutoSize = true,
+                Font = PTUITheme.FontSmallBold,
+                ForeColor = PTUITheme.TextMuted
+            };
+
+            var dtpDate = new DateTimePicker
+            {
+                Location = new Point(20, 38),
+                Width = 392,
+                Format = DateTimePickerFormat.Custom,
+                CustomFormat = "dd/MM/yyyy",
+                Font = new Font("Segoe UI", 10f),
+                Value = _selectedSession.TrainingDate >= new DateTime(2000, 1, 1) ? _selectedSession.TrainingDate : DateTime.Today
+            };
+
+            var startInput = CreateTimeInputBox(_selectedSession.StartTime, new Point(20, 96), 186);
+            var endInput = CreateTimeInputBox(_selectedSession.EndTime, new Point(226, 96), 186);
+
+            var lblTimeHint = new Label
+            {
+                Text = "Nhập trực tiếp Giờ (00–23) và Phút (00–59), dấu : được giữ cố định.",
+                Location = new Point(20, 134),
+                Size = new Size(392, 22),
+                Font = new Font("Segoe UI", 8.25f, FontStyle.Italic),
+                ForeColor = PTUITheme.TextMuted
+            };
+
+            var txtType = new TextBox
+            {
+                Location = new Point(20, 180),
+                Width = 392,
+                Font = new Font("Segoe UI", 9.5f),
+                BackColor = Color.FromArgb(27, 31, 42),
+                ForeColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle,
+                Text = _selectedSession.TrainingType
+            };
+
+            var txtNote = new TextBox
+            {
+                Location = new Point(20, 238),
+                Width = 392,
+                Height = 62,
+                Multiline = true,
+                Font = new Font("Segoe UI", 9.5f),
+                BackColor = Color.FromArgb(27, 31, 42),
+                ForeColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle,
+                Text = _selectedSession.Note
+            };
+
+            TimeSpan parsedStart = _selectedSession.StartTime;
+            TimeSpan parsedEnd = _selectedSession.EndTime;
+
+            var btnSave = new Button
+            {
+                Text = "Lưu Thay Đổi",
+                Location = new Point(20, 316),
+                Size = new Size(254, 38),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = PTUITheme.PrimaryLime,
+                ForeColor = Color.Black,
+                Font = PTUITheme.FontBold,
+                Cursor = Cursors.Hand
+            };
+            btnSave.FlatAppearance.BorderSize = 0;
+            btnSave.Click += (s, ev) =>
+            {
+                if (!TryReadTimeBoxes(startInput.HourBox, startInput.MinuteBox, out parsedStart))
+                {
+                    MessageBox.Show(dlg, "Giờ bắt đầu không hợp lệ! Giờ từ 00–23 và phút từ 00–59.",
+                        "Giờ Không Hợp Lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    startInput.HourBox.Focus();
+                    return;
+                }
+                if (!TryReadTimeBoxes(endInput.HourBox, endInput.MinuteBox, out parsedEnd))
+                {
+                    MessageBox.Show(dlg, "Giờ kết thúc không hợp lệ! Giờ từ 00–23 và phút từ 00–59.",
+                        "Giờ Không Hợp Lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    endInput.HourBox.Focus();
+                    return;
+                }
+                if (parsedEnd <= parsedStart)
+                {
+                    MessageBox.Show(dlg, "Giờ kết thúc phải sau giờ bắt đầu!",
+                        "Giờ Không Hợp Lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    endInput.HourBox.Focus();
+                    return;
+                }
+
+                dlg.DialogResult = DialogResult.OK;
+                dlg.Close();
+            };
+
+            var btnCancel = new Button
+            {
+                Text = "Hủy",
+                Location = new Point(286, 316),
+                Size = new Size(126, 38),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(30, 36, 48),
+                ForeColor = Color.White,
+                Font = PTUITheme.FontRegular,
+                Cursor = Cursors.Hand,
+                DialogResult = DialogResult.Cancel
+            };
+            btnCancel.FlatAppearance.BorderSize = 0;
+
+            dlg.Controls.AddRange(new Control[]
+            {
+                MakeLbl("NGÀY TẬP", 20, 18), dtpDate,
+                MakeLbl("GIỜ BẮT ĐẦU (HH:mm)", 20, 76), startInput.Container,
+                MakeLbl("GIỜ KẾT THÚC (HH:mm)", 226, 76), endInput.Container,
+                lblTimeHint,
+                MakeLbl("NỘI DUNG BUỔI TẬP", 20, 160), txtType,
+                MakeLbl("GHI CHÚ", 20, 218), txtNote,
+                btnSave, btnCancel
+            });
+            dlg.AcceptButton = btnSave;
+            dlg.CancelButton = btnCancel;
+
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+            var res = _scheduleService.UpdateSession(
+                _selectedSession.ScheduleID,
+                _ptId,
+                dtpDate.Value.Date,
+                parsedStart,
+                parsedEnd,
+                txtType.Text,
+                txtNote.Text);
+
+            if (!res.Success)
+            {
+                MessageBox.Show(res.Message, "Không Thể Sửa Lịch", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            RefreshData();
+            MessageBox.Show(res.Message, "Đã Cập Nhật Lịch", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void btnCancelSchedule_Click(object sender, EventArgs e)
         {
-            var dr = MessageBox.Show($"Bạn có chắc chắn muốn hủy ca hẹn với [{_selectedSession?.MemberName}] vào {_selectedSession?.DayName} ({_selectedSession?.TimeText}) không?",
+            if (_selectedSession == null) return;
+
+            var dr = MessageBox.Show(
+                $"Bạn có chắc chắn muốn hủy ca hẹn với [{_selectedSession.MemberName}] vào {_selectedSession.DayName} ({_selectedSession.TrainingDate:dd/MM/yyyy}, {_selectedSession.TimeText}) không?",
                 "Xác Nhận Hủy Ca", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-            if (dr == DialogResult.Yes)
+
+            if (dr != DialogResult.Yes) return;
+
+            var res = _scheduleService.CancelSession(_selectedSession.ScheduleID, _ptId, "HLV hủy ca hẹn trên lịch dạy.");
+            if (!res.Success)
             {
-                MessageBox.Show("Ca hẹn đã được hủy thành công. Hệ thống đã mở lại khung giờ trống cho hội viên khác đăng ký.", "Thông Báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(res.Message, "Không Thể Hủy Ca", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
+
+            _selectedSession = null;
+            RefreshData();
+            MessageBox.Show(res.Message, "Đã Hủy Ca Hẹn", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 }

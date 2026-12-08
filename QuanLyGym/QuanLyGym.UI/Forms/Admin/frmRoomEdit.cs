@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using QuanLyGym.BLL.Models;
+using QuanLyGym.BLL.Services;
 
 namespace QuanLyGym.UI.Forms.Admin
 {
@@ -30,9 +32,11 @@ namespace QuanLyGym.UI.Forms.Admin
         private TextBox _txtName = null!;
         private TextBox _txtLocation = null!;
         private TextBox _txtCapacity = null!;
+        private ComboBox _cboBranch = null!;
         private ComboBox _cboStatus = null!;
         private TextBox _txtDescription = null!;
         private TextBox _txtClasses = null!;
+        private List<BranchModel> _branches = new();
 
         public frmRoomEdit(RoomDto? initial = null)
         {
@@ -165,14 +169,33 @@ namespace QuanLyGym.UI.Forms.Admin
             pnlBody.Controls.Add(_txtCapacity);
             y += 48;
 
-            // Row 3: Trạng thái phòng
-            AddLabel(pnlBody, "Trạng thái vận hành (*):", 0, y);
+            // Row 3: Chi nhánh & Trạng thái phòng
+            AddLabel(pnlBody, "Chi nhánh / Cơ sở (*):", 0, y);
+            AddLabel(pnlBody, "Trạng thái vận hành (*):", 310, y);
             y += 22;
+
+            _cboBranch = new ComboBox
+            {
+                Location = new Point(0, y),
+                Size = new Size(290, 32),
+                BackColor = ItemBg,
+                ForeColor = TextColor,
+                Font = new Font("Segoe UI", 9.5F),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                FlatStyle = FlatStyle.Flat
+            };
+            _branches = BranchService.Instance.GetAllBranches();
+            foreach (var b in _branches)
+            {
+                _cboBranch.Items.Add(b.Name);
+            }
+            if (_cboBranch.Items.Count > 0) _cboBranch.SelectedIndex = 0;
+            pnlBody.Controls.Add(_cboBranch);
 
             _cboStatus = new ComboBox
             {
-                Location = new Point(0, y),
-                Size = new Size(600, 32),
+                Location = new Point(310, y),
+                Size = new Size(290, 32),
                 BackColor = ItemBg,
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9.5F),
@@ -265,6 +288,11 @@ namespace QuanLyGym.UI.Forms.Admin
             _txtName.Text = _original.RoomName;
             _txtLocation.Text = _original.Location;
             _txtCapacity.Text = _original.Capacity.ToString();
+            if (_original.BranchID.HasValue)
+            {
+                int idx = _branches.FindIndex(b => b.Id == _original.BranchID.Value);
+                if (idx >= 0) _cboBranch.SelectedIndex = idx;
+            }
             _cboStatus.SelectedIndex = _original.Status ? 0 : 1;
             _txtDescription.Text = _original.Description;
             _txtClasses.Text = _original.ClassesCombined;
@@ -289,6 +317,11 @@ namespace QuanLyGym.UI.Forms.Admin
             ResultRoom.RoomName = _txtName.Text.Trim();
             ResultRoom.Location = string.IsNullOrWhiteSpace(_txtLocation.Text) ? "Tầng 1 – Khu A" : _txtLocation.Text.Trim();
             ResultRoom.Capacity = cap;
+            if (_cboBranch.SelectedIndex >= 0 && _cboBranch.SelectedIndex < _branches.Count)
+            {
+                ResultRoom.BranchID = _branches[_cboBranch.SelectedIndex].Id;
+                ResultRoom.BranchName = _branches[_cboBranch.SelectedIndex].Name;
+            }
             ResultRoom.Status = _cboStatus.SelectedIndex == 0;
             ResultRoom.Description = _txtDescription.Text.Trim();
             ResultRoom.ClassesCombined = _txtClasses.Text.Trim();

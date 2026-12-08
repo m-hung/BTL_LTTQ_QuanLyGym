@@ -34,6 +34,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
         // Toolbar
         private TextBox _txtSearch = null!;
+        private ComboBox _cboBranch = null!;
         private ComboBox _cboStatus = null!;
         private Button _btnTabAll = null!;
         private Button _btnTabActive = null!;
@@ -46,6 +47,9 @@ namespace QuanLyGym.UI.Forms.Admin
         // Data State
         private List<RoomDto> _allRooms = new();
         private List<RoomDto> _filteredRooms = new();
+        private List<BranchModel> _branches = new();
+        private bool _suppressBranchEvent = false;
+        private int? _branchFilterId = null;
         private string _statusFilter = "Tất cả";
         private string _searchKeyword = "";
 
@@ -283,7 +287,7 @@ namespace QuanLyGym.UI.Forms.Admin
         }
 
         // =====================================================================
-        // 3. TOOLBAR TÌM KIẾM & BỘ LỌC
+        // 3. TOOLBAR TÌM KIẾM & BỘ LỌC (GỒM LỌC THEO CHI NHÁNH)
         // =====================================================================
         private Panel BuildToolbar()
         {
@@ -300,14 +304,23 @@ namespace QuanLyGym.UI.Forms.Admin
                 e.Graphics.DrawRectangle(p, 0, 0, pnl.Width - 1, pnl.Height - 1);
             };
 
-            // Search Box (Left)
-            var pnlSearch = new Panel
+            var flpLeft = new FlowLayoutPanel
             {
                 Dock = DockStyle.Left,
-                Width = 380,
-                Height = 36,
+                AutoSize = true,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                BackColor = Color.Transparent
+            };
+
+            // Search Box
+            var pnlSearch = new Panel
+            {
+                Width = 310,
+                Height = 34,
                 BackColor = ItemBg,
-                Padding = new Padding(10, 8, 8, 4)
+                Padding = new Padding(10, 7, 8, 4),
+                Margin = new Padding(0, 0, 10, 0)
             };
             pnlSearch.Paint += (s, e) =>
             {
@@ -322,7 +335,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9F),
                 Dock = DockStyle.Fill,
-                PlaceholderText = "🔍 Tìm theo tên phòng, vị trí hoặc mô tả..."
+                PlaceholderText = "🔍 Tìm tên phòng, vị trí hoặc mô tả..."
             };
             _txtSearch.TextChanged += (s, e) =>
             {
@@ -330,20 +343,25 @@ namespace QuanLyGym.UI.Forms.Admin
                 ApplyFilterAndRender();
             };
             pnlSearch.Controls.Add(_txtSearch);
-            pnl.Controls.Add(pnlSearch);
+            flpLeft.Controls.Add(pnlSearch);
+
+            // Dropdown Chi nhánh
+            _cboBranch = CreateDarkCombo(225);
+            _cboBranch.SelectedIndexChanged += (s, e) =>
+            {
+                if (_suppressBranchEvent) return;
+                if (_cboBranch.SelectedIndex <= 0 || _cboBranch.SelectedIndex - 1 >= _branches.Count)
+                    _branchFilterId = null;
+                else
+                    _branchFilterId = _branches[_cboBranch.SelectedIndex - 1].Id;
+
+                UpdateKpiSummary();
+                ApplyFilterAndRender();
+            };
+            flpLeft.Controls.Add(_cboBranch);
 
             // Dropdown Status
-            _cboStatus = new ComboBox
-            {
-                Dock = DockStyle.Left,
-                Width = 200,
-                Height = 34,
-                BackColor = ItemBg,
-                ForeColor = TextColor,
-                Font = new Font("Segoe UI", 8.5F),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                FlatStyle = FlatStyle.Flat
-            };
+            _cboStatus = CreateDarkCombo(185);
             _cboStatus.Items.AddRange(new object[] { "-- Tất cả trạng thái --", "Hoạt động", "Tạm ngưng" });
             _cboStatus.SelectedIndex = 0;
             _cboStatus.SelectedIndexChanged += (s, e) =>
@@ -352,16 +370,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 else if (_cboStatus.SelectedIndex == 2) SwitchTab("Tạm ngưng");
                 else SwitchTab("Tất cả");
             };
-
-            var pnlCboWrapper = new Panel
-            {
-                Dock = DockStyle.Left,
-                Width = 210,
-                Padding = new Padding(10, 0, 0, 0),
-                BackColor = Color.Transparent
-            };
-            pnlCboWrapper.Controls.Add(_cboStatus);
-            pnl.Controls.Add(pnlCboWrapper);
+            flpLeft.Controls.Add(_cboStatus);
+            pnl.Controls.Add(flpLeft);
 
             // Filter Tabs (Right)
             var flpTabs = new FlowLayoutPanel
@@ -383,6 +393,35 @@ namespace QuanLyGym.UI.Forms.Admin
             pnl.Controls.Add(flpTabs);
 
             return pnl;
+        }
+
+        private static ComboBox CreateDarkCombo(int width)
+        {
+            var cbo = new ComboBox
+            {
+                Width = width,
+                Height = 34,
+                BackColor = ItemBg,
+                ForeColor = TextColor,
+                Font = new Font("Segoe UI", 8.5F),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                FlatStyle = FlatStyle.Flat,
+                DrawMode = DrawMode.OwnerDrawFixed,
+                ItemHeight = 26,
+                Margin = new Padding(0, 2, 10, 0)
+            };
+            cbo.DrawItem += (s, e) =>
+            {
+                if (e.Index < 0) return;
+                bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+                using var bg = new SolidBrush(selected ? Color.FromArgb(45, 45, 55) : ItemBg);
+                using var fg = new SolidBrush(TextColor);
+                e.Graphics.FillRectangle(bg, e.Bounds);
+                string text = cbo.Items[e.Index]?.ToString() ?? "";
+                var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+                e.Graphics.DrawString(text, cbo.Font, fg, new Rectangle(e.Bounds.X + 6, e.Bounds.Y, e.Bounds.Width - 10, e.Bounds.Height), sf);
+            };
+            return cbo;
         }
 
         private Button CreateFilterTab(string text, bool active, EventHandler onClick)
@@ -531,13 +570,8 @@ namespace QuanLyGym.UI.Forms.Admin
             try
             {
                 RoomService.Instance.EnsureInitialRooms();
-
-                var summary = RoomService.Instance.GetSummary();
-                _lblKpiTotal.Text = $"{summary.TotalRooms} phòng";
-                _lblKpiActive.Text = $"{summary.ActiveRooms} phòng";
-                _lblKpiInactive.Text = $"{summary.InactiveRooms} phòng";
-                _lblKpiCapacity.Text = $"{summary.TotalCapacity} người";
-                _lblKpiEquipments.Text = $"{summary.TotalEquipments} máy";
+                LoadBranchFilterOptions();
+                UpdateKpiSummary();
 
                 _allRooms = RoomService.Instance.GetRooms();
                 ApplyFilterAndRender();
@@ -548,12 +582,50 @@ namespace QuanLyGym.UI.Forms.Admin
             }
         }
 
+        private void LoadBranchFilterOptions()
+        {
+            _suppressBranchEvent = true;
+            try
+            {
+                int? prevId = _branchFilterId;
+                _branches = BranchService.Instance.GetAllBranches();
+                _cboBranch.Items.Clear();
+                _cboBranch.Items.Add("-- Tất cả chi nhánh --");
+                int selectedIdx = 0;
+
+                for (int i = 0; i < _branches.Count; i++)
+                {
+                    _cboBranch.Items.Add(_branches[i].Name);
+                    if (prevId.HasValue && _branches[i].Id == prevId.Value)
+                        selectedIdx = i + 1;
+                }
+
+                _cboBranch.SelectedIndex = selectedIdx;
+                if (selectedIdx == 0) _branchFilterId = null;
+            }
+            finally
+            {
+                _suppressBranchEvent = false;
+            }
+        }
+
+        private void UpdateKpiSummary()
+        {
+            var summary = RoomService.Instance.GetSummary(_branchFilterId);
+            _lblKpiTotal.Text = $"{summary.TotalRooms} phòng";
+            _lblKpiActive.Text = $"{summary.ActiveRooms} phòng";
+            _lblKpiInactive.Text = $"{summary.InactiveRooms} phòng";
+            _lblKpiCapacity.Text = $"{summary.TotalCapacity} người";
+            _lblKpiEquipments.Text = $"{summary.TotalEquipments} máy";
+        }
+
         private void ApplyFilterAndRender()
         {
             var filter = new RoomFilterDto
             {
                 Keyword = _searchKeyword,
-                Status = _statusFilter
+                Status = _statusFilter,
+                BranchID = _branchFilterId
             };
 
             _filteredRooms = RoomService.Instance.GetRooms(filter);
@@ -632,11 +704,11 @@ namespace QuanLyGym.UI.Forms.Admin
             pnlTop.Controls.Add(lblBadge);
             card.Controls.Add(pnlTop);
 
-            // 2. Vị trí phòng (icon 📍)
+            // 2. Vị trí phòng & Chi nhánh
             var lblLocation = new Label
             {
-                Text = $"📍 {room.Location}",
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+                Text = $"📍 {room.Location}   •   🏢 {room.BranchName}",
+                Font = new Font("Segoe UI", 8.3F, FontStyle.Bold),
                 ForeColor = Orange,
                 Dock = DockStyle.Top,
                 Height = 22,
@@ -812,9 +884,7 @@ namespace QuanLyGym.UI.Forms.Admin
                         lblBadge.BackColor = newStatus ? Color.FromArgb(20, 83, 45) : Color.FromArgb(127, 29, 29);
 
                         // Cập nhật lại các thẻ KPI
-                        var summary = RoomService.Instance.GetSummary();
-                        _lblKpiActive.Text = $"{summary.ActiveRooms} phòng";
-                        _lblKpiInactive.Text = $"{summary.InactiveRooms} phòng";
+                        UpdateKpiSummary();
                     }
                     else
                     {
