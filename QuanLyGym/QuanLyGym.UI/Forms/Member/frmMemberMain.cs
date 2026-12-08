@@ -24,8 +24,10 @@ namespace QuanLyGym.UI.Forms.Member
         private Button btnNavDashboard = null!;
         private Button btnNavMembership = null!;
         private Button btnNavSchedule = null!;
+        private Button btnNavGroupClass = null!;
         private Button btnNavCheckIn = null!;
         private Button btnNavProgress = null!;
+        private Button btnNavIncident = null!;
         private Button btnNavProfile = null!;
         private List<Button> navButtons = new List<Button>();
 
@@ -212,8 +214,10 @@ namespace QuanLyGym.UI.Forms.Member
             btnNavDashboard = CreateNavButton("🏠  Tổng quan", "Dashboard", dpiScale);
             btnNavMembership = CreateNavButton("💳  Gói tập & Thẻ VIP", "Membership", dpiScale);
             btnNavSchedule = CreateNavButton("📅  Lịch tập PT", "Schedule", dpiScale);
-            btnNavCheckIn = CreateNavButton("📒  Nhật Kí Điểm Danh", "CheckIn", dpiScale);
+            btnNavGroupClass = CreateNavButton("👥  Đăng ký lớp tập nhóm", "GroupClass", dpiScale);
+            btnNavCheckIn = CreateNavButton("📋  Nhật Kí Điểm Danh", "CheckIn", dpiScale);
             btnNavProgress = CreateNavButton("📊  Chỉ số InBody", "Progress", dpiScale);
+            btnNavIncident = CreateNavButton("🔧  Báo hỏng & Phản ánh", "Incident", dpiScale);
             btnNavProfile = CreateNavButton("👤  Hồ sơ cá nhân", "Profile", dpiScale);
 
             Button? btnNavUpgrade = null;
@@ -233,8 +237,10 @@ namespace QuanLyGym.UI.Forms.Member
             {
                 navButtons.Add(btnNavUpgrade);
             }
+            navButtons.Add(btnNavGroupClass);
             navButtons.Add(btnNavCheckIn);
             navButtons.Add(btnNavProgress);
+            navButtons.Add(btnNavIncident);
             navButtons.Add(btnNavProfile);
 
             Button btnChatAI = new Button
@@ -259,8 +265,10 @@ namespace QuanLyGym.UI.Forms.Member
             // Dock Top stack (thứ tự ngược để Dashboard nằm trên cùng)
             pnlMenu.Controls.Add(btnChatAI);
             pnlMenu.Controls.Add(btnNavProfile);
+            pnlMenu.Controls.Add(btnNavIncident);
             pnlMenu.Controls.Add(btnNavProgress);
             pnlMenu.Controls.Add(btnNavCheckIn);
+            pnlMenu.Controls.Add(btnNavGroupClass);
             if (btnNavUpgrade != null)
             {
                 pnlMenu.Controls.Add(btnNavUpgrade);
@@ -535,6 +543,10 @@ namespace QuanLyGym.UI.Forms.Member
                     lblHeaderTitle.Text = "LỊCH TẬP & ĐẶT LỊCH HUẤN LUYỆN VIÊN (PT)";
                     lblHeaderSubtitle.Text = "Xem lịch tập trong tuần, đăng ký ca tập mới và đặt lịch hẹn 1-1 với PT";
                     break;
+                case "GroupClass":
+                    lblHeaderTitle.Text = "ĐĂNG KÝ LỚP TẬP NHÓM";
+                    lblHeaderSubtitle.Text = "Khám phá và đăng ký tham gia các lớp Yoga, Boxing, Zumba, Pilates tại chi nhánh";
+                    break;
                 case "CheckIn":
                     lblHeaderTitle.Text = "NHẬT KÍ ĐIỂM DANH";
                     lblHeaderSubtitle.Text = "Theo dõi lịch sử điểm danh và trạng thái phê duyệt buổi tập theo lịch hoặc bảng Excel";
@@ -542,6 +554,10 @@ namespace QuanLyGym.UI.Forms.Member
                 case "Progress":
                     lblHeaderTitle.Text = "THEO DÕI CHỈ SỐ INBODY & THỂ HÌNH";
                     lblHeaderSubtitle.Text = "Ghi nhận cân nặng, tỷ lệ mỡ, khối lượng cơ và so sánh tiến trình vóc dáng";
+                    break;
+                case "Incident":
+                    lblHeaderTitle.Text = "BÁO HỎNG THIẾT BỊ & PHẢN ÁNH DỊCH VỤ";
+                    lblHeaderSubtitle.Text = "Gửi thông báo sự cố máy tập hoặc đóng góp ý kiến nâng cao chất lượng dịch vụ chi nhánh";
                     break;
                 case "Profile":
                     lblHeaderTitle.Text = "HỒ SƠ CÁ NHÂN & BẢO MẬT TÀI KHOẢN";
@@ -565,8 +581,10 @@ namespace QuanLyGym.UI.Forms.Member
                     "Membership" => new ucMemberMembership(key => NavigateTo(key)),
                     "Upgrade" => new ucMemberUpgradePackage(key => NavigateTo(key)),
                     "Schedule" => new ucMemberSchedule(),
+                    "GroupClass" => new ucMemberGroupClass(),
                     "CheckIn" => new ucMemberCheckIn(),
                     "Progress" => new ucMemberProgress(),
+                    "Incident" => new ucMemberIncident(),
                     "Profile" => new ucMemberProfile(),
                     _ => new ucMemberDashboard(key => NavigateTo(key))
                 };

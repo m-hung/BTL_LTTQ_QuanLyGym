@@ -118,6 +118,9 @@ namespace QuanLyGym.DAL
             modelBuilder.Entity<Schedule>().HasOne(s => s.PT).WithMany().HasForeignKey(s => s.PTID).OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<CheckIn>().HasOne(c => c.PT).WithMany().HasForeignKey(c => c.PTID).OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<Incident>().HasOne(i => i.Account).WithMany().HasForeignKey(i => i.ReportedBy).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<Incident>().HasOne(i => i.Equipment).WithMany().HasForeignKey(i => i.EquipmentID).OnDelete(DeleteBehavior.SetNull);
+            modelBuilder.Entity<Incident>().HasOne(i => i.Branch).WithMany().HasForeignKey(i => i.BranchID).OnDelete(DeleteBehavior.SetNull);
+            modelBuilder.Entity<Incident>().Property(i => i.Category).HasDefaultValue("Equipment");
             modelBuilder.Entity<Staff>().HasOne(s => s.PT).WithMany().HasForeignKey(s => s.PTID).OnDelete(DeleteBehavior.SetNull);
             modelBuilder.Entity<Staff>().HasOne(s => s.Branch).WithMany().HasForeignKey(s => s.BranchID).OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<Class>().HasOne(c => c.PT).WithMany().HasForeignKey(c => c.PTID).OnDelete(DeleteBehavior.Restrict);
