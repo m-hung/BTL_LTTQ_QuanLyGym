@@ -242,6 +242,46 @@ namespace QuanLyGym.UI.Forms.Admin
                 _ucRoom.Visible = false;
             }
 
+            // Trang Quản Lý Lớp Học Nhóm
+            if (btn == btnNavGroupClass)
+            {
+                if (_ucGroupClass == null)
+                {
+                    _ucGroupClass = new ucAdminGroupClass { Dock = DockStyle.Fill };
+                    _ucGroupClass.OnNavigateToAttendance += classId => OpenClassAttendance(classId);
+                    Controls.Add(_ucGroupClass);
+                    _ucGroupClass.BringToFront();
+                }
+                _ucGroupClass.Visible = true;
+                _ucGroupClass.LoadData();
+            }
+            else if (_ucGroupClass != null)
+            {
+                _ucGroupClass.Visible = false;
+            }
+
+            // Trang Điểm Danh Tham Gia Lớp
+            if (btn == btnNavClassAttendance)
+            {
+                if (_ucClassAttendance == null)
+                {
+                    _ucClassAttendance = new ucAdminClassAttendance { Dock = DockStyle.Fill };
+                    _ucClassAttendance.OnNavigateToClasses += () =>
+                    {
+                        SetActiveNav(btnNavGroupClass);
+                        ShowPage(btnNavGroupClass);
+                    };
+                    Controls.Add(_ucClassAttendance);
+                    _ucClassAttendance.BringToFront();
+                }
+                _ucClassAttendance.Visible = true;
+                _ucClassAttendance.LoadData();
+            }
+            else if (_ucClassAttendance != null)
+            {
+                _ucClassAttendance.Visible = false;
+            }
+
             // Trang Nhân viên
             if (btn == btnNavStaff)
             {
@@ -374,6 +414,13 @@ namespace QuanLyGym.UI.Forms.Admin
             }
         }
 
+        public void OpenClassAttendance(int classId)
+        {
+            SetActiveNav(btnNavClassAttendance);
+            ShowPage(btnNavClassAttendance);
+            _ucClassAttendance?.FilterByClass(classId);
+        }
+
         private void tmrClock_Tick(object sender, EventArgs e)
         {
             lblDateTime.Text = DateTime.Now.ToString("dd/MM/yyyy — HH:mm");
@@ -393,13 +440,15 @@ namespace QuanLyGym.UI.Forms.Admin
 
         private void InitializeCustomControls()
         {
-            // Cho phép thanh điều hướng cuộn ngang nếu màn hình nhỏ
+            // Taskbar dọc cuộn tự động khi cửa sổ thu nhỏ
             flpNav.AutoScroll = true;
 
-            // Cấu hình các nút điều hướng
+            // Cấu hình các nút điều hướng (Taskbar Dọc)
             ConfigureNavButton(btnNavOverview, "btnNavOverview", "▦  Tổng quan");
             ConfigureNavButton(btnNavBranch, "btnNavBranch", "⌂  Chi nhánh");
             ConfigureNavButton(btnNavRoom, "btnNavRoom", "🏢  Phòng tập");
+            ConfigureNavButton(btnNavGroupClass, "btnNavGroupClass", "👥  Lớp học nhóm");
+            ConfigureNavButton(btnNavClassAttendance, "btnNavClassAttendance", "📋  Điểm danh lớp");
             ConfigureNavButton(btnNavStaff, "btnNavStaff", "☺  Nhân viên");
             ConfigureNavButton(btnNavMember, "btnNavMember", "♙  Hội viên");
             ConfigureNavButton(btnNavEquipment, "btnNavEquipment", "⚙  Thiết bị");
@@ -413,6 +462,32 @@ namespace QuanLyGym.UI.Forms.Admin
             ConfigureNavButton(_btnNavQrCheckIn, "btnNavQrCheckIn", "▣  Check-in QR");
             _btnNavQrCheckIn.Click += btnNav_Click;
             flpNav.Controls.Add(_btnNavQrCheckIn);
+
+            // Đường viền phân cách thanh sidebar dọc & header
+            pnlHeader.Paint += (s, ev) =>
+            {
+                using var pen = new Pen(BorderColor, 1f);
+                ev.Graphics.DrawLine(pen, 0, pnlHeader.Height - 1, pnlHeader.Width, pnlHeader.Height - 1);
+            };
+            flpNav.Paint += (s, ev) =>
+            {
+                using var pen = new Pen(BorderColor, 1f);
+                ev.Graphics.DrawLine(pen, flpNav.Width - 1, 0, flpNav.Width - 1, flpNav.Height);
+            };
+            foreach (Control ctrl in flpNav.Controls)
+            {
+                if (ctrl is Button navBtn)
+                {
+                    navBtn.Paint += (s, ev) =>
+                    {
+                        if (s is Button b && b == _activeNav)
+                        {
+                            using var brush = new SolidBrush(Orange);
+                            ev.Graphics.FillRectangle(brush, 0, 6, 3, b.Height - 12);
+                        }
+                    };
+                }
+            }
 
             // Nút Xuất báo cáo
             if (btnExportReport != null)
@@ -724,14 +799,17 @@ namespace QuanLyGym.UI.Forms.Admin
         {
             if (btn == null) return;
 
-            if (_activeNav != null)
+            var prev = _activeNav;
+            if (prev != null)
             {
-                _activeNav.BackColor = HeaderColor;
-                _activeNav.ForeColor = MutedColor;
+                prev.BackColor = HeaderColor;
+                prev.ForeColor = MutedColor;
             }
             _activeNav = btn;
-            _activeNav.BackColor = CardColor;
+            _activeNav.BackColor = Color.FromArgb(28, 28, 34);
             _activeNav.ForeColor = Orange;
+            prev?.Invalidate();
+            _activeNav.Invalidate();
 
             string title = "TỔNG QUAN HỆ THỐNG";
             if (!string.IsNullOrWhiteSpace(btn.Text))
@@ -1342,6 +1420,8 @@ namespace QuanLyGym.UI.Forms.Admin
         private ucAdminStaff? _ucStaff;
         private ucAdminBranch? _ucBranch;
         private ucAdminRoom? _ucRoom;
+        private ucAdminGroupClass? _ucGroupClass;
+        private ucAdminClassAttendance? _ucClassAttendance;
         private ucAdminMember? _ucMember;
         private ucAdminEquipment? _ucEquipment;
         private ucAdminMaintenance? _ucMaintenance;

@@ -34,6 +34,8 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavOverview = new Button();
             btnNavBranch = new Button();
             btnNavRoom = new Button();
+            btnNavGroupClass = new Button();
+            btnNavClassAttendance = new Button();
             btnNavStaff = new Button();
             btnNavMember = new Button();
             btnNavEquipment = new Button();
@@ -265,12 +267,15 @@ namespace QuanLyGym.UI.Forms.Admin
             btnLogout.UseVisualStyleBackColor = false;
             btnLogout.Click += btnLogout_Click;
             // 
-            // flpNav
+            // flpNav (Taskbar dọc bên trái)
             // 
+            flpNav.AutoScroll = true;
             flpNav.BackColor = Color.FromArgb(10, 10, 12);
             flpNav.Controls.Add(btnNavOverview);
             flpNav.Controls.Add(btnNavBranch);
             flpNav.Controls.Add(btnNavRoom);
+            flpNav.Controls.Add(btnNavGroupClass);
+            flpNav.Controls.Add(btnNavClassAttendance);
             flpNav.Controls.Add(btnNavStaff);
             flpNav.Controls.Add(btnNavMember);
             flpNav.Controls.Add(btnNavEquipment);
@@ -278,12 +283,13 @@ namespace QuanLyGym.UI.Forms.Admin
             flpNav.Controls.Add(btnNavPackage);
             flpNav.Controls.Add(btnNavPTSchedule);
             flpNav.Controls.Add(btnNavAccount);
-            flpNav.Dock = DockStyle.Top;
+            flpNav.Dock = DockStyle.Left;
+            flpNav.FlowDirection = FlowDirection.TopDown;
             flpNav.Location = new Point(0, 86);
-            flpNav.Margin = new Padding(4, 5, 4, 5);
+            flpNav.Margin = new Padding(0);
             flpNav.Name = "flpNav";
-            flpNav.Padding = new Padding(11, 3, 0, 3);
-            flpNav.Size = new Size(1680, 68);
+            flpNav.Padding = new Padding(10, 14, 10, 14);
+            flpNav.Size = new Size(218, 969);
             flpNav.TabIndex = 1;
             flpNav.WrapContents = false;
             // 
@@ -293,14 +299,15 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavOverview.Cursor = Cursors.Hand;
             btnNavOverview.FlatAppearance.BorderSize = 0;
             btnNavOverview.FlatStyle = FlatStyle.Flat;
-            btnNavOverview.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnNavOverview.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
             btnNavOverview.ForeColor = Color.FromArgb(161, 161, 170);
-            btnNavOverview.Location = new Point(11, 3);
-            btnNavOverview.Margin = new Padding(0, 0, 4, 0);
+            btnNavOverview.Location = new Point(10, 14);
+            btnNavOverview.Margin = new Padding(0, 0, 0, 5);
             btnNavOverview.Name = "btnNavOverview";
-            btnNavOverview.Size = new Size(160, 50);
+            btnNavOverview.Size = new Size(196, 42);
             btnNavOverview.TabIndex = 0;
             btnNavOverview.Text = "▦  Tổng quan";
+            btnNavOverview.TextAlign = ContentAlignment.MiddleLeft;
             btnNavOverview.UseVisualStyleBackColor = false;
             btnNavOverview.Click += btnNav_Click;
             // 
@@ -310,14 +317,15 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavBranch.Cursor = Cursors.Hand;
             btnNavBranch.FlatAppearance.BorderSize = 0;
             btnNavBranch.FlatStyle = FlatStyle.Flat;
-            btnNavBranch.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnNavBranch.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
             btnNavBranch.ForeColor = Color.FromArgb(161, 161, 170);
-            btnNavBranch.Location = new Point(175, 3);
-            btnNavBranch.Margin = new Padding(0, 0, 4, 0);
+            btnNavBranch.Location = new Point(10, 61);
+            btnNavBranch.Margin = new Padding(0, 0, 0, 5);
             btnNavBranch.Name = "btnNavBranch";
-            btnNavBranch.Size = new Size(160, 50);
+            btnNavBranch.Size = new Size(196, 42);
             btnNavBranch.TabIndex = 1;
             btnNavBranch.Text = "⌂  Chi nhánh";
+            btnNavBranch.TextAlign = ContentAlignment.MiddleLeft;
             btnNavBranch.UseVisualStyleBackColor = false;
             btnNavBranch.Click += btnNav_Click;
             // 
@@ -327,16 +335,53 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavRoom.Cursor = Cursors.Hand;
             btnNavRoom.FlatAppearance.BorderSize = 0;
             btnNavRoom.FlatStyle = FlatStyle.Flat;
-            btnNavRoom.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnNavRoom.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
             btnNavRoom.ForeColor = Color.FromArgb(161, 161, 170);
-            btnNavRoom.Location = new Point(339, 3);
-            btnNavRoom.Margin = new Padding(0, 0, 4, 0);
+            btnNavRoom.Location = new Point(10, 108);
+            btnNavRoom.Margin = new Padding(0, 0, 0, 5);
             btnNavRoom.Name = "btnNavRoom";
-            btnNavRoom.Size = new Size(160, 50);
+            btnNavRoom.Size = new Size(196, 42);
             btnNavRoom.TabIndex = 2;
             btnNavRoom.Text = "🏢  Phòng tập";
+            btnNavRoom.TextAlign = ContentAlignment.MiddleLeft;
             btnNavRoom.UseVisualStyleBackColor = false;
             btnNavRoom.Click += btnNav_Click;
+            // 
+            // btnNavGroupClass
+            // 
+            btnNavGroupClass.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavGroupClass.Cursor = Cursors.Hand;
+            btnNavGroupClass.FlatAppearance.BorderSize = 0;
+            btnNavGroupClass.FlatStyle = FlatStyle.Flat;
+            btnNavGroupClass.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
+            btnNavGroupClass.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavGroupClass.Location = new Point(10, 155);
+            btnNavGroupClass.Margin = new Padding(0, 0, 0, 5);
+            btnNavGroupClass.Name = "btnNavGroupClass";
+            btnNavGroupClass.Size = new Size(196, 42);
+            btnNavGroupClass.TabIndex = 3;
+            btnNavGroupClass.Text = "👥  Lớp học nhóm";
+            btnNavGroupClass.TextAlign = ContentAlignment.MiddleLeft;
+            btnNavGroupClass.UseVisualStyleBackColor = false;
+            btnNavGroupClass.Click += btnNav_Click;
+            // 
+            // btnNavClassAttendance
+            // 
+            btnNavClassAttendance.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavClassAttendance.Cursor = Cursors.Hand;
+            btnNavClassAttendance.FlatAppearance.BorderSize = 0;
+            btnNavClassAttendance.FlatStyle = FlatStyle.Flat;
+            btnNavClassAttendance.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
+            btnNavClassAttendance.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavClassAttendance.Location = new Point(10, 202);
+            btnNavClassAttendance.Margin = new Padding(0, 0, 0, 5);
+            btnNavClassAttendance.Name = "btnNavClassAttendance";
+            btnNavClassAttendance.Size = new Size(196, 42);
+            btnNavClassAttendance.TabIndex = 4;
+            btnNavClassAttendance.Text = "📋  Điểm danh lớp";
+            btnNavClassAttendance.TextAlign = ContentAlignment.MiddleLeft;
+            btnNavClassAttendance.UseVisualStyleBackColor = false;
+            btnNavClassAttendance.Click += btnNav_Click;
             // 
             // btnNavStaff
             // 
@@ -344,14 +389,15 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavStaff.Cursor = Cursors.Hand;
             btnNavStaff.FlatAppearance.BorderSize = 0;
             btnNavStaff.FlatStyle = FlatStyle.Flat;
-            btnNavStaff.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnNavStaff.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
             btnNavStaff.ForeColor = Color.FromArgb(161, 161, 170);
-            btnNavStaff.Location = new Point(339, 3);
-            btnNavStaff.Margin = new Padding(0, 0, 4, 0);
+            btnNavStaff.Location = new Point(10, 249);
+            btnNavStaff.Margin = new Padding(0, 0, 0, 5);
             btnNavStaff.Name = "btnNavStaff";
-            btnNavStaff.Size = new Size(160, 50);
-            btnNavStaff.TabIndex = 2;
+            btnNavStaff.Size = new Size(196, 42);
+            btnNavStaff.TabIndex = 5;
             btnNavStaff.Text = "☺  Nhân viên";
+            btnNavStaff.TextAlign = ContentAlignment.MiddleLeft;
             btnNavStaff.UseVisualStyleBackColor = false;
             btnNavStaff.Click += btnNav_Click;
             // 
@@ -361,14 +407,15 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavMember.Cursor = Cursors.Hand;
             btnNavMember.FlatAppearance.BorderSize = 0;
             btnNavMember.FlatStyle = FlatStyle.Flat;
-            btnNavMember.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnNavMember.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
             btnNavMember.ForeColor = Color.FromArgb(161, 161, 170);
-            btnNavMember.Location = new Point(503, 3);
-            btnNavMember.Margin = new Padding(0, 0, 4, 0);
+            btnNavMember.Location = new Point(10, 296);
+            btnNavMember.Margin = new Padding(0, 0, 0, 5);
             btnNavMember.Name = "btnNavMember";
-            btnNavMember.Size = new Size(160, 50);
-            btnNavMember.TabIndex = 3;
+            btnNavMember.Size = new Size(196, 42);
+            btnNavMember.TabIndex = 6;
             btnNavMember.Text = "♙  Hội viên";
+            btnNavMember.TextAlign = ContentAlignment.MiddleLeft;
             btnNavMember.UseVisualStyleBackColor = false;
             btnNavMember.Click += btnNav_Click;
             // 
@@ -378,14 +425,15 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavEquipment.Cursor = Cursors.Hand;
             btnNavEquipment.FlatAppearance.BorderSize = 0;
             btnNavEquipment.FlatStyle = FlatStyle.Flat;
-            btnNavEquipment.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnNavEquipment.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
             btnNavEquipment.ForeColor = Color.FromArgb(161, 161, 170);
-            btnNavEquipment.Location = new Point(667, 3);
-            btnNavEquipment.Margin = new Padding(0, 0, 4, 0);
+            btnNavEquipment.Location = new Point(10, 343);
+            btnNavEquipment.Margin = new Padding(0, 0, 0, 5);
             btnNavEquipment.Name = "btnNavEquipment";
-            btnNavEquipment.Size = new Size(160, 50);
-            btnNavEquipment.TabIndex = 4;
+            btnNavEquipment.Size = new Size(196, 42);
+            btnNavEquipment.TabIndex = 7;
             btnNavEquipment.Text = "⚙  Thiết bị";
+            btnNavEquipment.TextAlign = ContentAlignment.MiddleLeft;
             btnNavEquipment.UseVisualStyleBackColor = false;
             btnNavEquipment.Click += btnNav_Click;
             // 
@@ -395,14 +443,15 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavMaintenance.Cursor = Cursors.Hand;
             btnNavMaintenance.FlatAppearance.BorderSize = 0;
             btnNavMaintenance.FlatStyle = FlatStyle.Flat;
-            btnNavMaintenance.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnNavMaintenance.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
             btnNavMaintenance.ForeColor = Color.FromArgb(161, 161, 170);
-            btnNavMaintenance.Location = new Point(831, 3);
-            btnNavMaintenance.Margin = new Padding(0, 0, 4, 0);
+            btnNavMaintenance.Location = new Point(10, 390);
+            btnNavMaintenance.Margin = new Padding(0, 0, 0, 5);
             btnNavMaintenance.Name = "btnNavMaintenance";
-            btnNavMaintenance.Size = new Size(160, 50);
-            btnNavMaintenance.TabIndex = 5;
+            btnNavMaintenance.Size = new Size(196, 42);
+            btnNavMaintenance.TabIndex = 8;
             btnNavMaintenance.Text = "🔧  Bảo trì";
+            btnNavMaintenance.TextAlign = ContentAlignment.MiddleLeft;
             btnNavMaintenance.UseVisualStyleBackColor = false;
             btnNavMaintenance.Click += btnNav_Click;
             // 
@@ -412,14 +461,15 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavPackage.Cursor = Cursors.Hand;
             btnNavPackage.FlatAppearance.BorderSize = 0;
             btnNavPackage.FlatStyle = FlatStyle.Flat;
-            btnNavPackage.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnNavPackage.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
             btnNavPackage.ForeColor = Color.FromArgb(161, 161, 170);
-            btnNavPackage.Location = new Point(995, 3);
-            btnNavPackage.Margin = new Padding(0, 0, 4, 0);
+            btnNavPackage.Location = new Point(10, 437);
+            btnNavPackage.Margin = new Padding(0, 0, 0, 5);
             btnNavPackage.Name = "btnNavPackage";
-            btnNavPackage.Size = new Size(160, 50);
-            btnNavPackage.TabIndex = 6;
+            btnNavPackage.Size = new Size(196, 42);
+            btnNavPackage.TabIndex = 9;
             btnNavPackage.Text = "📦  Gói tập";
+            btnNavPackage.TextAlign = ContentAlignment.MiddleLeft;
             btnNavPackage.UseVisualStyleBackColor = false;
             btnNavPackage.Click += btnNav_Click;
             // 
@@ -429,14 +479,15 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavPTSchedule.Cursor = Cursors.Hand;
             btnNavPTSchedule.FlatAppearance.BorderSize = 0;
             btnNavPTSchedule.FlatStyle = FlatStyle.Flat;
-            btnNavPTSchedule.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnNavPTSchedule.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
             btnNavPTSchedule.ForeColor = Color.FromArgb(161, 161, 170);
-            btnNavPTSchedule.Location = new Point(1159, 3);
-            btnNavPTSchedule.Margin = new Padding(0, 0, 4, 0);
+            btnNavPTSchedule.Location = new Point(10, 484);
+            btnNavPTSchedule.Margin = new Padding(0, 0, 0, 5);
             btnNavPTSchedule.Name = "btnNavPTSchedule";
-            btnNavPTSchedule.Size = new Size(160, 50);
-            btnNavPTSchedule.TabIndex = 7;
+            btnNavPTSchedule.Size = new Size(196, 42);
+            btnNavPTSchedule.TabIndex = 10;
             btnNavPTSchedule.Text = "📅  Lịch hẹn PT";
+            btnNavPTSchedule.TextAlign = ContentAlignment.MiddleLeft;
             btnNavPTSchedule.UseVisualStyleBackColor = false;
             btnNavPTSchedule.Click += btnNav_Click;
             // 
@@ -446,14 +497,15 @@ namespace QuanLyGym.UI.Forms.Admin
             btnNavAccount.Cursor = Cursors.Hand;
             btnNavAccount.FlatAppearance.BorderSize = 0;
             btnNavAccount.FlatStyle = FlatStyle.Flat;
-            btnNavAccount.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnNavAccount.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
             btnNavAccount.ForeColor = Color.FromArgb(161, 161, 170);
-            btnNavAccount.Location = new Point(1323, 3);
-            btnNavAccount.Margin = new Padding(0, 0, 4, 0);
+            btnNavAccount.Location = new Point(10, 531);
+            btnNavAccount.Margin = new Padding(0, 0, 0, 5);
             btnNavAccount.Name = "btnNavAccount";
-            btnNavAccount.Size = new Size(160, 50);
-            btnNavAccount.TabIndex = 8;
+            btnNavAccount.Size = new Size(196, 42);
+            btnNavAccount.TabIndex = 11;
             btnNavAccount.Text = "🔑  Tài khoản";
+            btnNavAccount.TextAlign = ContentAlignment.MiddleLeft;
             btnNavAccount.UseVisualStyleBackColor = false;
             btnNavAccount.Click += btnNav_Click;
             // 
@@ -859,14 +911,17 @@ namespace QuanLyGym.UI.Forms.Admin
         {
             btn.Name = name;
             btn.Text = text;
-            btn.Size = new System.Drawing.Size(136, 44);
+            btn.Size = new System.Drawing.Size(196, 42);
             btn.BackColor = System.Drawing.Color.FromArgb(10, 10, 12);
             btn.Cursor = System.Windows.Forms.Cursors.Hand;
             btn.FlatAppearance.BorderSize = 0;
+            btn.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(24, 24, 30);
             btn.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            btn.Font = new System.Drawing.Font("Segoe UI Emoji", 9F, System.Drawing.FontStyle.Bold);
+            btn.Font = new System.Drawing.Font("Segoe UI Emoji", 9.2F, System.Drawing.FontStyle.Bold);
             btn.ForeColor = System.Drawing.Color.FromArgb(161, 161, 170);
-            btn.Margin = new System.Windows.Forms.Padding(0, 0, 4, 0);
+            btn.Margin = new System.Windows.Forms.Padding(0, 0, 0, 5);
+            btn.Padding = new System.Windows.Forms.Padding(12, 0, 8, 0);
+            btn.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             btn.UseVisualStyleBackColor = false;
             btn.UseCompatibleTextRendering = true;
         }
@@ -940,6 +995,8 @@ namespace QuanLyGym.UI.Forms.Admin
         private System.Windows.Forms.Button btnNavOverview;
         private System.Windows.Forms.Button btnNavBranch;
         private System.Windows.Forms.Button btnNavRoom;
+        private System.Windows.Forms.Button btnNavGroupClass;
+        private System.Windows.Forms.Button btnNavClassAttendance;
         private System.Windows.Forms.Button btnNavStaff;
         private System.Windows.Forms.Button btnNavMember;
         private System.Windows.Forms.Button btnNavEquipment;
