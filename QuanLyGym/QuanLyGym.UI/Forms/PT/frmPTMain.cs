@@ -175,13 +175,19 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void InitViews()
         {
-            _viewLichTap = new ucLichTap { Dock = DockStyle.Fill };
+            _viewLichTap = new ucLichTap(_currentPTId) { Dock = DockStyle.Fill };
             _viewYeuCauDatLich = new ucYeuCauDatLich(_currentPTId) { Dock = DockStyle.Fill };
-            _viewHoiVien = new ucHoiVien { Dock = DockStyle.Fill };
-            _viewTheoDoiTheChat = new ucTheoDoiTheChat { Dock = DockStyle.Fill };
+            _viewHoiVien = new ucHoiVien(_currentPTId) { Dock = DockStyle.Fill };
+            _viewTheoDoiTheChat = new ucTheoDoiTheChat(_currentPTId) { Dock = DockStyle.Fill };
             _viewThongTinCaNhan = new ucThongTinCaNhan(_currentPTId) { Dock = DockStyle.Fill };
 
             _viewYeuCauDatLich.OnViewScheduleRequested += () => SwitchTab(0);
+
+            _viewHoiVien.OnViewMemberHistoryByIdRequested += (memberId) =>
+            {
+                SwitchTab(3);
+                _viewTheoDoiTheChat?.SelectMemberById(memberId);
+            };
 
             _viewHoiVien.OnViewMemberHistoryRequested += (memberName) =>
             {
@@ -214,6 +220,7 @@ namespace QuanLyGym.UI.Forms.PT
             {
                 case 0:
                     lblHeaderTitle.Text = "LỊCH LÀM VIỆC & BUỔI TẬP 1-1";
+                    _viewLichTap?.RefreshData();
                     _viewLichTap?.Show();
                     _viewLichTap?.BringToFront();
                     break;
@@ -225,11 +232,13 @@ namespace QuanLyGym.UI.Forms.PT
                     break;
                 case 2:
                     lblHeaderTitle.Text = "NHẬT KÝ HỘI VIÊN ĐÃ DẠY";
+                    _viewHoiVien?.RefreshData();
                     _viewHoiVien?.Show();
                     _viewHoiVien?.BringToFront();
                     break;
                 case 3:
                     lblHeaderTitle.Text = "TRA CỨU CHỈ SỐ INBODY HỘI VIÊN";
+                    _viewTheoDoiTheChat?.RefreshData(keepCurrentDetail: false);
                     _viewTheoDoiTheChat?.Show();
                     _viewTheoDoiTheChat?.BringToFront();
                     break;

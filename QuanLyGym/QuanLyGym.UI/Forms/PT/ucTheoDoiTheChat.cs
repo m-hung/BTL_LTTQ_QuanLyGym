@@ -2,49 +2,495 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Windows.Forms;
+using QuanLyGym.BLL.DTOs.PT;
+using QuanLyGym.BLL.Services.PT;
 
 namespace QuanLyGym.UI.Forms.PT
 {
     public partial class ucTheoDoiTheChat : UserControl
     {
-        public class MemberPhysicalProfile
+        private static readonly Color[] AvatarPalette =
         {
-            public string MemberCode { get; set; } = "";
-            public string FullName { get; set; } = "";
-            public string Initials { get; set; } = "";
-            public string Phone { get; set; } = "";
-            public string PackageName { get; set; } = "";
-            public decimal CurrentWeight { get; set; }
-            public decimal Height { get; set; }
-            public decimal BodyFat { get; set; }
-            public decimal Waist { get; set; }
-            public decimal BMI { get; set; }
-            public string BmiStatus { get; set; } = "Chuẩn";
-            public DateTime LastRecordedDate { get; set; }
-            public string[] MonthLabels { get; set; } = Array.Empty<string>();
-            public double[] WeightHistory { get; set; } = Array.Empty<double>();
-            public double[] BodyFatHistory { get; set; } = Array.Empty<double>();
-            public string BenchPressPR { get; set; } = "75 kg";
-            public string SquatPR { get; set; } = "105 kg";
-            public string DeadliftPR { get; set; } = "130 kg";
-            public Color AvatarColor { get; set; } = PTUITheme.PrimaryLime;
+            PTUITheme.PrimaryLime,
+            PTUITheme.Cyan,
+            Color.FromArgb(251, 146, 60),
+            Color.FromArgb(168, 85, 247),
+            Color.FromArgb(56, 189, 248),
+            Color.FromArgb(244, 114, 182)
+        };
+
+        private readonly PTProgressService _progressService = new PTProgressService();
+        private readonly int _ptId;
+
+        private List<PTMemberPhysicalDto> _profiles = new List<PTMemberPhysicalDto>();
+        private List<PTMemberPhysicalDto> _gridProfiles = new List<PTMemberPhysicalDto>();
+        private List<PTMemberPhysicalDto> _suggestionItems = new List<PTMemberPhysicalDto>();
+        private PTMemberPhysicalDto? _currentProfile;
+        private bool _isDetailMode = false;
+        private bool _suppressSearchTextChanged = false;
+        private string _liveSearchText = string.Empty;
+        private PTImeCompositionWatcher? _imeWatcher;
+
+        // Container riêng biệt cho 2 chế độ: Danh sách Excel & Chi tiết InBody
+        private Panel pnlMemberListView = null!;
+        private Label lblListHeader = null!;
+        private DataGridView dgvMembersInBody = null!;
+
+        private Panel pnlDetailHost = null!;
+        private TableLayoutPanel tlpBottomCards = null!;
+
+        private Button btnBackToList = null!;
+        private ListBox lstSearchSuggestions = null!;
+
+        private Label lblMuscleMass = null!;
+        private TextBox txtMuscleMass = null!;
+        private Label lblMeasureNote = null!;
+        private TextBox txtMeasureNote = null!;
+
+        public ucTheoDoiTheChat() : this(1)
+        {
         }
 
-        private List<MemberPhysicalProfile> _profiles = new List<MemberPhysicalProfile>();
-        private MemberPhysicalProfile _currentProfile = null!;
-
-        public ucTheoDoiTheChat()
+        public ucTheoDoiTheChat(int ptId)
         {
+            _ptId = ptId > 0 ? ptId : 1;
             InitializeComponent();
             this.DoubleBuffered = true;
             this.ResizeRedraw = true;
             this.BackColor = PTUITheme.BgDark;
 
-            InitProfiles();
-            _currentProfile = _profiles[0];
-            LoadProfileToUI(_currentProfile);
+            txtSearchMember.PlaceholderText = "Tìm theo tên, SĐT hoặc mã HV (VD: HV001)...";
+
+            BuildExtraControls();
+            WireEvents();
+            RefreshData(keepCurrentDetail: false);
+
+            PTPortalSync.DataChanged += OnSharedDataChanged;
+            this.Disposed += (s, e) =>
+            {
+                PTPortalSync.DataChanged -= OnSharedDataChanged;
+                _imeWatcher?.ReleaseHandle();
+            };
+        }
+
+        private void OnSharedDataChanged()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(() => RefreshData(keepCurrentDetail: _isDetailMode)));
+                return;
+            }
+            RefreshData(keepCurrentDetail: _isDetailMode);
+        }
+
+        private void BuildExtraControls()
+        {
+            // 1. Nút quay lại danh sách hội viên trên thanh search
+            btnBackToList = new Button
+            {
+                Text = "← Danh sách",
+                Size = new Size(126, 34),
+                Location = new Point(535, 7),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(24, 29, 40),
+                ForeColor = PTUITheme.TextWhite,
+                Font = PTUITheme.FontSmallBold,
+                Cursor = Cursors.Hand,
+                UseMnemonic = false,
+                Visible = false
+            };
+            btnBackToList.FlatAppearance.BorderSize = 1;
+            btnBackToList.FlatAppearance.BorderColor = Color.FromArgb(52, 62, 82);
+            btnBackToList.MouseEnter += (s, e) => btnBackToList.BackColor = Color.FromArgb(34, 42, 58);
+            btnBackToList.MouseLeave += (s, e) => btnBackToList.BackColor = Color.FromArgb(24, 29, 40);
+            btnBackToList.Click += (s, e) => ShowMemberListView();
+            pnlSearchBar.Controls.Add(btnBackToList);
+
+            // 2. Bọc toàn bộ giao diện Chi Tiết vào pnlDetailHost (AutoScroll = true)
+            //    để chuyển đổi Danh sách <-> Chi tiết sạch sẽ và KHÔNG BAO GIỜ bị mất khung cập nhật chỉ số
+            pnlContent.Controls.Remove(pnlBottomRow);
+            pnlContent.Controls.Remove(pnlChart);
+            pnlContent.Controls.Remove(pnlMemberBanner);
+
+            pnlDetailHost = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = PTUITheme.BgDark,
+                AutoScroll = true,
+                Visible = false
+            };
+
+            // Tạo TableLayoutPanel 50% / 50% cho 2 khung dưới (Cập Nhật Chỉ Số & Kỷ Lục PR)
+            pnlBottomRow.Controls.Remove(pnlMeasurementsCard);
+            pnlBottomRow.Controls.Remove(pnlRecordsCard);
+
+            tlpBottomCards = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                BackColor = PTUITheme.BgDark,
+                Margin = new Padding(0),
+                Padding = new Padding(0)
+            };
+            tlpBottomCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            tlpBottomCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            tlpBottomCards.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+            pnlMeasurementsCard.Dock = DockStyle.Fill;
+            pnlMeasurementsCard.Margin = new Padding(0, 0, 8, 0);
+            pnlMeasurementsCard.MinimumSize = new Size(300, 266);
+
+            pnlRecordsCard.Dock = DockStyle.Fill;
+            pnlRecordsCard.Margin = new Padding(8, 0, 0, 0);
+            pnlRecordsCard.MinimumSize = new Size(300, 266);
+
+            tlpBottomCards.Controls.Add(pnlMeasurementsCard, 0, 0);
+            tlpBottomCards.Controls.Add(pnlRecordsCard, 1, 0);
+
+            pnlBottomRow.Controls.Clear();
+            pnlBottomRow.Controls.Add(tlpBottomCards);
+            pnlBottomRow.Dock = DockStyle.Top;
+            pnlBottomRow.Height = 278;
+            pnlBottomRow.MinimumSize = new Size(0, 278);
+            pnlBottomRow.Padding = new Padding(0, 10, 0, 0);
+
+            pnlMemberBanner.Dock = DockStyle.Top;
+            pnlMemberBanner.Height = 64;
+
+            pnlChart.Dock = DockStyle.Top;
+            pnlChart.Height = 220;
+
+            // Thứ tự Add cho Dock.Top trong WinForms: add từ dưới lên trên
+            pnlDetailHost.Controls.Add(pnlBottomRow);
+            pnlDetailHost.Controls.Add(pnlChart);
+            pnlDetailHost.Controls.Add(pnlMemberBanner);
+
+            // 3. Ô nhập Khối lượng cơ (MuscleMass) & Ghi chú trong pnlMeasurementsCard
+            lblMuscleMass = new Label
+            {
+                AutoSize = true,
+                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(196, 204, 218),
+                Text = "KHỐI LƯỢNG CƠ (KG)",
+                UseMnemonic = false
+            };
+            txtMuscleMass = new TextBox
+            {
+                BackColor = Color.FromArgb(27, 31, 42),
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 10f),
+                ForeColor = Color.White,
+                Text = ""
+            };
+
+            lblMeasureNote = new Label
+            {
+                AutoSize = true,
+                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(196, 204, 218),
+                Text = "GHI CHÚ LẦN ĐO (TUỲ CHỌN)",
+                UseMnemonic = false
+            };
+            txtMeasureNote = new TextBox
+            {
+                BackColor = Color.FromArgb(27, 31, 42),
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 10f),
+                ForeColor = Color.White,
+                PlaceholderText = "VD: Giảm mỡ tốt, tăng cơ đều..."
+            };
+
+            pnlMeasurementsCard.Controls.Add(lblMuscleMass);
+            pnlMeasurementsCard.Controls.Add(txtMuscleMass);
+            pnlMeasurementsCard.Controls.Add(lblMeasureNote);
+            pnlMeasurementsCard.Controls.Add(txtMeasureNote);
+
+            // 4. Panel danh sách hội viên dạng bảng Excel (hiển thị mặc định)
+            pnlMemberListView = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = PTUITheme.BgDark,
+                Padding = new Padding(0, 4, 0, 0)
+            };
+
+            lblListHeader = new Label
+            {
+                Dock = DockStyle.Top,
+                Height = 28,
+                Font = PTUITheme.FontSmallBold,
+                ForeColor = PTUITheme.TextMuted,
+                Text = "DANH SÁCH HỘI VIÊN PHỤ TRÁCH — Bấm vào một dòng bất kỳ để xem & cập nhật chỉ số InBody",
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
+                UseMnemonic = false
+            };
+
+            dgvMembersInBody = new DataGridView
+            {
+                Dock = DockStyle.Fill,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                AllowUserToResizeRows = false,
+                AutoGenerateColumns = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                BackgroundColor = Color.FromArgb(20, 23, 30),
+                BorderStyle = BorderStyle.FixedSingle,
+                CellBorderStyle = DataGridViewCellBorderStyle.Single,
+                ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single,
+                ColumnHeadersHeight = 40,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                EnableHeadersVisualStyles = false,
+                GridColor = Color.FromArgb(38, 45, 60),
+                MultiSelect = false,
+                ReadOnly = true,
+                RowHeadersVisible = false,
+                ScrollBars = ScrollBars.Vertical,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect
+            };
+            dgvMembersInBody.RowTemplate.Height = 42;
+
+            dgvMembersInBody.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = Color.FromArgb(14, 17, 23),
+                ForeColor = PTUITheme.PrimaryLime,
+                Font = new Font("Segoe UI", 8.25f, FontStyle.Bold),
+                Alignment = DataGridViewContentAlignment.MiddleLeft,
+                Padding = new Padding(6, 0, 4, 0),
+                SelectionBackColor = Color.FromArgb(14, 17, 23),
+                SelectionForeColor = PTUITheme.PrimaryLime,
+                WrapMode = DataGridViewTriState.False
+            };
+
+            dgvMembersInBody.DefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = Color.FromArgb(20, 23, 30),
+                ForeColor = PTUITheme.TextWhite,
+                Font = new Font("Segoe UI", 9.25f, FontStyle.Regular),
+                SelectionBackColor = Color.FromArgb(34, 44, 24),
+                SelectionForeColor = PTUITheme.PrimaryLime,
+                Padding = new Padding(6, 0, 4, 0)
+            };
+
+            dgvMembersInBody.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
+            {
+                BackColor = Color.FromArgb(24, 28, 37),
+                ForeColor = PTUITheme.TextWhite,
+                SelectionBackColor = Color.FromArgb(34, 44, 24),
+                SelectionForeColor = PTUITheme.PrimaryLime
+            };
+
+            SetupExcelGridColumns();
+
+            pnlMemberListView.Controls.Add(dgvMembersInBody);
+            pnlMemberListView.Controls.Add(lblListHeader);
+
+            // Add 2 chế độ vào pnlContent (sau pnlSearchBar có Dock=Top)
+            pnlContent.Controls.Add(pnlDetailHost);
+            pnlContent.Controls.Add(pnlMemberListView);
+            pnlMemberListView.BringToFront();
+
+            // 5. Dropdown gợi ý tìm kiếm đặt ở cấp cao nhất của UserControl (this.Controls)
+            //    để LUÔN nổi trên mọi panel/DataGridView và hiện ngay lập tức khi gõ!
+            lstSearchSuggestions = new ListBox
+            {
+                Visible = false,
+                BackColor = Color.FromArgb(22, 26, 36),
+                ForeColor = PTUITheme.TextWhite,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
+                DrawMode = DrawMode.OwnerDrawFixed,
+                ItemHeight = 34,
+                IntegralHeight = false,
+                TabStop = false
+            };
+            lstSearchSuggestions.DrawItem += LstSearchSuggestions_DrawItem;
+            lstSearchSuggestions.MouseDown += (s, e) =>
+            {
+                int idx = lstSearchSuggestions.IndexFromPoint(e.Location);
+                if (idx >= 0 && idx < _suggestionItems.Count)
+                {
+                    lstSearchSuggestions.SelectedIndex = idx;
+                    ConfirmSuggestionSelection();
+                }
+            };
+            lstSearchSuggestions.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    ConfirmSuggestionSelection();
+                }
+                else if (e.KeyCode == Keys.Escape)
+                {
+                    HideSuggestions();
+                    txtSearchMember.Focus();
+                }
+            };
+
+            this.Controls.Add(lstSearchSuggestions);
+            lstSearchSuggestions.BringToFront();
+        }
+
+        private void SetupExcelGridColumns()
+        {
+            dgvMembersInBody.Columns.Clear();
+
+            // Tổng MinimumWidth ~ 726px -> hiển thị ĐỦ 100% các cột không bị mất chữ/nút kể cả ở cửa sổ tối thiểu 1100px
+            dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "MÃ HV",
+                DataPropertyName = "MemberCode",
+                FillWeight = 7.5f,
+                MinimumWidth = 58
+            });
+            dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "HỌ VÀ TÊN",
+                DataPropertyName = "FullName",
+                FillWeight = 18.5f,
+                MinimumWidth = 128
+            });
+            dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "SĐT",
+                DataPropertyName = "Phone",
+                FillWeight = 12.5f,
+                MinimumWidth = 90
+            });
+            dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "GÓI TẬP",
+                DataPropertyName = "PackageName",
+                FillWeight = 12.5f,
+                MinimumWidth = 78
+            });
+            dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "CÂN (KG)",
+                DataPropertyName = "WeightText",
+                FillWeight = 9f,
+                MinimumWidth = 68
+            });
+            dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "MỠ (%)",
+                DataPropertyName = "BodyFatText",
+                FillWeight = 7.5f,
+                MinimumWidth = 56
+            });
+            dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "CƠ (KG)",
+                DataPropertyName = "MuscleText",
+                FillWeight = 8f,
+                MinimumWidth = 60
+            });
+            dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "BMI",
+                DataPropertyName = "BmiText",
+                FillWeight = 6f,
+                MinimumWidth = 46
+            });
+            dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "NGÀY ĐO",
+                DataPropertyName = "LastDateText",
+                FillWeight = 10f,
+                MinimumWidth = 84
+            });
+
+            var btnCol = new DataGridViewButtonColumn
+            {
+                HeaderText = "CHI TIẾT",
+                Text = "Xem InBody",
+                UseColumnTextForButtonValue = true,
+                FillWeight = 10.5f,
+                MinimumWidth = 84,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnCol.DefaultCellStyle.BackColor = PTUITheme.PrimaryLime;
+            btnCol.DefaultCellStyle.ForeColor = Color.Black;
+            btnCol.DefaultCellStyle.SelectionBackColor = PTUITheme.LimeHover;
+            btnCol.DefaultCellStyle.SelectionForeColor = Color.Black;
+            btnCol.DefaultCellStyle.Font = PTUITheme.FontSmallBold;
+            btnCol.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            dgvMembersInBody.Columns.Add(btnCol);
+
+            dgvMembersInBody.CellClick += (s, e) =>
+            {
+                if (e.RowIndex >= 0 && e.RowIndex < _gridProfiles.Count)
+                {
+                    OpenMemberDetail(_gridProfiles[e.RowIndex]);
+                }
+            };
+        }
+
+        private void WireEvents()
+        {
+            // Bắt trực tiếp chuỗi đang gõ dở từ Windows Vietnamese IME (WM_IME_COMPOSITION)
+            // để gợi ý & lọc bảng hiện NGAY LẬP TỨC khi gõ từng ký tự mà không phải bấm Space hay click lại!
+            _imeWatcher = new PTImeCompositionWatcher(txtSearchMember, liveText =>
+            {
+                if (_suppressSearchTextChanged) return;
+                _liveSearchText = liveText;
+                ApplyLiveSearch(_liveSearchText, isFromIme: true);
+            });
+
+            txtSearchMember.TextChanged += (s, e) =>
+            {
+                if (_suppressSearchTextChanged) return;
+                _liveSearchText = txtSearchMember.Text;
+                ApplyLiveSearch(_liveSearchText, isFromIme: false);
+            };
+            txtSearchMember.KeyUp += (s, e) =>
+            {
+                if (e.KeyCode != Keys.Up && e.KeyCode != Keys.Down && e.KeyCode != Keys.Enter && e.KeyCode != Keys.Escape)
+                {
+                    if (!_imeWatcher.IsComposing)
+                    {
+                        _liveSearchText = txtSearchMember.Text;
+                        UpdateSuggestionsDropdown(_liveSearchText);
+                    }
+                }
+            };
+            txtSearchMember.Enter += (s, e) =>
+            {
+                string current = string.IsNullOrEmpty(_liveSearchText) ? txtSearchMember.Text : _liveSearchText;
+                if (!string.IsNullOrWhiteSpace(current))
+                    UpdateSuggestionsDropdown(current);
+            };
+            txtSearchMember.MouseDown += (s, e) =>
+            {
+                string current = string.IsNullOrEmpty(_liveSearchText) ? txtSearchMember.Text : _liveSearchText;
+                if (!string.IsNullOrWhiteSpace(current))
+                    UpdateSuggestionsDropdown(current);
+            };
+            txtSearchMember.Leave += (s, e) =>
+            {
+                if (!IsDisposed)
+                {
+                    BeginInvoke(new Action(() =>
+                    {
+                        if (!IsDisposed && !lstSearchSuggestions.Focused && !txtSearchMember.Focused)
+                            HideSuggestions();
+                    }));
+                }
+            };
+
+            pnlSearchBar.Resize += (s, e) => PositionSearchControls();
+            pnlContent.Resize += (s, e) => AdjustDetailLayoutHeights();
+            this.Resize += (s, e) =>
+            {
+                PositionSearchControls();
+                AdjustDetailLayoutHeights();
+            };
 
             pnlChart.Paint += PnlChart_Paint;
             pnlChart.Resize += (s, e) => pnlChart.Invalidate();
@@ -57,11 +503,6 @@ namespace QuanLyGym.UI.Forms.PT
             {
                 RelayoutMeasurementsControls();
                 pnlMeasurementsCard.Invalidate();
-            };
-
-            pnlBottomRow.Resize += (s, e) =>
-            {
-                pnlMeasurementsCard.Width = (pnlBottomRow.ClientSize.Width - 16) / 2;
             };
 
             pnlMemberBanner.Paint += PnlMemberBanner_Paint;
@@ -82,152 +523,272 @@ namespace QuanLyGym.UI.Forms.PT
             };
         }
 
-        private void InitProfiles()
+        private void PositionSearchControls()
         {
-            _profiles = new List<MemberPhysicalProfile>
+            if (pnlSearchBar == null || txtSearchMember == null || btnSearchMember == null) return;
+
+            int backW = btnBackToList.Visible ? (btnBackToList.Width + 12) : 0;
+            int maxW = Math.Max(200, pnlSearchBar.ClientSize.Width - btnSearchMember.Width - backW - 18);
+            txtSearchMember.Width = Math.Min(440, maxW);
+            btnSearchMember.Location = new Point(txtSearchMember.Right + 10, 7);
+
+            if (btnBackToList != null)
             {
-                new MemberPhysicalProfile
-                {
-                    MemberCode = "HV001",
-                    FullName = "Nguyễn Đức An",
-                    Initials = "DA",
-                    Phone = "0912.345.678",
-                    PackageName = "Tăng Cơ Hypertrophy",
-                    CurrentWeight = 72.0m,
-                    Height = 175m,
-                    BodyFat = 16.5m,
-                    Waist = 79m,
-                    BMI = 23.5m,
-                    BmiStatus = "Chuẩn",
-                    LastRecordedDate = new DateTime(2026, 11, 4),
-                    MonthLabels = new string[] { "T1 (78k)", "T2 (77k)", "T3 (76k)", "T4 (74.8k)", "T5 (73.5k)", "T6 (72k)" },
-                    WeightHistory = new double[] { 78.0, 77.0, 76.0, 74.8, 73.5, 72.0 },
-                    BodyFatHistory = new double[] { 22.0, 20.5, 19.0, 18.2, 17.0, 16.5 },
-                    BenchPressPR = "75 kg",
-                    SquatPR = "105 kg",
-                    DeadliftPR = "130 kg",
-                    AvatarColor = PTUITheme.PrimaryLime
-                },
-                new MemberPhysicalProfile
-                {
-                    MemberCode = "HV002",
-                    FullName = "Phạm Mai Linh",
-                    Initials = "ML",
-                    Phone = "0988.765.432",
-                    PackageName = "Body Transformation Siết Mỡ",
-                    CurrentWeight = 52.0m,
-                    Height = 162m,
-                    BodyFat = 20.8m,
-                    Waist = 64m,
-                    BMI = 19.8m,
-                    BmiStatus = "Thon Gọn",
-                    LastRecordedDate = new DateTime(2026, 11, 2),
-                    MonthLabels = new string[] { "T1 (56k)", "T2 (55k)", "T3 (54.2k)", "T4 (53.5k)", "T5 (52.8k)", "T6 (52k)" },
-                    WeightHistory = new double[] { 56.0, 55.0, 54.2, 53.5, 52.8, 52.0 },
-                    BodyFatHistory = new double[] { 25.5, 24.0, 23.2, 22.5, 21.6, 20.8 },
-                    BenchPressPR = "32.5 kg",
-                    SquatPR = "55 kg",
-                    DeadliftPR = "65 kg",
-                    AvatarColor = PTUITheme.Cyan
-                },
-                new MemberPhysicalProfile
-                {
-                    MemberCode = "HV003",
-                    FullName = "Lê Hoàng Nam",
-                    Initials = "HN",
-                    Phone = "0903.112.233",
-                    PackageName = "Sức Bền & Thể Lực",
-                    CurrentWeight = 68.0m,
-                    Height = 172m,
-                    BodyFat = 14.5m,
-                    Waist = 76m,
-                    BMI = 23.0m,
-                    BmiStatus = "Chuẩn VĐV",
-                    LastRecordedDate = new DateTime(2026, 10, 30),
-                    MonthLabels = new string[] { "T1 (71k)", "T2 (70.5k)", "T3 (69.8k)", "T4 (69k)", "T5 (68.5k)", "T6 (68k)" },
-                    WeightHistory = new double[] { 71.0, 70.5, 69.8, 69.0, 68.5, 68.0 },
-                    BodyFatHistory = new double[] { 17.5, 16.8, 16.0, 15.5, 15.0, 14.5 },
-                    BenchPressPR = "65 kg",
-                    SquatPR = "95 kg",
-                    DeadliftPR = "115 kg",
-                    AvatarColor = Color.FromArgb(251, 146, 60)
-                },
-                new MemberPhysicalProfile
-                {
-                    MemberCode = "HV004",
-                    FullName = "Đỗ Bảo Trâm",
-                    Initials = "BT",
-                    Phone = "0977.889.900",
-                    PackageName = "Tập Nữ Cơ Bản 1–1",
-                    CurrentWeight = 49.0m,
-                    Height = 158m,
-                    BodyFat = 23.0m,
-                    Waist = 63m,
-                    BMI = 19.6m,
-                    BmiStatus = "Chuẩn",
-                    LastRecordedDate = new DateTime(2026, 10, 28),
-                    MonthLabels = new string[] { "T1 (51k)", "T2 (50.5k)", "T3 (50k)", "T4 (49.8k)", "T5 (49.4k)", "T6 (49k)" },
-                    WeightHistory = new double[] { 51.0, 50.5, 50.0, 49.8, 49.4, 49.0 },
-                    BodyFatHistory = new double[] { 26.0, 25.4, 24.8, 24.2, 23.5, 23.0 },
-                    BenchPressPR = "25 kg",
-                    SquatPR = "45 kg",
-                    DeadliftPR = "50 kg",
-                    AvatarColor = Color.FromArgb(168, 85, 247)
-                },
-                new MemberPhysicalProfile
-                {
-                    MemberCode = "HV005",
-                    FullName = "Trần Quốc Huy",
-                    Initials = "QH",
-                    Phone = "0934.556.677",
-                    PackageName = "Giảm Cân Cấp Tốc HIIT",
-                    CurrentWeight = 78.0m,
-                    Height = 176m,
-                    BodyFat = 19.2m,
-                    Waist = 83m,
-                    BMI = 25.2m,
-                    BmiStatus = "Đang Giảm Mỡ",
-                    LastRecordedDate = new DateTime(2026, 10, 24),
-                    MonthLabels = new string[] { "T1 (85k)", "T2 (83k)", "T3 (81.5k)", "T4 (80k)", "T5 (79k)", "T6 (78k)" },
-                    WeightHistory = new double[] { 85.0, 83.0, 81.5, 80.0, 79.0, 78.0 },
-                    BodyFatHistory = new double[] { 25.0, 23.5, 22.0, 21.0, 20.0, 19.2 },
-                    BenchPressPR = "70 kg",
-                    SquatPR = "90 kg",
-                    DeadliftPR = "120 kg",
-                    AvatarColor = Color.FromArgb(56, 189, 248)
-                },
-                new MemberPhysicalProfile
-                {
-                    MemberCode = "HV006",
-                    FullName = "Vũ Thị Hương",
-                    Initials = "TH",
-                    Phone = "0965.443.322",
-                    PackageName = "Dãn Cơ & Phục Hồi Chấn Thương",
-                    CurrentWeight = 54.0m,
-                    Height = 163m,
-                    BodyFat = 21.5m,
-                    Waist = 67m,
-                    BMI = 20.3m,
-                    BmiStatus = "Chuẩn",
-                    LastRecordedDate = new DateTime(2026, 10, 20),
-                    MonthLabels = new string[] { "T1 (56k)", "T2 (55.5k)", "T3 (55k)", "T4 (54.8k)", "T5 (54.4k)", "T6 (54k)" },
-                    WeightHistory = new double[] { 56.0, 55.5, 55.0, 54.8, 54.4, 54.0 },
-                    BodyFatHistory = new double[] { 23.5, 23.0, 22.6, 22.2, 21.8, 21.5 },
-                    BenchPressPR = "30 kg",
-                    SquatPR = "40 kg",
-                    DeadliftPR = "55 kg",
-                    AvatarColor = Color.FromArgb(244, 114, 182)
-                }
-            };
+                btnBackToList.Location = new Point(pnlSearchBar.ClientSize.Width - btnBackToList.Width, 7);
+            }
+
+            PositionSuggestionsPopup();
         }
 
-        private void LoadProfileToUI(MemberPhysicalProfile p)
+        private void PositionSuggestionsPopup()
+        {
+            if (lstSearchSuggestions == null || txtSearchMember == null || !txtSearchMember.IsHandleCreated) return;
+
+            int x = pnlContent.Left + pnlSearchBar.Left + txtSearchMember.Left;
+            int y = pnlContent.Top + pnlSearchBar.Top + txtSearchMember.Bottom + 2;
+            lstSearchSuggestions.Location = new Point(x, y);
+            lstSearchSuggestions.Width = txtSearchMember.Width;
+        }
+
+        private void AdjustDetailLayoutHeights()
+        {
+            if (!_isDetailMode || pnlDetailHost == null || pnlChart == null || pnlBottomRow == null) return;
+
+            int availH = pnlDetailHost.ClientSize.Height - pnlMemberBanner.Height;
+            int bottomH = Math.Max(274, availH - 220);
+            int chartH = Math.Clamp(availH - 274, 175, 240);
+
+            if (pnlChart.Height != chartH)
+                pnlChart.Height = chartH;
+
+            int finalBottomH = Math.Max(274, availH - chartH);
+            if (pnlBottomRow.Height != finalBottomH)
+                pnlBottomRow.Height = finalBottomH;
+
+            RelayoutMeasurementsControls();
+        }
+
+        public void RefreshData(bool keepCurrentDetail = false)
+        {
+            int? prevMemberId = keepCurrentDetail ? _currentProfile?.MemberID : null;
+            _profiles = _progressService.GetMemberPhysicalList(_ptId);
+
+            if (prevMemberId.HasValue)
+            {
+                var refreshed = _profiles.FirstOrDefault(p => p.MemberID == prevMemberId.Value);
+                if (refreshed != null)
+                {
+                    OpenMemberDetail(refreshed);
+                    return;
+                }
+            }
+
+            ShowMemberListView();
+        }
+
+        private void ShowMemberListView()
+        {
+            _isDetailMode = false;
+            _currentProfile = null;
+            HideSuggestions();
+
+            pnlDetailHost.Visible = false;
+            btnBackToList.Visible = false;
+
+            pnlMemberListView.Visible = true;
+            pnlMemberListView.BringToFront();
+
+            RenderExcelList();
+            PositionSearchControls();
+        }
+
+        private void OpenMemberDetail(PTMemberPhysicalDto profile)
+        {
+            _isDetailMode = true;
+            _currentProfile = profile;
+            HideSuggestions();
+
+            pnlMemberListView.Visible = false;
+            pnlDetailHost.Visible = true;
+            pnlDetailHost.BringToFront();
+            btnBackToList.Visible = true;
+
+            LoadProfileToUI(profile);
+            PositionSearchControls();
+            AdjustDetailLayoutHeights();
+            RelayoutMeasurementsControls();
+        }
+
+        private void RenderExcelList(string? overrideKeyword = null, bool isFromIme = false)
+        {
+            string kw = overrideKeyword ?? txtSearchMember.Text;
+            _gridProfiles = FilterProfiles(kw);
+
+            lblListHeader.Text = _gridProfiles.Count > 0
+                ? $"DANH SÁCH HỘI VIÊN PHỤ TRÁCH ({_gridProfiles.Count} hội viên) — Bấm vào một dòng bất kỳ để xem & cập nhật chỉ số InBody"
+                : (_profiles.Count == 0
+                    ? "Hiện chưa có hội viên nào thuộc danh sách bạn phụ trách trong cơ sở dữ liệu."
+                    : $"Không tìm thấy hội viên nào khớp với \"{kw.Trim()}\".");
+
+            var rows = _gridProfiles.Select(p => new
+            {
+                p.MemberCode,
+                p.FullName,
+                Phone = string.IsNullOrWhiteSpace(p.Phone) ? "--" : p.Phone,
+                p.PackageName,
+                WeightText = p.HasProgress && p.CurrentWeight > 0 ? $"{p.CurrentWeight:0.0} kg" : "--",
+                BodyFatText = p.HasProgress && p.BodyFat > 0 ? $"{p.BodyFat:0.0}%" : "--",
+                MuscleText = p.HasProgress && p.MuscleMass > 0 ? $"{p.MuscleMass:0.0} kg" : "--",
+                BmiText = p.HasProgress && p.BMI > 0 ? $"{p.BMI:0.0}" : "--",
+                LastDateText = p.LastRecordedDate.HasValue ? p.LastRecordedDate.Value.ToString("dd/MM/yyyy") : "Chưa đo"
+            }).ToList();
+
+            dgvMembersInBody.DataSource = rows;
+            dgvMembersInBody.ClearSelection();
+
+            // Khi đang gõ tiếng Việt qua IME, không gọi Focus()/SelectionStart để tránh ngắt chuỗi composition
+            if (!isFromIme && txtSearchMember.Focused)
+            {
+                // Giữ nguyên trạng thái đang nhập tự nhiên
+            }
+        }
+
+        private List<PTMemberPhysicalDto> FilterProfiles(string? rawKeyword)
+        {
+            string raw = (rawKeyword ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(raw))
+                return _profiles.ToList();
+
+            string kwLower = raw.ToLowerInvariant();
+            string kwNoSign = RemoveDiacritics(kwLower);
+            string kwDigits = kwLower.Replace(".", "").Replace(" ", "").Replace("-", "");
+
+            return _profiles.Where(p =>
+            {
+                string nameLower = p.FullName.ToLowerInvariant();
+                string nameNoSign = RemoveDiacritics(nameLower);
+                string phoneClean = p.Phone.Replace(".", "").Replace(" ", "").Replace("-", "");
+                string codeLower = p.MemberCode.ToLowerInvariant();
+
+                return nameLower.Contains(kwLower) ||
+                       nameNoSign.Contains(kwNoSign) ||
+                       (!string.IsNullOrEmpty(kwDigits) && phoneClean.Contains(kwDigits)) ||
+                       codeLower.Contains(kwLower);
+            }).ToList();
+        }
+
+        private static string RemoveDiacritics(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+            string normalized = text.Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder(normalized.Length);
+            foreach (char c in normalized)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                    sb.Append(c);
+            }
+            return sb.ToString().Normalize(NormalizationForm.FormC).Replace('đ', 'd').Replace('Đ', 'D');
+        }
+
+        private void ApplyLiveSearch(string keyword, bool isFromIme)
+        {
+            if (_suppressSearchTextChanged) return;
+
+            if (!_isDetailMode)
+            {
+                RenderExcelList(keyword, isFromIme);
+            }
+
+            UpdateSuggestionsDropdown(keyword);
+        }
+
+        private void UpdateSuggestionsDropdown(string? overrideKeyword = null)
+        {
+            if (_suppressSearchTextChanged) return;
+
+            string kw = (overrideKeyword ?? txtSearchMember.Text).Trim();
+            if (string.IsNullOrEmpty(kw))
+            {
+                HideSuggestions();
+                return;
+            }
+
+            _suggestionItems = FilterProfiles(kw).Take(6).ToList();
+            if (_suggestionItems.Count == 0)
+            {
+                HideSuggestions();
+                return;
+            }
+
+            lstSearchSuggestions.BeginUpdate();
+            lstSearchSuggestions.Items.Clear();
+            foreach (var item in _suggestionItems)
+            {
+                lstSearchSuggestions.Items.Add(item);
+            }
+            lstSearchSuggestions.EndUpdate();
+
+            PositionSuggestionsPopup();
+            lstSearchSuggestions.Height = Math.Min(210, _suggestionItems.Count * lstSearchSuggestions.ItemHeight + 4);
+            lstSearchSuggestions.Visible = true;
+            lstSearchSuggestions.BringToFront();
+        }
+
+        private void LstSearchSuggestions_DrawItem(object? sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= _suggestionItems.Count) return;
+
+            var item = _suggestionItems[e.Index];
+            bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+
+            using (var bg = new SolidBrush(selected ? Color.FromArgb(36, 46, 26) : Color.FromArgb(22, 26, 36)))
+            {
+                e.Graphics.FillRectangle(bg, e.Bounds);
+            }
+
+            string line = $"{item.MemberCode}  •  {item.FullName}  •  {(string.IsNullOrWhiteSpace(item.Phone) ? "--" : item.Phone)}";
+            Rectangle textRect = new Rectangle(e.Bounds.X + 10, e.Bounds.Y, e.Bounds.Width - 20, e.Bounds.Height);
+            TextRenderer.DrawText(
+                e.Graphics,
+                line,
+                selected ? PTUITheme.FontBold : PTUITheme.FontRegular,
+                textRect,
+                selected ? PTUITheme.PrimaryLime : PTUITheme.TextWhite,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+
+        private void ConfirmSuggestionSelection()
+        {
+            if (lstSearchSuggestions.SelectedIndex < 0 || lstSearchSuggestions.SelectedIndex >= _suggestionItems.Count)
+                return;
+
+            var selected = _suggestionItems[lstSearchSuggestions.SelectedIndex];
+            _suppressSearchTextChanged = true;
+            _liveSearchText = selected.FullName;
+            txtSearchMember.Text = selected.FullName;
+            _suppressSearchTextChanged = false;
+
+            OpenMemberDetail(selected);
+        }
+
+        private void HideSuggestions()
+        {
+            if (lstSearchSuggestions != null)
+            {
+                lstSearchSuggestions.Visible = false;
+                lstSearchSuggestions.ClearSelected();
+            }
+        }
+
+        private void LoadProfileToUI(PTMemberPhysicalDto p)
         {
             _currentProfile = p;
-            txtWeight.Text = p.CurrentWeight.ToString("0.0");
-            txtHeight.Text = p.Height.ToString("0");
-            txtBodyFat.Text = p.BodyFat.ToString("0.0");
-            txtWaist.Text = p.Waist.ToString("0");
+            txtWeight.Text = p.CurrentWeight > 0 ? p.CurrentWeight.ToString("0.0") : "";
+            txtHeight.Text = p.Height > 0 ? p.Height.ToString("0") : "";
+            txtBodyFat.Text = p.BodyFat > 0 ? p.BodyFat.ToString("0.0") : "";
+            txtMuscleMass.Text = p.MuscleMass > 0 ? p.MuscleMass.ToString("0.0") : "";
+            txtWaist.Text = p.Waist > 0 ? p.Waist.ToString("0.0") : "";
+            txtMeasureNote.Text = string.Empty;
 
             pnlMemberBanner.Invalidate();
             pnlChart.Invalidate();
@@ -235,49 +796,102 @@ namespace QuanLyGym.UI.Forms.PT
             pnlRecordsCard.Invalidate();
         }
 
+        public void SelectMemberById(int memberId)
+        {
+            _profiles = _progressService.GetMemberPhysicalList(_ptId);
+            var found = _profiles.FirstOrDefault(p => p.MemberID == memberId);
+            if (found != null)
+            {
+                _suppressSearchTextChanged = true;
+                txtSearchMember.Text = found.FullName;
+                _suppressSearchTextChanged = false;
+                OpenMemberDetail(found);
+            }
+            else
+            {
+                ShowMemberListView();
+            }
+        }
+
         public void SelectMemberByName(string memberName)
         {
+            _profiles = _progressService.GetMemberPhysicalList(_ptId);
             var found = _profiles.FirstOrDefault(p =>
                 p.FullName.Equals(memberName, StringComparison.OrdinalIgnoreCase) ||
-                memberName.Contains(p.FullName) ||
-                p.FullName.Contains(memberName));
+                memberName.Contains(p.FullName, StringComparison.OrdinalIgnoreCase) ||
+                p.FullName.Contains(memberName, StringComparison.OrdinalIgnoreCase));
 
             if (found != null)
             {
+                _suppressSearchTextChanged = true;
                 txtSearchMember.Text = found.FullName;
-                LoadProfileToUI(found);
+                _suppressSearchTextChanged = false;
+                OpenMemberDetail(found);
+            }
+            else
+            {
+                ShowMemberListView();
             }
         }
 
         private void btnSearchMember_Click(object sender, EventArgs e)
         {
-            string keyword = txtSearchMember.Text.Trim().ToLower();
+            HideSuggestions();
+            string keyword = (_imeWatcher?.IsComposing == true ? _liveSearchText : txtSearchMember.Text).Trim();
             if (string.IsNullOrEmpty(keyword))
             {
-                MessageBox.Show("Vui lòng nhập Tên, Số điện thoại hoặc Mã hội viên cần tra cứu!",
-                    "Nhập Từ Khóa", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ShowMemberListView();
                 return;
             }
 
-            var found = _profiles.FirstOrDefault(p =>
-                p.FullName.ToLower().Contains(keyword) ||
-                p.Phone.Contains(keyword) ||
-                p.MemberCode.ToLower().Contains(keyword) ||
-                p.PackageName.ToLower().Contains(keyword));
-
-            if (found != null)
+            var matches = FilterProfiles(keyword);
+            if (matches.Count == 1)
             {
-                LoadProfileToUI(found);
+                OpenMemberDetail(matches[0]);
+            }
+            else if (matches.Count > 1)
+            {
+                ShowMemberListView();
             }
             else
             {
-                MessageBox.Show($"Không tìm thấy hội viên nào khớp với từ khóa \"{txtSearchMember.Text}\" trong danh sách đã dạy!",
+                MessageBox.Show($"Không tìm thấy hội viên nào khớp với từ khóa \"{keyword}\"!",
                     "Không Tìm Thấy", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
         private void txtSearchMember_KeyDown(object sender, KeyEventArgs e)
         {
+            if (lstSearchSuggestions.Visible && _suggestionItems.Count > 0)
+            {
+                if (e.KeyCode == Keys.Down)
+                {
+                    e.SuppressKeyPress = true;
+                    int next = Math.Min(_suggestionItems.Count - 1, lstSearchSuggestions.SelectedIndex + 1);
+                    lstSearchSuggestions.SelectedIndex = next;
+                    return;
+                }
+                if (e.KeyCode == Keys.Up)
+                {
+                    e.SuppressKeyPress = true;
+                    int prev = Math.Max(0, lstSearchSuggestions.SelectedIndex - 1);
+                    lstSearchSuggestions.SelectedIndex = prev;
+                    return;
+                }
+                if (e.KeyCode == Keys.Escape)
+                {
+                    e.SuppressKeyPress = true;
+                    HideSuggestions();
+                    return;
+                }
+                if (e.KeyCode == Keys.Enter && lstSearchSuggestions.SelectedIndex >= 0)
+                {
+                    e.SuppressKeyPress = true;
+                    ConfirmSuggestionSelection();
+                    return;
+                }
+            }
+
             if (e.KeyCode == Keys.Enter)
             {
                 e.SuppressKeyPress = true;
@@ -287,35 +901,54 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void RelayoutMeasurementsControls()
         {
+            if (pnlMeasurementsCard == null || lblMuscleMass == null) return;
+
             int cardW = pnlMeasurementsCard.ClientSize.Width;
-            int pad = 20;
-            int gap = 16;
-            int colW = Math.Max(120, (cardW - (pad * 2) - gap) / 2);
+            if (cardW < 180) return;
+
+            int pad = 18;
+            int gap = 14;
+            int colW = Math.Max(105, (cardW - (pad * 2) - gap) / 2);
 
             int col1X = pad;
             int col2X = pad + colW + gap;
 
             // Row 1: Cân nặng & Chiều cao
-            lblWeight.Location = new Point(col1X, 56);
-            txtWeight.Location = new Point(col1X, 74);
+            lblWeight.Location = new Point(col1X, 46);
+            txtWeight.Location = new Point(col1X, 63);
             txtWeight.Size = new Size(colW, 25);
 
-            lblHeight.Location = new Point(col2X, 56);
-            txtHeight.Location = new Point(col2X, 74);
+            lblHeight.Location = new Point(col2X, 46);
+            txtHeight.Location = new Point(col2X, 63);
             txtHeight.Size = new Size(colW, 25);
 
-            // Row 2: Tỷ lệ mỡ & Vòng eo
-            lblBodyFat.Location = new Point(col1X, 116);
-            txtBodyFat.Location = new Point(col1X, 134);
+            // Row 2: Tỷ lệ mỡ & Khối lượng cơ
+            lblBodyFat.Location = new Point(col1X, 96);
+            txtBodyFat.Location = new Point(col1X, 113);
             txtBodyFat.Size = new Size(colW, 25);
 
-            lblWaist.Location = new Point(col2X, 116);
-            txtWaist.Location = new Point(col2X, 134);
+            lblMuscleMass.Location = new Point(col2X, 96);
+            txtMuscleMass.Location = new Point(col2X, 113);
+            txtMuscleMass.Size = new Size(colW, 25);
+
+            // Row 3: Vòng eo & Ghi chú
+            lblWaist.Location = new Point(col1X, 146);
+            txtWaist.Location = new Point(col1X, 163);
             txtWaist.Size = new Size(colW, 25);
 
-            // Row 3: Nút Lưu
-            btnSaveMeasurement.Location = new Point(pad, 178);
-            btnSaveMeasurement.Size = new Size(cardW - (pad * 2), 40);
+            lblMeasureNote.Location = new Point(col2X, 146);
+            txtMeasureNote.Location = new Point(col2X, 163);
+            txtMeasureNote.Size = new Size(colW, 25);
+
+            // Row 4: Nút Lưu
+            btnSaveMeasurement.Location = new Point(pad, 204);
+            btnSaveMeasurement.Size = new Size(Math.Max(150, cardW - (pad * 2)), 38);
+        }
+
+        private static Color GetAvatarColor(int colorIndex)
+        {
+            int idx = Math.Abs(colorIndex) % AvatarPalette.Length;
+            return AvatarPalette[idx];
         }
 
         private void PnlMemberBanner_Paint(object? sender, PaintEventArgs e)
@@ -329,35 +962,38 @@ namespace QuanLyGym.UI.Forms.PT
 
             if (_currentProfile == null) return;
 
-            // Avatar initial
+            Color avColor = GetAvatarColor(_currentProfile.ColorIndex);
+
             Rectangle avRect = new Rectangle(14, 12, 40, 40);
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(32, _currentProfile.AvatarColor.R, _currentProfile.AvatarColor.G, _currentProfile.AvatarColor.B)))
-            {
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(32, avColor.R, avColor.G, avColor.B)))
                 PTUITheme.FillRoundedRectangle(g, b, avRect, 8);
-            }
-            using (Pen p = new Pen(Color.FromArgb(80, _currentProfile.AvatarColor.R, _currentProfile.AvatarColor.G, _currentProfile.AvatarColor.B), 1.2f))
-            {
+            using (Pen p = new Pen(Color.FromArgb(80, avColor.R, avColor.G, avColor.B), 1.2f))
                 PTUITheme.DrawRoundedRectangle(g, p, avRect, 8);
-            }
-            TextRenderer.DrawText(g, _currentProfile.Initials, PTUITheme.FontBold, avRect, _currentProfile.AvatarColor,
+            TextRenderer.DrawText(g, _currentProfile.Initials, PTUITheme.FontBold, avRect, avColor,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-            // Subtitle & Member name
-            Rectangle subRect = new Rectangle(64, 12, 350, 16);
-            TextRenderer.DrawText(g, "HỒ SƠ THỂ CHẤT & KẾT QUẢ ĐO INBODY", PTUITheme.FontSmallBold, subRect, PTUITheme.TextMuted,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            int dateBadgeW = r.Width < 760 ? 175 : 210;
+            int textW = Math.Max(160, r.Width - 64 - dateBadgeW - 24);
 
-            Rectangle nameRect = new Rectangle(64, 30, 450, 24);
-            string titleText = $"{_currentProfile.FullName} ({_currentProfile.MemberCode})  •  Gói: {_currentProfile.PackageName}  •  SĐT: {_currentProfile.Phone}";
-            TextRenderer.DrawText(g, titleText, PTUITheme.FontBold, nameRect, PTUITheme.TextWhite,
+            TextRenderer.DrawText(g, "HỒ SƠ THỂ CHẤT & KẾT QUẢ ĐO INBODY", PTUITheme.FontSmallBold,
+                new Rectangle(64, 12, textW, 16), PTUITheme.TextMuted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            // Badge ngày đo gần nhất ở góc phải (thay thế cho combobox cũ)
-            Rectangle dateBadge = new Rectangle(r.Width - 230, 16, 215, 30);
+            string phoneDisp = string.IsNullOrWhiteSpace(_currentProfile.Phone) ? "--" : _currentProfile.Phone;
+            string titleText = $"{_currentProfile.FullName} ({_currentProfile.MemberCode})  •  Gói: {_currentProfile.PackageName}  •  SĐT: {phoneDisp}";
+            TextRenderer.DrawText(g, titleText, PTUITheme.FontBold,
+                new Rectangle(64, 30, textW, 24), PTUITheme.TextWhite,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+            Rectangle dateBadge = new Rectangle(r.Width - dateBadgeW - 14, 16, dateBadgeW, 30);
             PTUITheme.DrawCard(g, dateBadge, radius: 6, customBg: Color.FromArgb(28, 34, 46), customBorder: Color.FromArgb(45, 55, 75));
-            Rectangle dateTextRect = new Rectangle(dateBadge.X + 8, dateBadge.Y, dateBadge.Width - 16, dateBadge.Height);
-            TextRenderer.DrawText(g, $"📅 Đo gần nhất: {_currentProfile.LastRecordedDate:dd/MM/yyyy}", PTUITheme.FontSmallBold, dateTextRect, PTUITheme.PrimaryLime,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            string dateText = _currentProfile.LastRecordedDate.HasValue
+                ? $"Đo gần nhất: {_currentProfile.LastRecordedDate.Value:dd/MM/yyyy}"
+                : "Chưa có lần đo InBody";
+            TextRenderer.DrawText(g, dateText, PTUITheme.FontSmallBold,
+                new Rectangle(dateBadge.X + 6, dateBadge.Y, dateBadge.Width - 12, dateBadge.Height),
+                PTUITheme.PrimaryLime,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
         private void PnlChart_Paint(object? sender, PaintEventArgs e)
@@ -370,40 +1006,45 @@ namespace QuanLyGym.UI.Forms.PT
 
             if (_currentProfile == null) return;
 
-            // Chart Title
-            Rectangle titleRect = new Rectangle(20, 14, 400, 22);
-            TextRenderer.DrawText(g, $"BIẾN THIÊN CÂN NẶNG & BODY FAT (%) - {_currentProfile.FullName.ToUpper()}", PTUITheme.FontSection, titleRect, PTUITheme.TextWhite,
+            int legTotalW = 315;
+            int titleW = Math.Max(220, r.Width - legTotalW - 36);
+            TextRenderer.DrawText(g, $"BIẾN THIÊN INBODY - {_currentProfile.FullName.ToUpper()}",
+                PTUITheme.FontSection, new Rectangle(18, 12, titleW, 22), PTUITheme.TextWhite,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+            TextRenderer.DrawText(g, "Đồng bộ trực tiếp với bảng Progresses của hội viên",
+                PTUITheme.FontSmall, new Rectangle(18, 34, Math.Max(220, r.Width - 36), 18), PTUITheme.TextMuted,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+            int legX = Math.Max(240, r.Width - legTotalW - 12);
+            TextRenderer.DrawText(g, "● Cân nặng", PTUITheme.FontSmallBold, new Rectangle(legX, 14, 100, 20), PTUITheme.PrimaryLime,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, "● Body Fat", PTUITheme.FontSmallBold, new Rectangle(legX + 102, 14, 100, 20), PTUITheme.Cyan,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, "● Khối cơ", PTUITheme.FontSmallBold, new Rectangle(legX + 204, 14, 105, 20), Color.FromArgb(250, 204, 21),
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-            Rectangle subTitleRect = new Rectangle(20, 36, 400, 18);
-            TextRenderer.DrawText(g, "Theo dõi qua các lần đo InBody định kỳ trong quá trình kèm 1-1", PTUITheme.FontSmall, subTitleRect, PTUITheme.TextMuted,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            var validPoints = _currentProfile.History
+                .Where(h => h.Weight > 0 || h.BodyFat > 0 || h.MuscleMass > 0)
+                .TakeLast(8)
+                .ToList();
 
-            // Legends at top-right
-            int legX = Math.Max(420, r.Width - 260);
-            Rectangle leg1 = new Rectangle(legX, 16, 120, 20);
-            TextRenderer.DrawText(g, "● Cân nặng (kg)", PTUITheme.FontSmallBold, leg1, PTUITheme.PrimaryLime,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            if (validPoints.Count == 0)
+            {
+                Rectangle emptyRect = new Rectangle(20, 62, r.Width - 40, r.Height - 76);
+                TextRenderer.DrawText(g, "Hội viên chưa có dữ liệu đo InBody. Hãy nhập chỉ số ở khung bên dưới để bắt đầu theo dõi.",
+                    PTUITheme.FontRegular, emptyRect, PTUITheme.TextMuted,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                return;
+            }
 
-            Rectangle leg2 = new Rectangle(legX + 125, 16, 120, 20);
-            TextRenderer.DrawText(g, "● Body Fat (%)", PTUITheme.FontSmallBold, leg2, PTUITheme.Cyan,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            int chartLeft = 48;
+            int chartRight = r.Width - 48;
+            int chartTop = 66;
+            int chartBottom = r.Height - 32;
+            int chartHeight = Math.Max(40, chartBottom - chartTop);
+            int count = validPoints.Count;
 
-            string[] months = _currentProfile.MonthLabels;
-            double[] weights = _currentProfile.WeightHistory;
-            double[] bodyFats = _currentProfile.BodyFatHistory;
-
-            if (months.Length == 0) return;
-
-            int chartLeft = 50;
-            int chartRight = r.Width - 50;
-            int chartTop = 72;
-            int chartBottom = r.Height - 38;
-            int chartHeight = chartBottom - chartTop;
-            int count = months.Length;
-            int stepX = (chartRight - chartLeft) / Math.Max(1, count - 1);
-
-            // Draw horizontal grid lines
             using (Pen gridPen = new Pen(Color.FromArgb(28, 33, 44), 1))
             {
                 for (int i = 0; i < 4; i++)
@@ -413,83 +1054,83 @@ namespace QuanLyGym.UI.Forms.PT
                 }
             }
 
+            double[] weights = validPoints.Select(x => (double)x.Weight).ToArray();
+            double[] bodyFats = validPoints.Select(x => (double)x.BodyFat).ToArray();
+            double[] muscles = validPoints.Select(x => (double)x.MuscleMass).ToArray();
+
+            double minW = weights.Min() - 2.0, maxW = weights.Max() + 2.0, rangeW = Math.Max(1.0, maxW - minW);
+            double minF = bodyFats.Min() - 2.0, maxF = bodyFats.Max() + 2.0, rangeF = Math.Max(1.0, maxF - minF);
+            double minM = muscles.Min() - 2.0, maxM = muscles.Max() + 2.0, rangeM = Math.Max(1.0, maxM - minM);
+
             Point[] weightPoints = new Point[count];
             Point[] fatPoints = new Point[count];
-
-            double minW = weights.Min() - 2.0;
-            double maxW = weights.Max() + 2.0;
-            double rangeW = Math.Max(1.0, maxW - minW);
-
-            double minF = bodyFats.Min() - 2.0;
-            double maxF = bodyFats.Max() + 2.0;
-            double rangeF = Math.Max(1.0, maxF - minF);
+            Point[] musclePoints = new Point[count];
 
             for (int i = 0; i < count; i++)
             {
-                int px = chartLeft + i * stepX;
+                int px = count == 1
+                    ? (chartLeft + chartRight) / 2
+                    : chartLeft + (int)Math.Round(i * (double)(chartRight - chartLeft) / (count - 1));
 
-                double wRatio = (weights[i] - minW) / rangeW;
-                int wy = chartBottom - (int)(wRatio * chartHeight);
-                weightPoints[i] = new Point(px, wy);
-
-                double fRatio = (bodyFats[i] - minF) / rangeF;
-                int fy = chartBottom - (int)(fRatio * chartHeight);
-                fatPoints[i] = new Point(px, fy);
+                weightPoints[i] = new Point(px, chartBottom - (int)Math.Round(((weights[i] - minW) / rangeW) * chartHeight));
+                fatPoints[i] = new Point(px, chartBottom - (int)Math.Round(((bodyFats[i] - minF) / rangeF) * chartHeight));
+                musclePoints[i] = new Point(px, chartBottom - (int)Math.Round(((muscles[i] - minM) / rangeM) * chartHeight));
             }
 
-            // Draw Area Gradient under Weight curve
-            using (GraphicsPath areaPath = new GraphicsPath())
+            if (count >= 2)
             {
-                areaPath.AddLines(weightPoints);
-                areaPath.AddLine(weightPoints[count - 1].X, chartBottom, weightPoints[0].X, chartBottom);
-                areaPath.CloseFigure();
-
-                using (LinearGradientBrush lgb = new LinearGradientBrush(
-                    new Point(0, chartTop), new Point(0, chartBottom),
-                    Color.FromArgb(35, PTUITheme.PrimaryLime), Color.Transparent))
+                using (GraphicsPath areaPath = new GraphicsPath())
                 {
-                    g.FillPath(lgb, areaPath);
+                    areaPath.AddLines(weightPoints);
+                    areaPath.AddLine(weightPoints[count - 1].X, chartBottom, weightPoints[0].X, chartBottom);
+                    areaPath.CloseFigure();
+                    using (LinearGradientBrush lgb = new LinearGradientBrush(
+                        new Point(0, chartTop), new Point(0, chartBottom),
+                        Color.FromArgb(32, PTUITheme.PrimaryLime), Color.Transparent))
+                    {
+                        g.FillPath(lgb, areaPath);
+                    }
+                }
+
+                using (Pen weightPen = new Pen(PTUITheme.PrimaryLime, 2.5f))
+                    g.DrawLines(weightPen, weightPoints);
+                using (Pen fatPen = new Pen(PTUITheme.Cyan, 2f) { DashStyle = DashStyle.Dash })
+                    g.DrawLines(fatPen, fatPoints);
+                if (muscles.Any(m => m > 0))
+                {
+                    using (Pen musclePen = new Pen(Color.FromArgb(250, 204, 21), 1.8f) { DashStyle = DashStyle.Dot })
+                        g.DrawLines(musclePen, musclePoints);
                 }
             }
 
-            // Draw Weight Line (Lime Green)
-            using (Pen weightPen = new Pen(PTUITheme.PrimaryLime, 2.5f))
-            {
-                g.DrawLines(weightPen, weightPoints);
-            }
-
-            // Draw Body Fat Line (Cyan Dotted)
-            using (Pen fatPen = new Pen(PTUITheme.Cyan, 2f))
-            {
-                fatPen.DashStyle = DashStyle.Dash;
-                g.DrawLines(fatPen, fatPoints);
-            }
-
-            // Draw Points and Labels
             for (int i = 0; i < count; i++)
             {
                 Point wp = weightPoints[i];
                 using (SolidBrush b = new SolidBrush(PTUITheme.PrimaryLime))
-                {
                     g.FillEllipse(b, wp.X - 5, wp.Y - 5, 10, 10);
-                }
                 using (SolidBrush bInner = new SolidBrush(Color.Black))
-                {
                     g.FillEllipse(bInner, wp.X - 2, wp.Y - 2, 4, 4);
-                }
 
-                Rectangle wLblRect = new Rectangle(wp.X - 35, wp.Y - 22, 70, 18);
-                TextRenderer.DrawText(g, months[i], PTUITheme.FontSmallBold, wLblRect, PTUITheme.TextWhite,
+                TextRenderer.DrawText(g, $"{weights[i]:0.0}kg", PTUITheme.FontSmallBold,
+                    new Rectangle(wp.X - 38, wp.Y - 22, 76, 18), PTUITheme.TextWhite,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
                 Point fp = fatPoints[i];
                 using (SolidBrush b = new SolidBrush(PTUITheme.Cyan))
-                {
                     g.FillEllipse(b, fp.X - 4, fp.Y - 4, 8, 8);
+                TextRenderer.DrawText(g, $"{bodyFats[i]:0.0}%", PTUITheme.FontSmall,
+                    new Rectangle(fp.X - 34, fp.Y + 6, 68, 16), PTUITheme.Cyan,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+
+                if (muscles[i] > 0)
+                {
+                    Point mp = musclePoints[i];
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(250, 204, 21)))
+                        g.FillEllipse(b, mp.X - 3, mp.Y - 3, 6, 6);
                 }
 
-                Rectangle fLblRect = new Rectangle(fp.X - 35, fp.Y + 6, 70, 18);
-                TextRenderer.DrawText(g, $"{bodyFats[i]}%", PTUITheme.FontSmall, fLblRect, PTUITheme.Cyan,
+                TextRenderer.DrawText(g, validPoints[i].RecordDate.ToString("dd/MM"), PTUITheme.FontSmall,
+                    new Rectangle(wp.X - 30, chartBottom + 6, 60, 18), PTUITheme.TextMuted,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             }
         }
@@ -502,14 +1143,17 @@ namespace QuanLyGym.UI.Forms.PT
             Rectangle r = pnlMeasurementsCard.ClientRectangle;
             PTUITheme.DrawCard(g, new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), radius: 12);
 
-            Rectangle titleRect = new Rectangle(20, 16, 240, 22);
-            TextRenderer.DrawText(g, "Cập Nhật Chỉ Số Đo Mới", PTUITheme.FontSection, titleRect, PTUITheme.PrimaryLime,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            int badgeW = r.Width < 380 ? 132 : 160;
+            TextRenderer.DrawText(g, "Cập Nhật Chỉ Số Đo Mới", PTUITheme.FontSection,
+                new Rectangle(18, 14, Math.Max(140, r.Width - badgeW - 36), 22), PTUITheme.PrimaryLime,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
             if (_currentProfile != null)
             {
-                string bmiBadgeText = $"BMI: {_currentProfile.BMI} ({_currentProfile.BmiStatus})";
-                Rectangle bmiRect = new Rectangle(r.Width - 170, 16, 150, 24);
+                string bmiBadgeText = _currentProfile.BMI > 0
+                    ? $"BMI: {_currentProfile.BMI:0.0} ({_currentProfile.BmiStatus})"
+                    : "BMI: Chưa đo";
+                Rectangle bmiRect = new Rectangle(r.Width - badgeW - 14, 13, badgeW, 24);
                 PTUITheme.DrawBadge(g, bmiBadgeText, bmiRect, PTUITheme.LimeDark, PTUITheme.PrimaryLime, PTUITheme.FontSmallBold, 12);
             }
         }
@@ -522,17 +1166,28 @@ namespace QuanLyGym.UI.Forms.PT
             Rectangle r = pnlRecordsCard.ClientRectangle;
             PTUITheme.DrawCard(g, new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), radius: 12);
 
-            Rectangle titleRect = new Rectangle(20, 16, 300, 22);
-            TextRenderer.DrawText(g, "Kỷ Lục Mức Tạ Cá Nhân (PR – 1RM)", PTUITheme.FontSection, titleRect, PTUITheme.Cyan,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            int btnW = btnUpdatePR != null ? btnUpdatePR.Width + 24 : 134;
+            TextRenderer.DrawText(g, "Kỷ Lục Mức Tạ Cá Nhân (PR – 1RM)", PTUITheme.FontSection,
+                new Rectangle(18, 14, Math.Max(140, r.Width - btnW - 24), 22), PTUITheme.Cyan,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            string bench = _currentProfile?.BenchPressPR ?? "75 kg";
-            string squat = _currentProfile?.SquatPR ?? "105 kg";
-            string deadlift = _currentProfile?.DeadliftPR ?? "130 kg";
+            string bench = _currentProfile?.BenchPressPR ?? "--";
+            string squat = _currentProfile?.SquatPR ?? "--";
+            string deadlift = _currentProfile?.DeadliftPR ?? "--";
 
-            DrawPRRow(g, 20, 54, r.Width - 40, "Barbell Bench Press (Ngực)", bench);
-            DrawPRRow(g, 20, 102, r.Width - 40, "Barbell Back Squat (Đùi Sau)", squat);
-            DrawPRRow(g, 20, 150, r.Width - 40, "Conventional Deadlift (Lưng Xô)", deadlift);
+            DrawPRRow(g, 18, 52, r.Width - 36, "Barbell Bench Press (Ngực)", bench);
+            DrawPRRow(g, 18, 100, r.Width - 36, "Barbell Back Squat (Đùi Sau)", squat);
+            DrawPRRow(g, 18, 148, r.Width - 36, "Conventional Deadlift (Lưng Xô)", deadlift);
+
+            Rectangle noteBox = new Rectangle(18, 200, r.Width - 36, 42);
+            PTUITheme.DrawCard(g, noteBox, radius: 8, customBg: Color.FromArgb(18, 22, 30), customBorder: Color.FromArgb(32, 40, 56));
+            string noteText = string.IsNullOrWhiteSpace(_currentProfile?.Note)
+                ? "Ghi chú gần nhất: Chưa có ghi chú."
+                : $"Ghi chú gần nhất: {_currentProfile!.Note}";
+            TextRenderer.DrawText(g, noteText, PTUITheme.FontSmall,
+                new Rectangle(noteBox.X + 10, noteBox.Y + 4, noteBox.Width - 20, noteBox.Height - 8),
+                PTUITheme.TextMuted,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
         private void DrawPRRow(Graphics g, int x, int y, int width, string exerciseName, string weight)
@@ -540,52 +1195,192 @@ namespace QuanLyGym.UI.Forms.PT
             Rectangle rowRect = new Rectangle(x, y, width, 40);
             PTUITheme.DrawCard(g, rowRect, radius: 8, customBg: Color.FromArgb(19, 23, 31), customBorder: Color.FromArgb(32, 38, 50));
 
-            Rectangle nameRect = new Rectangle(rowRect.X + 12, rowRect.Y, rowRect.Width - 120, rowRect.Height);
+            Rectangle nameRect = new Rectangle(rowRect.X + 12, rowRect.Y, Math.Max(80, rowRect.Width - 110), rowRect.Height);
             TextRenderer.DrawText(g, exerciseName, PTUITheme.FontBold, nameRect, PTUITheme.TextWhite,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            Rectangle weightRect = new Rectangle(rowRect.Right - 100, rowRect.Y, 88, rowRect.Height);
+            Rectangle weightRect = new Rectangle(rowRect.Right - 96, rowRect.Y, 84, rowRect.Height);
             TextRenderer.DrawText(g, weight, PTUITheme.FontBold, weightRect, PTUITheme.PrimaryLime,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
 
+        private static bool TryParseDecimal(string text, out decimal value)
+        {
+            string normalized = (text ?? string.Empty).Trim().Replace(',', '.');
+            return decimal.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out value);
+        }
+
         private void btnSaveMeasurement_Click(object sender, EventArgs e)
         {
-            if (decimal.TryParse(txtWeight.Text, out decimal w) &&
-                decimal.TryParse(txtHeight.Text, out decimal h) &&
-                decimal.TryParse(txtBodyFat.Text, out decimal f) &&
-                decimal.TryParse(txtWaist.Text, out decimal wst))
+            if (_currentProfile == null)
             {
-                _currentProfile.CurrentWeight = w;
-                _currentProfile.Height = h;
-                _currentProfile.BodyFat = f;
-                _currentProfile.Waist = wst;
-                _currentProfile.LastRecordedDate = DateTime.Today;
-
-                if (h > 0)
-                {
-                    decimal hM = h / 100m;
-                    _currentProfile.BMI = Math.Round(w / (hM * hM), 1);
-                }
-
-                MessageBox.Show($"Đã lưu kết quả đo InBody mới thành công cho hội viên {_currentProfile.FullName}!\n\nCân nặng: {w} kg\nBody Fat: {f}%\nBMI: {_currentProfile.BMI}",
-                    "Thông Báo Thành Công", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-                pnlMemberBanner.Invalidate();
-                pnlChart.Invalidate();
-                pnlMeasurementsCard.Invalidate();
+                MessageBox.Show("Vui lòng chọn một hội viên trước khi lưu chỉ số!",
+                    "Chưa Chọn Hội Viên", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
-            else
+
+            if (!TryParseDecimal(txtWeight.Text, out decimal w) ||
+                !TryParseDecimal(txtHeight.Text, out decimal h) ||
+                !TryParseDecimal(txtBodyFat.Text, out decimal f))
             {
-                MessageBox.Show("Vui lòng kiểm tra lại định dạng các chỉ số đo (phải là số hợp lệ)!",
+                MessageBox.Show("Vui lòng nhập đúng định dạng số cho Cân nặng, Chiều cao và Tỷ lệ mỡ!",
                     "Dữ Liệu Không Hợp Lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
+
+            decimal muscle = 0m;
+            if (!string.IsNullOrWhiteSpace(txtMuscleMass.Text) && !TryParseDecimal(txtMuscleMass.Text, out muscle))
+            {
+                MessageBox.Show("Khối lượng cơ phải là số hợp lệ (ví dụ: 34.5)!",
+                    "Dữ Liệu Không Hợp Lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            decimal waist = 0m;
+            if (!string.IsNullOrWhiteSpace(txtWaist.Text) && !TryParseDecimal(txtWaist.Text, out waist))
+            {
+                MessageBox.Show("Vòng eo phải là số hợp lệ (ví dụ: 78)!",
+                    "Dữ Liệu Không Hợp Lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var res = _progressService.SaveNewMeasurement(new SaveProgressInputDto
+            {
+                MemberID = _currentProfile.MemberID,
+                PTID = _ptId,
+                Weight = w,
+                Height = h,
+                BodyFat = f,
+                MuscleMass = muscle,
+                Waist = waist,
+                BenchPressPR = _currentProfile.BenchPressPR,
+                SquatPR = _currentProfile.SquatPR,
+                DeadliftPR = _currentProfile.DeadliftPR,
+                Note = txtMeasureNote.Text.Trim()
+            });
+
+            if (!res.Success)
+            {
+                MessageBox.Show(res.Message, "Không Thể Lưu Chỉ Số", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (res.Data != null)
+            {
+                _profiles = _progressService.GetMemberPhysicalList(_ptId);
+                LoadProfileToUI(res.Data);
+            }
+
+            MessageBox.Show(
+                $"Đã lưu kết quả đo InBody mới cho hội viên {_currentProfile.FullName}!\n\n" +
+                $"• Cân nặng: {w:0.0} kg\n" +
+                $"• Body Fat: {f:0.0}%\n" +
+                $"• Khối lượng cơ: {muscle:0.0} kg\n" +
+                $"• BMI: {_currentProfile.BMI:0.0} ({_currentProfile.BmiStatus})",
+                "Đã Đồng Bộ Vào Database", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void btnUpdatePR_Click(object sender, EventArgs e)
         {
-            MessageBox.Show($"Cập nhật mức tạ PR cho hội viên {_currentProfile.FullName}.\nTính năng đang lưu trữ các mốc kỷ lục 1RM của hội viên.",
-                "Cập Nhật Kỷ Lục PR", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (_currentProfile == null) return;
+
+            using var dlg = new Form
+            {
+                Text = $"Cập Nhật Kỷ Lục PR (1RM) - {_currentProfile.FullName}",
+                Size = new Size(420, 310),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = Color.FromArgb(18, 21, 28),
+                ForeColor = Color.White
+            };
+
+            Label MakeLabel(string text, int y) => new Label
+            {
+                Text = text,
+                Location = new Point(22, y),
+                AutoSize = true,
+                Font = PTUITheme.FontSmallBold,
+                ForeColor = PTUITheme.TextMuted
+            };
+
+            TextBox MakeBox(string val, int y) => new TextBox
+            {
+                Text = val == "--" ? "" : val,
+                PlaceholderText = "VD: 80 kg",
+                Location = new Point(22, y),
+                Width = 358,
+                Font = new Font("Segoe UI", 10f),
+                BackColor = Color.FromArgb(27, 31, 42),
+                ForeColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+
+            var txtBench = MakeBox(_currentProfile.BenchPressPR, 40);
+            var txtSquat = MakeBox(_currentProfile.SquatPR, 102);
+            var txtDeadlift = MakeBox(_currentProfile.DeadliftPR, 164);
+
+            var btnSavePr = new Button
+            {
+                Text = "Lưu Kỷ Lục PR",
+                Location = new Point(22, 214),
+                Size = new Size(230, 38),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = PTUITheme.PrimaryLime,
+                ForeColor = Color.Black,
+                Font = PTUITheme.FontBold,
+                Cursor = Cursors.Hand,
+                DialogResult = DialogResult.OK
+            };
+            btnSavePr.FlatAppearance.BorderSize = 0;
+
+            var btnCancel = new Button
+            {
+                Text = "Hủy",
+                Location = new Point(264, 214),
+                Size = new Size(116, 38),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(30, 36, 48),
+                ForeColor = Color.White,
+                Font = PTUITheme.FontRegular,
+                Cursor = Cursors.Hand,
+                DialogResult = DialogResult.Cancel
+            };
+            btnCancel.FlatAppearance.BorderSize = 0;
+
+            dlg.Controls.AddRange(new Control[]
+            {
+                MakeLabel("BARBELL BENCH PRESS (NGỰC)", 20), txtBench,
+                MakeLabel("BARBELL BACK SQUAT (ĐÙI SAU)", 82), txtSquat,
+                MakeLabel("CONVENTIONAL DEADLIFT (LƯNG XÔ)", 144), txtDeadlift,
+                btnSavePr, btnCancel
+            });
+            dlg.AcceptButton = btnSavePr;
+            dlg.CancelButton = btnCancel;
+
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+            var res = _progressService.UpdatePersonalRecords(
+                _currentProfile.MemberID,
+                _ptId,
+                txtBench.Text,
+                txtSquat.Text,
+                txtDeadlift.Text);
+
+            if (!res.Success)
+            {
+                MessageBox.Show(res.Message, "Lỗi Cập Nhật PR", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (res.Data != null)
+            {
+                _profiles = _progressService.GetMemberPhysicalList(_ptId);
+                LoadProfileToUI(res.Data);
+            }
+
+            MessageBox.Show(res.Message, "Thành Công", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 }

@@ -1,15 +1,18 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Windows.Forms;
+using QuanLyGym.BLL.DTOs.PT;
 
 namespace QuanLyGym.UI.Forms.PT
 {
     public partial class ucPTTopStats : UserControl
     {
-        private int _weekOffset = 0;
-        private string _weeklySessionsCount = "24";
-        private string _weeklyHours = "28.5";
+        private PTWeekTopStatsDto _stats = new PTWeekTopStatsDto
+        {
+            WeekMonday = GetMondayOfWeek(DateTime.Today)
+        };
 
         public ucPTTopStats()
         {
@@ -20,11 +23,15 @@ namespace QuanLyGym.UI.Forms.PT
             this.Height = 148;
         }
 
-        public void SetWeekStats(int weekOffset, string weeklySessions, string weeklyHours)
+        private static DateTime GetMondayOfWeek(DateTime date)
         {
-            _weekOffset = weekOffset;
-            _weeklySessionsCount = weeklySessions;
-            _weeklyHours = weeklyHours;
+            int diff = (7 + (date.DayOfWeek - DayOfWeek.Monday)) % 7;
+            return date.Date.AddDays(-diff);
+        }
+
+        public void SetStats(PTWeekTopStatsDto stats)
+        {
+            _stats = stats ?? new PTWeekTopStatsDto { WeekMonday = GetMondayOfWeek(DateTime.Today) };
             this.Invalidate();
         }
 
@@ -42,29 +49,28 @@ namespace QuanLyGym.UI.Forms.PT
             int cardHeight = 132;
             int y = 8;
 
-            DateTime baseMonday = new DateTime(2026, 11, 2).AddDays(_weekOffset * 7);
+            DateTime baseMonday = _stats.WeekMonday == default ? GetMondayOfWeek(DateTime.Today) : _stats.WeekMonday.Date;
             DateTime baseSunday = baseMonday.AddDays(6);
-            int weekNumber = 45 + _weekOffset;
+            int weekNumber = ISOWeek.GetWeekOfYear(baseMonday);
             string weekRangeText = $"Tuần {weekNumber} ({baseMonday:dd/MM} - {baseSunday:dd/MM})";
 
-            // Card 1: Ca trực cố định
-            string card1Sub = _weekOffset == 0 ? "08:00 – 16:00 (Hôm nay)" : $"08:00 – 16:00 (Thứ 5, {baseMonday.AddDays(3):dd/MM})";
+            // Card 1: Ca trực cố định (từ Staffs.WorkShift)
             DrawStatCard(g, new Rectangle(pad, y, cardWidth, cardHeight),
                 title: "CA TRỰC CỐ ĐỊNH",
-                mainValue: "Ca Sáng",
+                mainValue: string.IsNullOrWhiteSpace(_stats.WorkShiftTitle) ? "Ca Sáng" : _stats.WorkShiftTitle,
                 subUnit: "",
-                subText: card1Sub,
+                subText: string.IsNullOrWhiteSpace(_stats.WorkShiftTime) ? "08:00 – 16:00" : _stats.WorkShiftTime,
                 subColor: PTUITheme.PrimaryLime);
 
-            // Card 2: Ca tập hôm nay / đầu tuần
+            // Card 2: Ca tập hôm nay
             int x2 = pad + cardWidth + gap;
-            string card2Title = _weekOffset == 0 ? "CA TẬP HÔM NAY" : "CA TẬP ĐẦU TUẦN";
-            string card2Val = _weekOffset == 0 ? "4" : (_weekOffset > 0 ? "3" : "5");
-            string card2Sub = _weekOffset == 0 ? "Đã hoàn thành 2 buổi" : (_weekOffset > 0 ? "Kế hoạch ngày đầu tuần" : "Đã hoàn thành tất cả");
+            string card2Sub = _stats.TodayTotal == 0
+                ? "Hôm nay chưa có lịch 1-1"
+                : $"Đã hoàn thành {_stats.TodayCompleted} buổi";
             DrawStatCard(g, new Rectangle(x2, y, cardWidth, cardHeight),
-                title: card2Title,
-                mainValue: card2Val,
-                subUnit: "/ 5",
+                title: "CA TẬP HÔM NAY",
+                mainValue: _stats.TodayTotal.ToString(),
+                subUnit: _stats.TodayTotal > 0 ? $"({_stats.TodayCompleted} xong)" : "ca",
                 subText: card2Sub,
                 subColor: PTUITheme.TextMuted);
 
@@ -72,8 +78,8 @@ namespace QuanLyGym.UI.Forms.PT
             int x3 = x2 + cardWidth + gap;
             DrawStatCard(g, new Rectangle(x3, y, cardWidth, cardHeight),
                 title: "CA TẬP THEO TUẦN",
-                mainValue: _weeklySessionsCount,
-                subUnit: "",
+                mainValue: _stats.WeekSessionCount.ToString(),
+                subUnit: "ca",
                 subText: weekRangeText,
                 subColor: PTUITheme.TextMuted);
 
@@ -81,7 +87,7 @@ namespace QuanLyGym.UI.Forms.PT
             int x4 = x3 + cardWidth + gap;
             DrawStatCard(g, new Rectangle(x4, y, cardWidth, cardHeight),
                 title: "TỔNG THỜI GIAN DẠY",
-                mainValue: _weeklyHours,
+                mainValue: _stats.WeekTotalHours.ToString("0.0"),
                 subUnit: "h",
                 subText: "Mục tiêu: 32h / tuần",
                 subColor: PTUITheme.TextMuted);
@@ -89,44 +95,62 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void DrawStatCard(Graphics g, Rectangle bounds, string title, string mainValue, string subUnit, string subText, Color subColor)
         {
-            // Nền bo góc của thẻ thống kê
             PTUITheme.DrawCard(g, bounds, radius: 12);
 
-            int innerPad = bounds.Width < 170 ? 12 : 16;
+            int innerPad = bounds.Width < 190 ? 12 : 16;
+            int contentW = Math.Max(60, bounds.Width - (innerPad * 2));
 
-            // 1. Dòng tiêu đề
             int titleY = bounds.Y + 14;
-            Rectangle titleRect = new Rectangle(bounds.X + innerPad, titleY, bounds.Width - (innerPad * 2), 20);
-            Font titleFont = bounds.Width < 170 ? PTUITheme.FontSmall : PTUITheme.FontSmallBold;
+            Rectangle titleRect = new Rectangle(bounds.X + innerPad, titleY, contentW, 20);
+            Font titleFont = bounds.Width < 190 ? PTUITheme.FontSmall : PTUITheme.FontSmallBold;
             TextRenderer.DrawText(g, title, titleFont, titleRect, PTUITheme.TextMuted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            // 2. Con số thống kê chính và đơn vị (Hiển thị liền mạch, thẳng hàng cùng 1 dòng)
-            int valX = bounds.X + innerPad;
-            int valY = bounds.Y + 40;
+            // Tự động co cỡ font của mainValue (+ subUnit) để hiển thị ĐẦY ĐỦ 100%, không bị cắt "..." hay cắt đuôi chữ g/y
+            int valY = bounds.Y + 37;
+            float[] candidateSizes = { 20f, 18f, 16f, 14f, 12.5f };
+            float chosenSize = 12.5f;
+            Size valSize = Size.Empty;
 
-            Font valFont = bounds.Width < 170 ? new Font("Segoe UI", 18f, FontStyle.Bold) : PTUITheme.FontStatNumber;
-            Size mainSize = TextRenderer.MeasureText(g, mainValue, valFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, mainValue, valFont, new Point(valX, valY), PTUITheme.TextWhite, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            int unitReserve = string.IsNullOrEmpty(subUnit)
+                ? 0
+                : TextRenderer.MeasureText(g, subUnit, PTUITheme.FontRegular, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + 8;
 
-            // Đơn vị đi kèm ("/ 5" hoặc "h") căn chuẩn chân chữ với số chính
-            if (!string.IsNullOrEmpty(subUnit))
+            foreach (float sz in candidateSizes)
             {
-                string cleanUnit = subUnit.Trim();
-                Font unitFont = new Font("Segoe UI", 12f, FontStyle.Bold);
-                Size unitSize = TextRenderer.MeasureText(g, cleanUnit, unitFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-
-                int unitX = valX + mainSize.Width + 6;
-                // Căn thẳng hàng đáy chữ (baseline) chính xác
-                int unitY = valY + (mainSize.Height - unitSize.Height) - 2;
-
-                TextRenderer.DrawText(g, cleanUnit, unitFont, new Point(unitX, unitY), PTUITheme.TextMuted, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                using var probeFont = new Font("Segoe UI", sz, FontStyle.Bold);
+                var measured = TextRenderer.MeasureText(g, mainValue, probeFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                valSize = measured;
+                if (measured.Width + unitReserve <= contentW)
+                {
+                    chosenSize = sz;
+                    break;
+                }
             }
 
-            // 3. Dòng phụ chú dưới chân thẻ
-            int subY = bounds.Bottom - 26;
-            Rectangle subRect = new Rectangle(bounds.X + innerPad, subY, bounds.Width - (innerPad * 2), 18);
-            TextRenderer.DrawText(g, subText, PTUITheme.FontSmall, subRect, subColor,
+            using Font valFont = new Font("Segoe UI", chosenSize, FontStyle.Bold);
+            Rectangle valRect = new Rectangle(bounds.X + innerPad, valY, contentW, 52);
+            TextRenderer.DrawText(g, mainValue, valFont, valRect, PTUITheme.TextWhite,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.NoClipping);
+
+            if (!string.IsNullOrEmpty(subUnit))
+            {
+                int unitX = bounds.X + innerPad + valSize.Width + 6;
+                int unitW = bounds.Right - innerPad - unitX;
+                if (unitW > 16)
+                {
+                    using var unitFont = new Font("Segoe UI", chosenSize < 16f ? 8.5f : 9.5f, FontStyle.Regular);
+                    Rectangle unitRect = new Rectangle(unitX, valY + 15, unitW, 24);
+                    TextRenderer.DrawText(g, subUnit, unitFont, unitRect, PTUITheme.TextMuted,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                }
+            }
+
+            // Dòng phụ bên dưới: co font nhẹ khi thẻ hẹp để hiện đầy đủ ngày/giờ
+            int subY = bounds.Y + 98;
+            using Font subFont = new Font("Segoe UI", bounds.Width < 200 ? 7.75f : 8.5f, FontStyle.Regular);
+            Rectangle subRect = new Rectangle(bounds.X + innerPad, subY, contentW, 22);
+            TextRenderer.DrawText(g, subText, subFont, subRect, subColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
     }
