@@ -11,6 +11,7 @@ namespace QuanLyGym.UI.Forms.PT
         private System.Windows.Forms.Button btnMenuRequests;
         private System.Windows.Forms.Button btnMenuMembers;
         private System.Windows.Forms.Button btnMenuPhysical;
+        private System.Windows.Forms.Button btnMenuIncident;
         private System.Windows.Forms.Button btnMenuProfile;
         private System.Windows.Forms.Panel pnlPTProfile;
         private System.Windows.Forms.Button btnDangXuat;
@@ -35,6 +36,7 @@ namespace QuanLyGym.UI.Forms.PT
             this.pnlPTProfile = new System.Windows.Forms.Panel();
             this.btnDangXuat = new System.Windows.Forms.Button();
             this.btnMenuProfile = new System.Windows.Forms.Button();
+            this.btnMenuIncident = new System.Windows.Forms.Button();
             this.btnMenuPhysical = new System.Windows.Forms.Button();
             this.btnMenuMembers = new System.Windows.Forms.Button();
             this.btnMenuRequests = new System.Windows.Forms.Button();
@@ -57,6 +59,7 @@ namespace QuanLyGym.UI.Forms.PT
             this.pnlSidebar.Controls.Add(this.btnDangXuat);
             this.pnlSidebar.Controls.Add(this.pnlPTProfile);
             this.pnlSidebar.Controls.Add(this.btnMenuProfile);
+            this.pnlSidebar.Controls.Add(this.btnMenuIncident);
             this.pnlSidebar.Controls.Add(this.btnMenuPhysical);
             this.pnlSidebar.Controls.Add(this.btnMenuMembers);
             this.pnlSidebar.Controls.Add(this.btnMenuRequests);
@@ -80,21 +83,47 @@ namespace QuanLyGym.UI.Forms.PT
             // 
             // btnMenuProfile
             // 
+            this.btnMenuProfile.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(11)))), ((int)(((byte)(13)))), ((int)(((byte)(16)))));
             this.btnMenuProfile.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnMenuProfile.FlatAppearance.BorderSize = 0;
+            this.btnMenuProfile.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(32)))), ((int)(((byte)(39)))), ((int)(((byte)(56)))));
+            this.btnMenuProfile.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(31)))), ((int)(((byte)(44)))));
             this.btnMenuProfile.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnMenuProfile.Font = new System.Drawing.Font("Segoe UI", 9.5F);
+            this.btnMenuProfile.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular);
             this.btnMenuProfile.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(196)))), ((int)(((byte)(204)))), ((int)(((byte)(218)))));
-            this.btnMenuProfile.Location = new System.Drawing.Point(14, 300);
+            this.btnMenuProfile.Location = new System.Drawing.Point(14, 332);
             this.btnMenuProfile.Name = "btnMenuProfile";
             this.btnMenuProfile.Padding = new System.Windows.Forms.Padding(12, 0, 0, 0);
-            this.btnMenuProfile.Size = new System.Drawing.Size(222, 44);
-            this.btnMenuProfile.TabIndex = 6;
+            this.btnMenuProfile.Size = new System.Drawing.Size(222, 40);
+            this.btnMenuProfile.TabIndex = 7;
             this.btnMenuProfile.Text = "Thông Tin Cá Nhân";
             this.btnMenuProfile.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btnMenuProfile.UseCompatibleTextRendering = false;
             this.btnMenuProfile.UseMnemonic = false;
-            this.btnMenuProfile.UseVisualStyleBackColor = true;
+            this.btnMenuProfile.UseVisualStyleBackColor = false;
             this.btnMenuProfile.Click += new System.EventHandler(this.btnMenuProfile_Click);
+            // 
+            // btnMenuIncident
+            // 
+            this.btnMenuIncident.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(11)))), ((int)(((byte)(13)))), ((int)(((byte)(16)))));
+            this.btnMenuIncident.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnMenuIncident.FlatAppearance.BorderSize = 0;
+            this.btnMenuIncident.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(32)))), ((int)(((byte)(39)))), ((int)(((byte)(56)))));
+            this.btnMenuIncident.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(31)))), ((int)(((byte)(44)))));
+            this.btnMenuIncident.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnMenuIncident.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular);
+            this.btnMenuIncident.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(196)))), ((int)(((byte)(204)))), ((int)(((byte)(218)))));
+            this.btnMenuIncident.Location = new System.Drawing.Point(14, 286);
+            this.btnMenuIncident.Name = "btnMenuIncident";
+            this.btnMenuIncident.Padding = new System.Windows.Forms.Padding(12, 0, 0, 0);
+            this.btnMenuIncident.Size = new System.Drawing.Size(222, 40);
+            this.btnMenuIncident.TabIndex = 6;
+            this.btnMenuIncident.Text = "Báo Hỏng & Phản Ánh";
+            this.btnMenuIncident.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btnMenuIncident.UseCompatibleTextRendering = false;
+            this.btnMenuIncident.UseMnemonic = false;
+            this.btnMenuIncident.UseVisualStyleBackColor = false;
+            this.btnMenuIncident.Click += new System.EventHandler(this.btnMenuIncident_Click);
             // 
             // btnDangXuat
             // 
@@ -120,74 +149,90 @@ namespace QuanLyGym.UI.Forms.PT
             // 
             // btnMenuPhysical
             // 
+            this.btnMenuPhysical.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(11)))), ((int)(((byte)(13)))), ((int)(((byte)(16)))));
             this.btnMenuPhysical.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnMenuPhysical.FlatAppearance.BorderSize = 0;
+            this.btnMenuPhysical.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(32)))), ((int)(((byte)(39)))), ((int)(((byte)(56)))));
+            this.btnMenuPhysical.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(31)))), ((int)(((byte)(44)))));
             this.btnMenuPhysical.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnMenuPhysical.Font = new System.Drawing.Font("Segoe UI", 9.5F);
+            this.btnMenuPhysical.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular);
             this.btnMenuPhysical.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(196)))), ((int)(((byte)(204)))), ((int)(((byte)(218)))));
-            this.btnMenuPhysical.Location = new System.Drawing.Point(14, 250);
+            this.btnMenuPhysical.Location = new System.Drawing.Point(14, 240);
             this.btnMenuPhysical.Name = "btnMenuPhysical";
             this.btnMenuPhysical.Padding = new System.Windows.Forms.Padding(12, 0, 0, 0);
-            this.btnMenuPhysical.Size = new System.Drawing.Size(222, 44);
+            this.btnMenuPhysical.Size = new System.Drawing.Size(222, 40);
             this.btnMenuPhysical.TabIndex = 5;
             this.btnMenuPhysical.Text = "Tra Cứu Chỉ Số InBody";
             this.btnMenuPhysical.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btnMenuPhysical.UseCompatibleTextRendering = false;
             this.btnMenuPhysical.UseMnemonic = false;
-            this.btnMenuPhysical.UseVisualStyleBackColor = true;
+            this.btnMenuPhysical.UseVisualStyleBackColor = false;
             this.btnMenuPhysical.Click += new System.EventHandler(this.btnMenuPhysical_Click);
             // 
             // btnMenuMembers
             // 
+            this.btnMenuMembers.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(11)))), ((int)(((byte)(13)))), ((int)(((byte)(16)))));
             this.btnMenuMembers.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnMenuMembers.FlatAppearance.BorderSize = 0;
+            this.btnMenuMembers.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(32)))), ((int)(((byte)(39)))), ((int)(((byte)(56)))));
+            this.btnMenuMembers.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(31)))), ((int)(((byte)(44)))));
             this.btnMenuMembers.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnMenuMembers.Font = new System.Drawing.Font("Segoe UI", 9.5F);
+            this.btnMenuMembers.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular);
             this.btnMenuMembers.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(196)))), ((int)(((byte)(204)))), ((int)(((byte)(218)))));
-            this.btnMenuMembers.Location = new System.Drawing.Point(14, 200);
+            this.btnMenuMembers.Location = new System.Drawing.Point(14, 194);
             this.btnMenuMembers.Name = "btnMenuMembers";
             this.btnMenuMembers.Padding = new System.Windows.Forms.Padding(12, 0, 0, 0);
-            this.btnMenuMembers.Size = new System.Drawing.Size(222, 44);
+            this.btnMenuMembers.Size = new System.Drawing.Size(222, 40);
             this.btnMenuMembers.TabIndex = 4;
             this.btnMenuMembers.Text = "Nhật Ký Hội Viên Đã Dạy";
             this.btnMenuMembers.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btnMenuMembers.UseCompatibleTextRendering = false;
             this.btnMenuMembers.UseMnemonic = false;
-            this.btnMenuMembers.UseVisualStyleBackColor = true;
+            this.btnMenuMembers.UseVisualStyleBackColor = false;
             this.btnMenuMembers.Click += new System.EventHandler(this.btnMenuMembers_Click);
             // 
             // btnMenuRequests
             // 
+            this.btnMenuRequests.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(11)))), ((int)(((byte)(13)))), ((int)(((byte)(16)))));
             this.btnMenuRequests.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnMenuRequests.FlatAppearance.BorderSize = 0;
+            this.btnMenuRequests.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(32)))), ((int)(((byte)(39)))), ((int)(((byte)(56)))));
+            this.btnMenuRequests.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(31)))), ((int)(((byte)(44)))));
             this.btnMenuRequests.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnMenuRequests.Font = new System.Drawing.Font("Segoe UI", 9.5F);
+            this.btnMenuRequests.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular);
             this.btnMenuRequests.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(196)))), ((int)(((byte)(204)))), ((int)(((byte)(218)))));
-            this.btnMenuRequests.Location = new System.Drawing.Point(14, 150);
+            this.btnMenuRequests.Location = new System.Drawing.Point(14, 148);
             this.btnMenuRequests.Name = "btnMenuRequests";
             this.btnMenuRequests.Padding = new System.Windows.Forms.Padding(12, 0, 38, 0);
-            this.btnMenuRequests.Size = new System.Drawing.Size(222, 44);
+            this.btnMenuRequests.Size = new System.Drawing.Size(222, 40);
             this.btnMenuRequests.TabIndex = 3;
             this.btnMenuRequests.Text = "Yêu Cầu Đặt Lịch";
             this.btnMenuRequests.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btnMenuRequests.UseCompatibleTextRendering = false;
             this.btnMenuRequests.UseMnemonic = false;
-            this.btnMenuRequests.UseVisualStyleBackColor = true;
+            this.btnMenuRequests.UseVisualStyleBackColor = false;
             this.btnMenuRequests.Click += new System.EventHandler(this.btnMenuRequests_Click);
             // 
             // btnMenuSchedule
             // 
+            this.btnMenuSchedule.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(11)))), ((int)(((byte)(13)))), ((int)(((byte)(16)))));
             this.btnMenuSchedule.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnMenuSchedule.FlatAppearance.BorderSize = 0;
+            this.btnMenuSchedule.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(32)))), ((int)(((byte)(39)))), ((int)(((byte)(56)))));
+            this.btnMenuSchedule.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(26)))), ((int)(((byte)(31)))), ((int)(((byte)(44)))));
             this.btnMenuSchedule.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnMenuSchedule.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
+            this.btnMenuSchedule.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular);
             this.btnMenuSchedule.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(204)))), ((int)(((byte)(255)))), ((int)(((byte)(0)))));
             this.btnMenuSchedule.Location = new System.Drawing.Point(14, 102);
             this.btnMenuSchedule.Name = "btnMenuSchedule";
             this.btnMenuSchedule.Padding = new System.Windows.Forms.Padding(12, 0, 0, 0);
-            this.btnMenuSchedule.Size = new System.Drawing.Size(222, 44);
+            this.btnMenuSchedule.Size = new System.Drawing.Size(222, 40);
             this.btnMenuSchedule.TabIndex = 2;
             this.btnMenuSchedule.Text = "Lịch Làm Việc & Ca Tập";
             this.btnMenuSchedule.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btnMenuSchedule.UseCompatibleTextRendering = false;
             this.btnMenuSchedule.UseMnemonic = false;
-            this.btnMenuSchedule.UseVisualStyleBackColor = true;
+            this.btnMenuSchedule.UseVisualStyleBackColor = false;
             this.btnMenuSchedule.Click += new System.EventHandler(this.btnMenuSchedule_Click);
             // 
             // lblMenuCategory
