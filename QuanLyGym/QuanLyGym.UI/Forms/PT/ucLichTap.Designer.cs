@@ -257,14 +257,15 @@ namespace QuanLyGym.UI.Forms.PT
             // 
             // lblWeekRange
             // 
-            this.lblWeekRange.AutoSize = true;
+            this.lblWeekRange.AutoSize = false;
             this.lblWeekRange.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
             this.lblWeekRange.ForeColor = System.Drawing.Color.White;
-            this.lblWeekRange.Location = new System.Drawing.Point(44, 14);
+            this.lblWeekRange.Location = new System.Drawing.Point(40, 8);
             this.lblWeekRange.Name = "lblWeekRange";
-            this.lblWeekRange.Size = new System.Drawing.Size(239, 19);
+            this.lblWeekRange.Size = new System.Drawing.Size(320, 32);
             this.lblWeekRange.TabIndex = 1;
             this.lblWeekRange.Text = "02/11/2026 – 08/11/2026 (Tuần 45)";
+            this.lblWeekRange.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             this.lblWeekRange.UseMnemonic = false;
             // 
             // btnPrevWeek

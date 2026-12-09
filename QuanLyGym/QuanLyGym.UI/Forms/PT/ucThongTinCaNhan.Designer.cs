@@ -3,7 +3,7 @@ namespace QuanLyGym.UI.Forms.PT
     partial class ucThongTinCaNhan
     {
         private System.ComponentModel.IContainer components = null;
-        private System.Windows.Forms.Panel pnlScrollHost;
+        private SmoothScrollPanel pnlScrollHost;
 
         protected override void Dispose(bool disposing)
         {
@@ -16,7 +16,7 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void InitializeComponent()
         {
-            this.pnlScrollHost = new System.Windows.Forms.Panel();
+            this.pnlScrollHost = new SmoothScrollPanel();
             this.SuspendLayout();
             // 
             // pnlScrollHost
@@ -26,7 +26,7 @@ namespace QuanLyGym.UI.Forms.PT
             this.pnlScrollHost.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pnlScrollHost.Location = new System.Drawing.Point(0, 0);
             this.pnlScrollHost.Name = "pnlScrollHost";
-            this.pnlScrollHost.Padding = new System.Windows.Forms.Padding(24, 18, 24, 24);
+            this.pnlScrollHost.Padding = new System.Windows.Forms.Padding(0);
             this.pnlScrollHost.Size = new System.Drawing.Size(1134, 756);
             this.pnlScrollHost.TabIndex = 0;
             // 

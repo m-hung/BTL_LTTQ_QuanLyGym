@@ -45,6 +45,8 @@ namespace QuanLyGym.UI.Forms.PT
 
         private Button btnBackToList = null!;
         private ListBox lstSearchSuggestions = null!;
+        private readonly ToolTip _headerToolTip = new ToolTip();
+        private string _lastListKeyword = string.Empty;
 
         private Label lblMuscleMass = null!;
         private TextBox txtMuscleMass = null!;
@@ -74,6 +76,7 @@ namespace QuanLyGym.UI.Forms.PT
             {
                 PTPortalSync.DataChanged -= OnSharedDataChanged;
                 _imeWatcher?.ReleaseHandle();
+                _headerToolTip.Dispose();
             };
         }
 
@@ -237,8 +240,9 @@ namespace QuanLyGym.UI.Forms.PT
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
                 AllowUserToResizeRows = false,
+                AllowUserToOrderColumns = false,
                 AutoGenerateColumns = false,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None,
                 BackgroundColor = Color.FromArgb(20, 23, 30),
                 BorderStyle = BorderStyle.FixedSingle,
                 CellBorderStyle = DataGridViewCellBorderStyle.Single,
@@ -250,8 +254,9 @@ namespace QuanLyGym.UI.Forms.PT
                 MultiSelect = false,
                 ReadOnly = true,
                 RowHeadersVisible = false,
-                ScrollBars = ScrollBars.Vertical,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect
+                ScrollBars = ScrollBars.Both,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                ShowCellToolTips = true
             };
             dgvMembersInBody.RowTemplate.Height = 42;
 
@@ -341,88 +346,114 @@ namespace QuanLyGym.UI.Forms.PT
         {
             dgvMembersInBody.Columns.Clear();
 
-            // Tổng MinimumWidth ~ 726px -> hiển thị ĐỦ 100% các cột không bị mất chữ/nút kể cả ở cửa sổ tối thiểu 1100px
+            // Kích thước tối thiểu chuẩn cho 10 cột (tổng 930px):
+            // - Khi cửa sổ hẹp (1100x680): bật cuộn ngang, KHÔNG ép cột gây cắt chữ "M...", "B...", "em InBo".
+            // - Khi cửa sổ rộng / Maximize: tự giãn cột HỌ VÀ TÊN & GÓI TẬP đầy màn hình, ẩn cuộn ngang.
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
             {
+                Name = "colMemberCode",
                 HeaderText = "MÃ HV",
                 DataPropertyName = "MemberCode",
-                FillWeight = 7.5f,
-                MinimumWidth = 58
+                Width = 68,
+                MinimumWidth = 68,
+                SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
             {
+                Name = "colFullName",
                 HeaderText = "HỌ VÀ TÊN",
                 DataPropertyName = "FullName",
-                FillWeight = 18.5f,
-                MinimumWidth = 128
+                Width = 155,
+                MinimumWidth = 155,
+                SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
             {
+                Name = "colPhone",
                 HeaderText = "SĐT",
                 DataPropertyName = "Phone",
-                FillWeight = 12.5f,
-                MinimumWidth = 90
+                Width = 105,
+                MinimumWidth = 105,
+                SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
             {
+                Name = "colPackage",
                 HeaderText = "GÓI TẬP",
                 DataPropertyName = "PackageName",
-                FillWeight = 12.5f,
-                MinimumWidth = 78
+                Width = 115,
+                MinimumWidth = 115,
+                SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
             {
-                HeaderText = "CÂN (KG)",
+                Name = "colWeight",
+                HeaderText = "CÂN NẶNG",
                 DataPropertyName = "WeightText",
-                FillWeight = 9f,
-                MinimumWidth = 68
+                Width = 82,
+                MinimumWidth = 82,
+                SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
             {
+                Name = "colBodyFat",
                 HeaderText = "MỠ (%)",
                 DataPropertyName = "BodyFatText",
-                FillWeight = 7.5f,
-                MinimumWidth = 56
+                Width = 72,
+                MinimumWidth = 72,
+                SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
             {
-                HeaderText = "CƠ (KG)",
+                Name = "colMuscle",
+                HeaderText = "CƠ (kg)",
                 DataPropertyName = "MuscleText",
-                FillWeight = 8f,
-                MinimumWidth = 60
+                Width = 72,
+                MinimumWidth = 72,
+                SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
             {
+                Name = "colBmi",
                 HeaderText = "BMI",
                 DataPropertyName = "BmiText",
-                FillWeight = 6f,
-                MinimumWidth = 46
+                Width = 58,
+                MinimumWidth = 58,
+                SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
             {
+                Name = "colLastDate",
                 HeaderText = "NGÀY ĐO",
                 DataPropertyName = "LastDateText",
-                FillWeight = 10f,
-                MinimumWidth = 84
+                Width = 95,
+                MinimumWidth = 95,
+                SortMode = DataGridViewColumnSortMode.NotSortable
             });
 
             var btnCol = new DataGridViewButtonColumn
             {
+                Name = "colDetail",
                 HeaderText = "CHI TIẾT",
                 Text = "Xem InBody",
                 UseColumnTextForButtonValue = true,
-                FillWeight = 10.5f,
-                MinimumWidth = 84,
-                FlatStyle = FlatStyle.Flat
+                Width = 108,
+                MinimumWidth = 108,
+                Resizable = DataGridViewTriState.False,
+                FlatStyle = FlatStyle.Flat,
+                SortMode = DataGridViewColumnSortMode.NotSortable
             };
+            btnCol.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
             btnCol.DefaultCellStyle.BackColor = PTUITheme.PrimaryLime;
             btnCol.DefaultCellStyle.ForeColor = Color.Black;
             btnCol.DefaultCellStyle.SelectionBackColor = PTUITheme.LimeHover;
             btnCol.DefaultCellStyle.SelectionForeColor = Color.Black;
             btnCol.DefaultCellStyle.Font = PTUITheme.FontSmallBold;
             btnCol.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            btnCol.DefaultCellStyle.Padding = new Padding(4, 5, 4, 5);
             dgvMembersInBody.Columns.Add(btnCol);
 
+            dgvMembersInBody.Resize += (s, e) => ResizeInBodyGridColumns();
             dgvMembersInBody.CellClick += (s, e) =>
             {
                 if (e.RowIndex >= 0 && e.RowIndex < _gridProfiles.Count)
@@ -430,6 +461,74 @@ namespace QuanLyGym.UI.Forms.PT
                     OpenMemberDetail(_gridProfiles[e.RowIndex]);
                 }
             };
+        }
+
+        private void ResizeInBodyGridColumns()
+        {
+            if (dgvMembersInBody == null || dgvMembersInBody.Columns.Count < 10)
+                return;
+
+            const int baseCode = 68;
+            const int baseName = 155;
+            const int basePhone = 105;
+            const int basePackage = 115;
+            const int baseWeight = 82;
+            const int baseFat = 72;
+            const int baseMuscle = 72;
+            const int baseBmi = 58;
+            const int baseDate = 95;
+            const int fixedDetail = 108;
+            const int totalBase = baseCode + baseName + basePhone + basePackage + baseWeight + baseFat + baseMuscle + baseBmi + baseDate + fixedDetail; // 930px
+
+            int totalRowsH = dgvMembersInBody.ColumnHeadersHeight + dgvMembersInBody.Rows.Count * dgvMembersInBody.RowTemplate.Height + 4;
+            bool needsVScroll = totalRowsH > dgvMembersInBody.ClientSize.Height;
+            int availW = dgvMembersInBody.ClientSize.Width - (needsVScroll ? SystemInformation.VerticalScrollBarWidth : 0) - 2;
+
+            int extra = Math.Max(0, availW - totalBase);
+            int extraName = (int)Math.Round(extra * 0.50);
+            int extraPackage = (int)Math.Round(extra * 0.35);
+            int extraDate = extra - extraName - extraPackage;
+
+            dgvMembersInBody.Columns["colMemberCode"].Width = baseCode;
+            dgvMembersInBody.Columns["colFullName"].Width = baseName + extraName;
+            dgvMembersInBody.Columns["colPhone"].Width = basePhone;
+            dgvMembersInBody.Columns["colPackage"].Width = basePackage + extraPackage;
+            dgvMembersInBody.Columns["colWeight"].Width = baseWeight;
+            dgvMembersInBody.Columns["colBodyFat"].Width = baseFat;
+            dgvMembersInBody.Columns["colMuscle"].Width = baseMuscle;
+            dgvMembersInBody.Columns["colBmi"].Width = baseBmi;
+            dgvMembersInBody.Columns["colLastDate"].Width = baseDate + extraDate;
+            dgvMembersInBody.Columns["colDetail"].Width = fixedDetail;
+        }
+
+        private void UpdateListHeaderCaption()
+        {
+            if (lblListHeader == null || pnlMemberListView == null) return;
+
+            string fullText;
+            string compactText;
+
+            if (_gridProfiles.Count > 0)
+            {
+                fullText = $"DANH SÁCH HỘI VIÊN PHỤ TRÁCH ({_gridProfiles.Count} hội viên) — Bấm vào một dòng bất kỳ để xem & cập nhật chỉ số InBody";
+                compactText = $"HỘI VIÊN PHỤ TRÁCH ({_gridProfiles.Count}) — Bấm vào dòng để xem chỉ số InBody";
+            }
+            else if (_profiles.Count == 0)
+            {
+                fullText = "Hiện chưa có hội viên nào thuộc danh sách bạn phụ trách trong cơ sở dữ liệu.";
+                compactText = "Chưa có hội viên nào thuộc danh sách phụ trách.";
+            }
+            else
+            {
+                string kw = _lastListKeyword.Trim();
+                fullText = $"Không tìm thấy hội viên nào khớp với \"{kw}\".";
+                compactText = fullText;
+            }
+
+            int availW = Math.Max(200, pnlMemberListView.ClientSize.Width - 8);
+            int fullW = TextRenderer.MeasureText(fullText, lblListHeader.Font, Size.Empty, TextFormatFlags.NoPrefix).Width;
+            lblListHeader.Text = fullW <= availW ? fullText : compactText;
+            _headerToolTip.SetToolTip(lblListHeader, fullText);
         }
 
         private void WireEvents()
@@ -485,11 +584,28 @@ namespace QuanLyGym.UI.Forms.PT
             };
 
             pnlSearchBar.Resize += (s, e) => PositionSearchControls();
-            pnlContent.Resize += (s, e) => AdjustDetailLayoutHeights();
+            pnlMemberListView.Resize += (s, e) =>
+            {
+                UpdateListHeaderCaption();
+                ResizeInBodyGridColumns();
+            };
+            pnlContent.Resize += (s, e) =>
+            {
+                Padding targetPad = pnlContent.ClientSize.Width < 960
+                    ? new Padding(14, 10, 14, 14)
+                    : new Padding(24, 14, 24, 20);
+                if (pnlContent.Padding != targetPad)
+                    pnlContent.Padding = targetPad;
+                AdjustDetailLayoutHeights();
+                UpdateListHeaderCaption();
+                ResizeInBodyGridColumns();
+            };
             this.Resize += (s, e) =>
             {
                 PositionSearchControls();
                 AdjustDetailLayoutHeights();
+                UpdateListHeaderCaption();
+                ResizeInBodyGridColumns();
             };
 
             pnlChart.Paint += PnlChart_Paint;
@@ -622,13 +738,10 @@ namespace QuanLyGym.UI.Forms.PT
         private void RenderExcelList(string? overrideKeyword = null, bool isFromIme = false)
         {
             string kw = overrideKeyword ?? txtSearchMember.Text;
+            _lastListKeyword = kw;
             _gridProfiles = FilterProfiles(kw);
 
-            lblListHeader.Text = _gridProfiles.Count > 0
-                ? $"DANH SÁCH HỘI VIÊN PHỤ TRÁCH ({_gridProfiles.Count} hội viên) — Bấm vào một dòng bất kỳ để xem & cập nhật chỉ số InBody"
-                : (_profiles.Count == 0
-                    ? "Hiện chưa có hội viên nào thuộc danh sách bạn phụ trách trong cơ sở dữ liệu."
-                    : $"Không tìm thấy hội viên nào khớp với \"{kw.Trim()}\".");
+            UpdateListHeaderCaption();
 
             var rows = _gridProfiles.Select(p => new
             {
@@ -645,6 +758,7 @@ namespace QuanLyGym.UI.Forms.PT
 
             dgvMembersInBody.DataSource = rows;
             dgvMembersInBody.ClearSelection();
+            ResizeInBodyGridColumns();
 
             // Khi đang gõ tiếng Việt qua IME, không gọi Focus()/SelectionStart để tránh ngắt chuỗi composition
             if (!isFromIme && txtSearchMember.Focused)

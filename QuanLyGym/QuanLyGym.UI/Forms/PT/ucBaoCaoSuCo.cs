@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
@@ -73,7 +74,7 @@ namespace QuanLyGym.UI.Forms.PT
         private ComboBox cboServiceTopic = null!;
         private Label lblRateHead = null!;
         private FlowLayoutPanel pnlStars = null!;
-        private readonly Button[] _starButtons = new Button[5];
+        private readonly StarRatingButton[] _starButtons = new StarRatingButton[5];
         private Label lblRatingText = null!;
         private Button btnClearRating = null!;
 
@@ -535,21 +536,13 @@ namespace QuanLyGym.UI.Forms.PT
             for (int i = 0; i < 5; i++)
             {
                 int starValue = i + 1;
-                var btnStar = new Button
+                var btnStar = new StarRatingButton
                 {
-                    Text = "★",
-                    Font = new Font("Segoe UI", 13f, FontStyle.Bold),
-                    Size = new Size(32, 32),
-                    FlatStyle = FlatStyle.Flat,
-                    BackColor = PTUITheme.InputBg,
-                    ForeColor = PTUITheme.TextDarkMuted,
-                    Margin = new Padding(0, 0, 5, 4),
-                    Cursor = Cursors.Hand,
-                    UseMnemonic = false,
-                    UseCompatibleTextRendering = false
+                    Text = string.Empty,
+                    Size = new Size(34, 34),
+                    Margin = new Padding(0, 0, 6, 4),
+                    Cursor = Cursors.Hand
                 };
-                btnStar.FlatAppearance.BorderSize = 1;
-                btnStar.FlatAppearance.BorderColor = PTUITheme.CardBorder;
                 btnStar.Click += (s, e) => SetRating(starValue);
                 _starButtons[i] = btnStar;
                 pnlStars.Controls.Add(btnStar);
@@ -560,7 +553,7 @@ namespace QuanLyGym.UI.Forms.PT
                 Text = "Bỏ chấm",
                 Font = PTUITheme.FontSmallBold,
                 AutoSize = false,
-                Size = new Size(76, 30),
+                Size = new Size(76, 32),
                 Margin = new Padding(4, 1, 0, 4),
                 BackColor = PTUITheme.InputBg,
                 ForeColor = PTUITheme.TextMuted,
@@ -1312,10 +1305,7 @@ namespace QuanLyGym.UI.Forms.PT
             _selectedRating = rating;
             for (int i = 0; i < 5; i++)
             {
-                bool filled = rating.HasValue && (i + 1) <= rating.Value;
-                _starButtons[i].ForeColor = filled ? Amber : PTUITheme.TextDarkMuted;
-                _starButtons[i].BackColor = filled ? AmberDark : PTUITheme.InputBg;
-                _starButtons[i].FlatAppearance.BorderColor = filled ? Amber : PTUITheme.CardBorder;
+                _starButtons[i].IsFilled = rating.HasValue && (i + 1) <= rating.Value;
             }
 
             btnClearRating.Visible = rating.HasValue;
@@ -1598,6 +1588,118 @@ namespace QuanLyGym.UI.Forms.PT
             lblDetailReply.Text = replyText;
             _detailToolTip.SetToolTip(lblDetailReply, replyText);
             LayoutDetailLabels();
+        }
+
+        /// <summary>
+        /// Nút đánh giá sao tự vẽ hình học 10 đỉnh bằng GDI+ (không dùng ký tự text "★")
+        /// để căn giữa quang học chính xác và không hiện viền focus nét đứt.
+        /// </summary>
+        private sealed class StarRatingButton : Control
+        {
+            private bool _isFilled;
+            private bool _isHovered;
+
+            public bool IsFilled
+            {
+                get => _isFilled;
+                set
+                {
+                    if (_isFilled == value) return;
+                    _isFilled = value;
+                    Invalidate();
+                }
+            }
+
+            public StarRatingButton()
+            {
+                DoubleBuffered = true;
+                SetStyle(
+                    ControlStyles.AllPaintingInWmPaint
+                    | ControlStyles.UserPaint
+                    | ControlStyles.OptimizedDoubleBuffer
+                    | ControlStyles.ResizeRedraw,
+                    true);
+                SetStyle(ControlStyles.Selectable, false);
+                TabStop = false;
+                BackColor = PTUITheme.CardBg;
+                Text = string.Empty;
+
+                MouseEnter += (s, e) => { _isHovered = true; Invalidate(); };
+                MouseLeave += (s, e) => { _isHovered = false; Invalidate(); };
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.Clear(PTUITheme.CardBg);
+
+                int w = ClientSize.Width;
+                int h = ClientSize.Height;
+                if (w <= 4 || h <= 4) return;
+
+                Color boxBg = _isFilled
+                    ? AmberDark
+                    : (_isHovered ? Color.FromArgb(34, 40, 54) : PTUITheme.InputBg);
+                Color boxBorder = _isFilled
+                    ? Amber
+                    : (_isHovered ? Color.FromArgb(148, 160, 182) : PTUITheme.CardBorder);
+
+                Rectangle boxRect = new Rectangle(1, 1, w - 3, h - 3);
+                using (var bgBrush = new SolidBrush(boxBg))
+                {
+                    PTUITheme.FillRoundedRectangle(g, bgBrush, boxRect, 6);
+                }
+                using (var borderPen = new Pen(boxBorder, 1f))
+                {
+                    PTUITheme.DrawRoundedRectangle(g, borderPen, boxRect, 6);
+                }
+
+                // Tính 10 đỉnh ngôi sao 5 cánh với căn giữa quang học theo bounding box thực tế
+                float outerR = Math.Min(w, h) * 0.30f;
+                float innerR = outerR * 0.42f;
+                const double startAngle = -Math.PI / 2.0;
+                const double stepAngle = Math.PI / 5.0;
+
+                float minY = float.MaxValue;
+                float maxY = float.MinValue;
+                var rawX = new float[10];
+                var rawY = new float[10];
+
+                for (int i = 0; i < 10; i++)
+                {
+                    double angle = startAngle + i * stepAngle;
+                    float radius = (i % 2 == 0) ? outerR : innerR;
+                    rawX[i] = (float)(Math.Cos(angle) * radius);
+                    rawY[i] = (float)(Math.Sin(angle) * radius);
+                    if (rawY[i] < minY) minY = rawY[i];
+                    if (rawY[i] > maxY) maxY = rawY[i];
+                }
+
+                float cx = w / 2f;
+                float cy = (h / 2f) - ((minY + maxY) / 2f);
+
+                var starPoints = new PointF[10];
+                for (int i = 0; i < 10; i++)
+                {
+                    starPoints[i] = new PointF(cx + rawX[i], cy + rawY[i]);
+                }
+
+                if (_isFilled)
+                {
+                    using var fillBrush = new SolidBrush(Amber);
+                    using var strokePen = new Pen(Amber, 1.1f) { LineJoin = LineJoin.Round };
+                    g.FillPolygon(fillBrush, starPoints);
+                    g.DrawPolygon(strokePen, starPoints);
+                }
+                else
+                {
+                    Color strokeCol = _isHovered ? Color.FromArgb(245, 200, 90) : PTUITheme.TextDarkMuted;
+                    using var strokePen = new Pen(strokeCol, 1.35f) { LineJoin = LineJoin.Round };
+                    g.DrawPolygon(strokePen, starPoints);
+                }
+            }
         }
     }
 }

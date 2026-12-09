@@ -51,6 +51,15 @@ namespace QuanLyGym.UI.Forms.PT
 
         private readonly Dictionary<Rectangle, Session1On1> _weekSessionRects = new Dictionary<Rectangle, Session1On1>();
         private readonly Dictionary<Rectangle, Session1On1?> _daySessionRects = new Dictionary<Rectangle, Session1On1?>();
+        private readonly ToolTip _toolTip = new ToolTip();
+
+        private Panel _pnlScheduleScrollHost = null!;
+        private Panel _pnlRightScrollBody = null!;
+        private PTUITheme.DoubleBufferedPanel _pnlRightInfoCanvas = null!;
+        private PTUITheme.DoubleBufferedPanel _pnlRightActionsFooter = null!;
+        private bool _isRightRelayouting;
+        private Form? _hookedParentForm;
+        private FormWindowState _lastParentWindowState = FormWindowState.Normal;
 
         public ucLichTap() : this(1)
         {
@@ -70,10 +79,65 @@ namespace QuanLyGym.UI.Forms.PT
             RefreshData();
 
             PTPortalSync.DataChanged += OnSharedDataChanged;
-            this.Disposed += (s, e) => PTPortalSync.DataChanged -= OnSharedDataChanged;
+            this.Disposed += (s, e) =>
+            {
+                PTPortalSync.DataChanged -= OnSharedDataChanged;
+                DetachParentFormEvents();
+                _toolTip.Dispose();
+            };
 
             pnlContent.Resize += (s, e) => UpdateResponsiveLayout();
-            this.Load += (s, e) => UpdateResponsiveLayout();
+            this.SizeChanged += (s, e) => UpdateResponsiveLayout();
+            this.ParentChanged += (s, e) => HookParentFormEvents();
+            this.VisibleChanged += (s, e) =>
+            {
+                if (Visible && !IsDisposed && IsHandleCreated)
+                {
+                    HookParentFormEvents();
+                    BeginInvoke(new Action(UpdateResponsiveLayout));
+                }
+            };
+            this.Load += (s, e) =>
+            {
+                HookParentFormEvents();
+                UpdateResponsiveLayout();
+                if (IsHandleCreated) BeginInvoke(new Action(UpdateResponsiveLayout));
+            };
+        }
+
+        private void HookParentFormEvents()
+        {
+            Form? parentForm = this.FindForm();
+            if (parentForm == _hookedParentForm) return;
+            DetachParentFormEvents();
+            _hookedParentForm = parentForm;
+            if (_hookedParentForm != null)
+            {
+                _lastParentWindowState = _hookedParentForm.WindowState;
+                _hookedParentForm.SizeChanged += ParentForm_SizeChanged;
+            }
+        }
+
+        private void DetachParentFormEvents()
+        {
+            if (_hookedParentForm != null)
+            {
+                _hookedParentForm.SizeChanged -= ParentForm_SizeChanged;
+                _hookedParentForm = null;
+            }
+        }
+
+        private void ParentForm_SizeChanged(object? sender, EventArgs e)
+        {
+            if (_hookedParentForm == null || IsDisposed) return;
+            if (_hookedParentForm.WindowState != _lastParentWindowState)
+            {
+                _lastParentWindowState = _hookedParentForm.WindowState;
+                if (_hookedParentForm.WindowState != FormWindowState.Minimized && IsHandleCreated)
+                {
+                    BeginInvoke(new Action(UpdateResponsiveLayout));
+                }
+            }
         }
 
         private void OnSharedDataChanged()
@@ -130,7 +194,7 @@ namespace QuanLyGym.UI.Forms.PT
             int? prevSelectedId = _selectedSession?.ScheduleID;
 
             DateTime monday = GetCurrentWeekMonday();
-            LayoutCalendarHeaderControls();
+            UpdateDateRangeLayout();
 
             // Tải KPI thực tế từ DB
             _currentTopStats = _scheduleService.GetTopStats(_ptId, monday);
@@ -234,7 +298,10 @@ namespace QuanLyGym.UI.Forms.PT
             }
 
             UpdateTodaySessionsButtons();
+            UpdateDateRangeLayout();
+            UpdateScheduleGridSize();
             pnlScheduleGrid.Invalidate();
+            _pnlRightInfoCanvas?.Invalidate();
             pnlRightDetails.Invalidate();
         }
 
@@ -243,34 +310,87 @@ namespace QuanLyGym.UI.Forms.PT
             int totalW = pnlContent.ClientSize.Width;
             if (totalW <= 0) return;
 
-            int rightW = totalW >= 1280 ? 375 : (totalW >= 1020 ? 345 : 310);
+            bool compact = totalW < 960;
+            Padding targetPad = compact ? new Padding(14, 0, 14, 12) : new Padding(24, 0, 24, 18);
+            if (pnlContent.Padding != targetPad)
+            {
+                pnlContent.Padding = targetPad;
+            }
+
+            int rightW = totalW >= 1260 ? 375 : (totalW >= 980 ? 338 : 302);
             if (pnlRightContainer.Width != rightW)
             {
                 pnlRightContainer.Width = rightW;
             }
-            LayoutCalendarHeaderControls();
+
+            Padding rightPad = compact ? new Padding(10, 0, 0, 0) : new Padding(16, 0, 0, 0);
+            if (pnlRightContainer.Padding != rightPad)
+            {
+                pnlRightContainer.Padding = rightPad;
+            }
+
+            UpdateDateRangeLayout();
+            UpdateScheduleGridSize();
+            RelayoutRightDetailsControls();
         }
 
-        private void LayoutCalendarHeaderControls()
+        private void UpdateDateRangeLayout()
         {
             if (pnlCalendarHeader == null || lblWeekRange == null) return;
             int headerW = pnlCalendarHeader.ClientSize.Width;
             if (headerW <= 0) return;
 
+            int viewBtnW = headerW < 520 ? 82 : 90;
+            btnDayView.Size = new Size(viewBtnW, 32);
+            btnWeekView.Size = new Size(viewBtnW, 32);
+
             btnDayView.Location = new Point(headerW - btnDayView.Width, 8);
             btnWeekView.Location = new Point(btnDayView.Left - btnWeekView.Width - 6, 8);
+
+            btnPrevWeek.Location = new Point(0, 8);
+            btnPrevWeek.Size = new Size(32, 32);
+            btnNextWeek.Size = new Size(32, 32);
 
             DateTime monday = GetCurrentWeekMonday();
             DateTime sunday = monday.AddDays(6);
             int weekNumber = ISOWeek.GetWeekOfYear(monday);
 
             string fullText = $"{monday:dd/MM/yyyy} – {sunday:dd/MM/yyyy} (Tuần {weekNumber})";
-            string compactText = $"{monday:dd/MM} – {sunday:dd/MM/yy} (T{weekNumber})";
+            string mediumText = $"{monday:dd/MM} – {sunday:dd/MM} (T{weekNumber})";
+            string compactText = $"{monday:dd/MM} – {sunday:dd/MM}";
 
-            int maxLabelSpace = btnWeekView.Left - btnPrevWeek.Right - btnNextWeek.Width - 28;
-            lblWeekRange.Text = maxLabelSpace < 235 ? compactText : fullText;
-            lblWeekRange.Location = new Point(btnPrevWeek.Right + 10, 14);
-            btnNextWeek.Location = new Point(Math.Min(lblWeekRange.Right + 10, btnWeekView.Left - btnNextWeek.Width - 10), 8);
+            // Đo chiều rộng thực tế theo padding chuẩn của Label (không dùng NoPadding gây đo thiếu khi font Bold/DPI cao)
+            int MeasureLabelWidth(string txt) =>
+                TextRenderer.MeasureText(txt, lblWeekRange.Font).Width + 12;
+
+            int maxLabelWidth = Math.Max(120, btnWeekView.Left - btnPrevWeek.Right - btnNextWeek.Width - 28);
+            int measuredFull = MeasureLabelWidth(fullText);
+
+            lblWeekRange.MaximumSize = Size.Empty;
+            lblWeekRange.AutoSize = false;
+            lblWeekRange.TextAlign = ContentAlignment.MiddleLeft;
+
+            if (measuredFull <= maxLabelWidth)
+            {
+                // Đủ rộng: hiển thị trọn vẹn chuỗi đầy đủ, tuyệt đối không cắt dấu "..."
+                lblWeekRange.AutoEllipsis = false;
+                lblWeekRange.Text = fullText;
+                lblWeekRange.Bounds = new Rectangle(btnPrevWeek.Right + 8, 8, measuredFull, 32);
+                btnNextWeek.Location = new Point(lblWeekRange.Right + 8, 8);
+            }
+            else
+            {
+                int measuredMed = MeasureLabelWidth(mediumText);
+                string chosen = measuredMed <= maxLabelWidth ? mediumText : compactText;
+                int chosenW = Math.Min(MeasureLabelWidth(chosen), maxLabelWidth);
+
+                lblWeekRange.AutoEllipsis = true;
+                lblWeekRange.Text = chosen;
+                lblWeekRange.Bounds = new Rectangle(btnPrevWeek.Right + 8, 8, chosenW, 32);
+                btnNextWeek.Location = new Point(lblWeekRange.Right + 8, 8);
+            }
+
+            _toolTip.SetToolTip(lblWeekRange, fullText);
         }
 
         private void SetupCalendarHeader()
@@ -279,7 +399,7 @@ namespace QuanLyGym.UI.Forms.PT
             btnDayView.Click += (s, e) => SwitchCalendarView(true);
             btnPrevWeek.Click += (s, e) => NavigateWeek(-1);
             btnNextWeek.Click += (s, e) => NavigateWeek(1);
-            pnlCalendarHeader.Resize += (s, e) => LayoutCalendarHeaderControls();
+            pnlCalendarHeader.Resize += (s, e) => UpdateDateRangeLayout();
         }
 
         private void SwitchCalendarView(bool isDayView)
@@ -311,6 +431,8 @@ namespace QuanLyGym.UI.Forms.PT
                 btnWeekView.FlatAppearance.BorderColor = Color.FromArgb(45, 50, 65);
             }
 
+            UpdateDateRangeLayout();
+            UpdateScheduleGridSize();
             pnlScheduleGrid.Invalidate();
         }
 
@@ -335,6 +457,27 @@ namespace QuanLyGym.UI.Forms.PT
             }
             catch { }
 
+            // Bọc pnlScheduleGrid trong host cuộn dọc để ở cửa sổ nhỏ/DPI cao không bao giờ cắt mất hàng Buổi tối
+            _pnlScheduleScrollHost = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = PTUITheme.BgDark,
+                AutoScroll = false
+            };
+            _pnlScheduleScrollHost.HorizontalScroll.Maximum = 0;
+            _pnlScheduleScrollHost.HorizontalScroll.Enabled = false;
+            _pnlScheduleScrollHost.HorizontalScroll.Visible = false;
+            _pnlScheduleScrollHost.AutoScroll = true;
+
+            pnlLeftCalendar.Controls.Remove(pnlScheduleGrid);
+            pnlScheduleGrid.Dock = DockStyle.None;
+            pnlScheduleGrid.Location = new Point(0, 0);
+            _pnlScheduleScrollHost.Controls.Add(pnlScheduleGrid);
+            pnlLeftCalendar.Controls.Add(_pnlScheduleScrollHost);
+            _pnlScheduleScrollHost.BringToFront();
+
+            _pnlScheduleScrollHost.Resize += (s, e) => UpdateScheduleGridSize();
+
             pnlScheduleGrid.Paint += PnlScheduleGrid_Paint;
             pnlScheduleGrid.Resize += (s, e) => pnlScheduleGrid.Invalidate();
             pnlScheduleGrid.MouseMove += PnlScheduleGrid_MouseMove;
@@ -347,6 +490,40 @@ namespace QuanLyGym.UI.Forms.PT
                 }
             };
             pnlScheduleGrid.MouseClick += PnlScheduleGrid_MouseClick;
+        }
+
+        private void UpdateScheduleGridSize()
+        {
+            if (_pnlScheduleScrollHost == null || pnlScheduleGrid == null) return;
+            int vw = _pnlScheduleScrollHost.ClientSize.Width;
+            int vh = _pnlScheduleScrollHost.ClientSize.Height;
+            if (vw <= 0 || vh <= 0) return;
+
+            int minGridH;
+            if (_isDayView)
+            {
+                DateTime monday = GetCurrentWeekMonday();
+                DateTime targetDay = _selectedSession != null
+                    ? _selectedSession.TrainingDate.Date
+                    : (_currentWeekOffset == 0 ? DateTime.Today : monday);
+                int dayCount = _currentWeekSessions.Count(s => s.TrainingDate.Date == targetDay.Date);
+                minGridH = Math.Max(280, 76 + Math.Max(1, dayCount) * 84 + 20);
+            }
+            else
+            {
+                // Header (14 + 36) + 4 khung giờ (tối thiểu 70px/hàng) + lề đáy (14) = 344px
+                minGridH = 14 + 36 + 4 * 70 + 14;
+            }
+
+            bool needsVScroll = minGridH > vh;
+            int targetW = Math.Max(320, needsVScroll ? vw - SystemInformation.VerticalScrollBarWidth - 2 : vw);
+            int targetH = Math.Max(vh, minGridH);
+
+            if (pnlScheduleGrid.Width != targetW || pnlScheduleGrid.Height != targetH)
+            {
+                pnlScheduleGrid.Size = new Size(targetW, targetH);
+            }
+            pnlScheduleGrid.Invalidate();
         }
 
         private void PnlScheduleGrid_MouseMove(object? sender, MouseEventArgs e)
@@ -415,6 +592,7 @@ namespace QuanLyGym.UI.Forms.PT
             {
                 _selectedSession = clickedSession;
                 pnlScheduleGrid.Invalidate();
+                _pnlRightInfoCanvas?.Invalidate();
                 pnlRightDetails.Invalidate();
                 UpdateTodaySessionsButtons();
             }
@@ -450,21 +628,28 @@ namespace QuanLyGym.UI.Forms.PT
             }
 
             int colCount = headers.Length;
-            int timeColWidth = rect.Width < 680 ? 78 : 96;
-            int availableDayWidth = rect.Width - timeColWidth - 28;
-            int dayColWidth = Math.Max(46, availableDayWidth / (colCount - 1));
+            int timeColWidth = rect.Width < 680 ? 90 : 98;
+            int tableLeft = 10;
+            int availableDayWidth = Math.Max(280, rect.Width - timeColWidth - tableLeft * 2);
+            int dayColWidth = Math.Max(42, availableDayWidth / (colCount - 1));
 
-            int headerY = 14;
+            int headerY = 12;
             int headerHeight = 36;
-            int tableLeft = 14;
             int tableRight = tableLeft + timeColWidth + (colCount - 1) * dayColWidth;
-            int tableBottom = rect.Height - 16;
+
+            string[] timeSlots = { "Sáng sớm\n(< 09:00)", "Buổi sáng\n(09:00-13:00)", "Buổi chiều\n(13:00-16:30)", "Buổi tối\n(≥ 16:30)" };
+            int startRowY = headerY + headerHeight;
+            int rowHeight = Math.Max(66, (rect.Height - 14 - startRowY) / timeSlots.Length);
+            int tableBottom = startRowY + timeSlots.Length * rowHeight;
 
             Rectangle headerBg = new Rectangle(tableLeft, headerY, tableRight - tableLeft, headerHeight);
             using (SolidBrush bHdr = new SolidBrush(Color.FromArgb(20, 24, 33)))
             {
                 PTUITheme.FillRoundedRectangle(g, bHdr, headerBg, 6);
             }
+
+            using Font compactHeaderBold = new Font("Segoe UI", 7.25f, FontStyle.Bold);
+            using Font compactHeaderReg = new Font("Segoe UI", 7.25f, FontStyle.Regular);
 
             for (int i = 0; i < colCount; i++)
             {
@@ -477,11 +662,11 @@ namespace QuanLyGym.UI.Forms.PT
                 {
                     Rectangle todayBadge = new Rectangle(colX + 2, headerY + 4, w - 4, headerHeight - 8);
                     PTUITheme.DrawBadge(g, headers[i], todayBadge, PTUITheme.LimeDark, PTUITheme.PrimaryLime,
-                        w < 68 ? new Font("Segoe UI", 7.25f, FontStyle.Bold) : PTUITheme.FontSmallBold, 6);
+                        w < 68 ? compactHeaderBold : PTUITheme.FontSmallBold, 6);
                 }
                 else
                 {
-                    Font hFont = (w < 68) ? new Font("Segoe UI", 7.25f, FontStyle.Regular) : PTUITheme.FontSmall;
+                    Font hFont = (w < 68) ? compactHeaderReg : PTUITheme.FontSmall;
                     TextRenderer.DrawText(g, headers[i], (i == 0) ? PTUITheme.FontSmallBold : hFont, headerCell,
                         (i == 0) ? PTUITheme.TextWhite : PTUITheme.TextMuted,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
@@ -496,9 +681,7 @@ namespace QuanLyGym.UI.Forms.PT
                 }
             }
 
-            string[] timeSlots = { "Sáng sớm\n(< 09:00)", "Buổi sáng\n(09:00–13:00)", "Buổi chiều\n(13:00–16:30)", "Buổi tối\n(≥ 16:30)" };
-            int startRowY = headerY + headerHeight;
-            int rowHeight = Math.Max(56, (tableBottom - startRowY) / timeSlots.Length);
+            using Font slotFont = new Font("Segoe UI", timeColWidth < 94 ? 7.5f : 8.15f, FontStyle.Regular);
 
             for (int r = 0; r < timeSlots.Length; r++)
             {
@@ -509,8 +692,7 @@ namespace QuanLyGym.UI.Forms.PT
                     g.DrawLine(borderPen, tableLeft, rowY, tableRight, rowY);
                 }
 
-                Rectangle timeCell = new Rectangle(tableLeft + 4, rowY, timeColWidth - 8, rowHeight);
-                Font slotFont = timeColWidth < 90 ? new Font("Segoe UI", 7.25f, FontStyle.Regular) : PTUITheme.FontSmall;
+                Rectangle timeCell = new Rectangle(tableLeft + 4, rowY, timeColWidth - 6, rowHeight);
                 TextRenderer.DrawText(g, timeSlots[r], slotFont, timeCell, PTUITheme.TextMuted,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
@@ -587,12 +769,11 @@ namespace QuanLyGym.UI.Forms.PT
                 return;
             }
 
-            int cardH = Math.Min(82, Math.Max(66, (rect.Height - startY - 20 - (daySessions.Count - 1) * 10) / daySessions.Count));
+            int cardH = 74;
             for (int i = 0; i < daySessions.Count; i++)
             {
                 var session = daySessions[i];
                 int curY = startY + i * (cardH + 10);
-                if (curY + cardH > rect.Height - 10) break;
 
                 Rectangle cardRect = new Rectangle(pad, curY, rect.Width - (pad * 2), cardH);
                 _daySessionRects[cardRect] = session;
@@ -669,8 +850,10 @@ namespace QuanLyGym.UI.Forms.PT
             using (Pen p = new Pen(border, isSelected ? 2f : 1f))
                 PTUITheme.DrawRoundedRectangle(g, p, rect, 6);
 
-            Font nameFont = rect.Width < 78 ? new Font("Segoe UI", 7.25f, FontStyle.Bold) : PTUITheme.FontSmallBold;
-            Font timeFont = rect.Width < 78 ? new Font("Segoe UI", 6.75f, FontStyle.Regular) : PTUITheme.FontSmall;
+            using Font compactNameFont = new Font("Segoe UI", 7.25f, FontStyle.Bold);
+            using Font compactTimeFont = new Font("Segoe UI", 6.75f, FontStyle.Regular);
+            Font nameFont = rect.Width < 78 ? compactNameFont : PTUITheme.FontSmallBold;
+            Font timeFont = rect.Width < 78 ? compactTimeFont : PTUITheme.FontSmall;
 
             Rectangle topText = new Rectangle(rect.X + 2, rect.Y + 3, rect.Width - 4, Math.Max(14, rect.Height / 2));
             TextRenderer.DrawText(g, session.MemberName, nameFont, topText, fg,
@@ -694,55 +877,155 @@ namespace QuanLyGym.UI.Forms.PT
                 pnlRightDetails.Invalidate();
             };
 
+            // Tách Card chi tiết bên phải thành 2 vùng:
+            // 1. _pnlRightScrollBody (tự cuộn dọc ở giữa, chứa thông tin buổi tập + danh sách các ca)
+            // 2. _pnlRightActionsFooter (neo cố định ở đáy, đảm bảo các nút hành động KHÔNG BAO GIỜ bị cắt)
+            _pnlRightScrollBody = new Panel
+            {
+                BackColor = PTUITheme.CardBg,
+                AutoScroll = false
+            };
+            _pnlRightScrollBody.HorizontalScroll.Maximum = 0;
+            _pnlRightScrollBody.HorizontalScroll.Enabled = false;
+            _pnlRightScrollBody.HorizontalScroll.Visible = false;
+            _pnlRightScrollBody.AutoScroll = true;
+
+            _pnlRightInfoCanvas = new PTUITheme.DoubleBufferedPanel
+            {
+                BackColor = PTUITheme.CardBg,
+                Location = new Point(0, 0),
+                Size = new Size(300, 268)
+            };
+            _pnlRightInfoCanvas.Paint += PnlRightInfoCanvas_Paint;
+
+            _pnlRightActionsFooter = new PTUITheme.DoubleBufferedPanel
+            {
+                BackColor = PTUITheme.CardBg
+            };
+            _pnlRightActionsFooter.Paint += (s, e) =>
+            {
+                using var sep = new Pen(PTUITheme.CardBorder, 1f);
+                e.Graphics.DrawLine(sep, 12, 0, Math.Max(12, _pnlRightActionsFooter.Width - 12), 0);
+            };
+
+            // Di chuyển các control vào đúng vùng của chúng
+            pnlRightDetails.Controls.Remove(btnCheckIn);
+            pnlRightDetails.Controls.Remove(btnEditSchedule);
+            pnlRightDetails.Controls.Remove(btnCancelSchedule);
+            pnlRightDetails.Controls.Remove(lblTodaySessionsHeader);
+            pnlRightDetails.Controls.Remove(pnlTodaySessionButtons);
+
+            _pnlRightActionsFooter.Controls.Add(btnCheckIn);
+            _pnlRightActionsFooter.Controls.Add(btnEditSchedule);
+            _pnlRightActionsFooter.Controls.Add(btnCancelSchedule);
+
+            lblTodaySessionsHeader.BackColor = PTUITheme.CardBg;
+            lblTodaySessionsHeader.AutoSize = false;
+            lblTodaySessionsHeader.AutoEllipsis = true;
+
             pnlTodaySessionButtons.FlowDirection = FlowDirection.TopDown;
             pnlTodaySessionButtons.WrapContents = false;
-            pnlTodaySessionButtons.AutoScroll = true;
-            pnlTodaySessionButtons.BackColor = Color.FromArgb(20, 23, 30);
-            pnlTodaySessionButtons.Resize += (s, e) => ResizeSessionListButtons();
+            pnlTodaySessionButtons.AutoScroll = false;
+            pnlTodaySessionButtons.BackColor = PTUITheme.CardBg;
+            pnlTodaySessionButtons.Padding = new Padding(0);
+            pnlTodaySessionButtons.Margin = new Padding(0);
+
+            _pnlRightScrollBody.Controls.Add(_pnlRightInfoCanvas);
+            _pnlRightScrollBody.Controls.Add(lblTodaySessionsHeader);
+            _pnlRightScrollBody.Controls.Add(pnlTodaySessionButtons);
+
+            pnlRightDetails.Controls.Add(_pnlRightScrollBody);
+            pnlRightDetails.Controls.Add(_pnlRightActionsFooter);
         }
 
         private void ResizeSessionListButtons()
         {
             if (pnlTodaySessionButtons == null) return;
-            int totalItemsH = 0;
-            foreach (Control c in pnlTodaySessionButtons.Controls)
-                totalItemsH += c.Height + c.Margin.Vertical;
-
-            bool needsVScroll = totalItemsH > pnlTodaySessionButtons.ClientSize.Height;
-            int itemW = Math.Max(140, pnlTodaySessionButtons.ClientSize.Width - (needsVScroll ? 4 : 2));
+            int itemW = Math.Max(150, pnlTodaySessionButtons.Width);
+            int totalH = 0;
             foreach (Control c in pnlTodaySessionButtons.Controls)
             {
                 if (c.Width != itemW)
+                {
                     c.Width = itemW;
+                    c.Invalidate();
+                }
+                totalH += c.Height + c.Margin.Vertical;
             }
+            pnlTodaySessionButtons.Height = Math.Max(10, totalH + 4);
         }
 
         private void RelayoutRightDetailsControls()
         {
+            if (_isRightRelayouting || _pnlRightScrollBody == null || _pnlRightActionsFooter == null)
+                return;
+
             int w = pnlRightDetails.ClientSize.Width;
             int h = pnlRightDetails.ClientSize.Height;
-            int pad = 14;
-            int innerW = Math.Max(180, w - (pad * 2));
+            if (w <= 40 || h <= 60) return;
 
-            // Co gọn phần trên để danh sách ca tập phía dưới luôn có nhiều không gian hiển thị ở mọi kích thước cửa sổ
-            btnCheckIn.Location = new Point(pad, 278);
-            btnCheckIn.Size = new Size(innerW, 36);
+            _isRightRelayouting = true;
+            pnlRightDetails.SuspendLayout();
+            _pnlRightScrollBody.SuspendLayout();
 
-            int subBtnW = (innerW - 8) / 2;
-            btnEditSchedule.Location = new Point(pad, 320);
-            btnEditSchedule.Size = new Size(subBtnW, 34);
+            try
+            {
+                bool hasSession = _selectedSession != null;
+                int borderInset = 4;
+                int footerH = hasSession ? 86 : 0;
 
-            btnCancelSchedule.Location = new Point(pad + subBtnW + 8, 320);
-            btnCancelSchedule.Size = new Size(innerW - subBtnW - 8, 34);
+                _pnlRightActionsFooter.Visible = hasSession;
+                if (hasSession)
+                {
+                    _pnlRightActionsFooter.Bounds = new Rectangle(
+                        borderInset,
+                        Math.Max(borderInset, h - borderInset - footerH),
+                        Math.Max(120, w - borderInset * 2),
+                        footerH);
 
-            lblTodaySessionsHeader.Location = new Point(pad, 364);
-            lblTodaySessionsHeader.Size = new Size(innerW, 18);
-            lblTodaySessionsHeader.AutoEllipsis = true;
+                    int fPad = 10;
+                    int fInnerW = Math.Max(140, _pnlRightActionsFooter.Width - fPad * 2);
+                    btnCheckIn.Bounds = new Rectangle(fPad, 8, fInnerW, 34);
 
-            int listTop = 386;
-            pnlTodaySessionButtons.Location = new Point(pad, listTop);
-            pnlTodaySessionButtons.Size = new Size(innerW, Math.Max(60, h - listTop - 12));
-            ResizeSessionListButtons();
+                    int subW = (fInnerW - 8) / 2;
+                    btnEditSchedule.Bounds = new Rectangle(fPad, 48, subW, 32);
+                    btnCancelSchedule.Bounds = new Rectangle(fPad + subW + 8, 48, fInnerW - subW - 8, 32);
+                }
+
+                int bodyH = Math.Max(80, h - borderInset * 2 - footerH - (hasSession ? 4 : 0));
+                _pnlRightScrollBody.Bounds = new Rectangle(
+                    borderInset,
+                    borderInset,
+                    Math.Max(120, w - borderInset * 2),
+                    bodyH);
+
+                // Pass 1: đo tổng chiều cao nội dung để biết có cần thanh cuộn dọc không
+                int canvasH = hasSession ? 276 : 164;
+                int listCount = pnlTodaySessionButtons.Controls.Count;
+                int listTotalH = listCount > 0 ? listCount * 56 + 4 : 0;
+                int totalContentH = canvasH + 6 + 20 + 6 + listTotalH + 8;
+
+                bool needsVScroll = totalContentH > bodyH;
+                int scrollInnerW = Math.Max(160, _pnlRightScrollBody.Width - (needsVScroll ? SystemInformation.VerticalScrollBarWidth + 4 : 2));
+                int pad = 10;
+                int contentW = Math.Max(140, scrollInnerW - pad * 2);
+                int scrollY = _pnlRightScrollBody.AutoScrollPosition.Y;
+
+                _pnlRightInfoCanvas.Bounds = new Rectangle(0, scrollY, scrollInnerW, canvasH);
+                _pnlRightInfoCanvas.Invalidate();
+
+                lblTodaySessionsHeader.Bounds = new Rectangle(pad, scrollY + canvasH + 4, contentW, 20);
+                pnlTodaySessionButtons.Location = new Point(pad, scrollY + canvasH + 28);
+                pnlTodaySessionButtons.Width = contentW;
+                ResizeSessionListButtons();
+            }
+            finally
+            {
+                _pnlRightScrollBody.ResumeLayout(true);
+                pnlRightDetails.ResumeLayout(true);
+                _pnlRightActionsFooter.Invalidate();
+                _isRightRelayouting = false;
+            }
         }
 
         private void UpdateTodaySessionsButtons()
@@ -803,9 +1086,7 @@ namespace QuanLyGym.UI.Forms.PT
             }
 
             int itemH = 50;
-            int totalH = displayList.Count * (itemH + 6);
-            bool willScroll = totalH > pnlTodaySessionButtons.ClientSize.Height;
-            int cardW = Math.Max(160, pnlTodaySessionButtons.ClientSize.Width - (willScroll ? SystemInformation.VerticalScrollBarWidth + 4 : 2));
+            int cardW = Math.Max(150, pnlTodaySessionButtons.Width);
 
             foreach (var s in displayList)
             {
@@ -829,6 +1110,7 @@ namespace QuanLyGym.UI.Forms.PT
                 {
                     _selectedSession = captured;
                     UpdateTodaySessionsButtons();
+                    _pnlRightInfoCanvas?.Invalidate();
                     pnlRightDetails.Invalidate();
                     pnlScheduleGrid.Invalidate();
                 };
@@ -879,29 +1161,37 @@ namespace QuanLyGym.UI.Forms.PT
             }
 
             pnlTodaySessionButtons.ResumeLayout(true);
-            ResizeSessionListButtons();
+            RelayoutRightDetailsControls();
         }
 
         private void PnlRightDetails_Paint(object? sender, PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-
             Rectangle rect = pnlRightDetails.ClientRectangle;
             PTUITheme.DrawCard(g, new Rectangle(rect.X, rect.Y, rect.Width - 1, rect.Height - 1), radius: 12);
+        }
 
-            int pad = 14;
+        private void PnlRightInfoCanvas_Paint(object? sender, PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            Rectangle rect = _pnlRightInfoCanvas.ClientRectangle;
+            int pad = 10;
+            int innerW = Math.Max(140, rect.Width - pad * 2);
+
             int weekNumber = ISOWeek.GetWeekOfYear(GetCurrentWeekMonday());
             string titleBadgeText = _currentWeekOffset == 0 ? "BUỔI HUẤN LUYỆN 1-1" : $"LỊCH TUẦN {weekNumber}";
 
             using Font titleBadgeFont = new Font("Segoe UI", 8f, FontStyle.Bold);
             Size titleTextSize = TextRenderer.MeasureText(g, titleBadgeText, titleBadgeFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-            Rectangle pillRect = new Rectangle(pad, 12, titleTextSize.Width + 14, 24);
+            Rectangle pillRect = new Rectangle(pad, 8, Math.Min(innerW, titleTextSize.Width + 14), 24);
             PTUITheme.DrawBadge(g, titleBadgeText, pillRect, PTUITheme.PrimaryLime, Color.Black, titleBadgeFont, 6);
 
             if (_selectedSession == null)
             {
-                Rectangle emptyRect = new Rectangle(pad, 70, rect.Width - pad * 2, 160);
+                Rectangle emptyRect = new Rectangle(pad, 52, innerW, 96);
                 TextRenderer.DrawText(g, "Tuần này hiện chưa có ca huấn luyện 1-1 nào.\nBấm '<' hoặc '>' để xem các tuần khác.",
                     PTUITheme.FontRegular, emptyRect, PTUITheme.TextMuted,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
@@ -910,43 +1200,51 @@ namespace QuanLyGym.UI.Forms.PT
 
             string noteText = _selectedSession.IsCompleted ? "Đã hoàn thành" : (_selectedSession.IsPending ? "Đang chờ duyệt" : "Đang lên lịch");
             using Font noteFont = new Font("Segoe UI", 7.75f, FontStyle.Regular);
-            Rectangle noteRect = new Rectangle(pillRect.Right + 8, 12, rect.Width - pillRect.Right - pad - 8, 24);
-            TextRenderer.DrawText(g, noteText, noteFont, noteRect, PTUITheme.PrimaryLime,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            int noteX = pillRect.Right + 8;
+            if (rect.Width - noteX - pad > 46)
+            {
+                Rectangle noteRect = new Rectangle(noteX, 8, rect.Width - noteX - pad, 24);
+                TextRenderer.DrawText(g, noteText, noteFont, noteRect, PTUITheme.PrimaryLime,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
 
-            // Member Info Card (gọn 58px)
-            Rectangle memCardRect = new Rectangle(pad, 44, rect.Width - (pad * 2), 58);
+            // Member Info Card (cao 66px): dòng 1 tên hội viên chiếm trọn chiều ngang, dòng 2 tiến độ + badge trạng thái
+            Rectangle memCardRect = new Rectangle(pad, 40, innerW, 66);
             PTUITheme.DrawCard(g, memCardRect, radius: 10, customBg: Color.FromArgb(28, 32, 44), customBorder: Color.FromArgb(42, 48, 64));
 
-            Rectangle avatarRect = new Rectangle(memCardRect.X + 10, memCardRect.Y + 10, 38, 38);
+            Rectangle avatarRect = new Rectangle(memCardRect.X + 10, memCardRect.Y + 14, 38, 38);
             using (SolidBrush b = new SolidBrush(PTUITheme.PrimaryLime))
                 PTUITheme.FillRoundedRectangle(g, b, avatarRect, 8);
             TextRenderer.DrawText(g, _selectedSession.MemberInitials, PTUITheme.FontBold, avatarRect, Color.Black,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
+            int textX = avatarRect.Right + 10;
+            int fullTextW = Math.Max(80, memCardRect.Right - textX - 10);
+
+            // Dòng 1: Tên hội viên đầy đủ — KHÔNG bị badge HOÀN THÀNH tranh chiều rộng
+            TextRenderer.DrawText(g, _selectedSession.MemberName, PTUITheme.FontBold,
+                new Rectangle(textX, memCardRect.Y + 8, fullTextW, 22), PTUITheme.TextWhite,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+            // Dòng 2: Badge trạng thái bên phải + tiến độ bên trái
             using Font badgeFont = new Font("Segoe UI", 7.25f, FontStyle.Bold);
             Size badgeTextSize = TextRenderer.MeasureText(g, _selectedSession.StatusBadge, badgeFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-            int badgeW = Math.Max(68, badgeTextSize.Width + 12);
-            Rectangle badgeRect = new Rectangle(memCardRect.Right - badgeW - 8, memCardRect.Y + 16, badgeW, 24);
+            int badgeW = Math.Min(fullTextW, Math.Max(66, badgeTextSize.Width + 12));
+            Rectangle badgeRect = new Rectangle(memCardRect.Right - badgeW - 8, memCardRect.Y + 35, badgeW, 22);
 
             Color badgeBg = _selectedSession.IsPending ? Color.FromArgb(52, 38, 18) : (_selectedSession.IsCompleted ? Color.FromArgb(32, 42, 30) : Color.FromArgb(32, 38, 50));
             Color badgeFg = _selectedSession.IsPending ? Color.FromArgb(250, 204, 21) : (_selectedSession.IsCompleted ? PTUITheme.PrimaryLime : PTUITheme.Cyan);
-            PTUITheme.DrawBadge(g, _selectedSession.StatusBadge, badgeRect, badgeBg, badgeFg, badgeFont, 6);
+            PTUITheme.DrawBadge(g, _selectedSession.StatusBadge, badgeRect, badgeBg, badgeFg, badgeFont, 5);
 
-            int nameX = avatarRect.Right + 10;
-            int nameWidth = Math.Max(60, badgeRect.Left - nameX - 6);
-            TextRenderer.DrawText(g, _selectedSession.MemberName, PTUITheme.FontBold,
-                new Rectangle(nameX, memCardRect.Y + 8, nameWidth, 20), PTUITheme.TextWhite,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-
+            int progressW = Math.Max(40, badgeRect.Left - textX - 6);
             TextRenderer.DrawText(g, _selectedSession.ProgressText, PTUITheme.FontSmall,
-                new Rectangle(nameX, memCardRect.Y + 29, nameWidth, 18), PTUITheme.PrimaryLime,
+                new Rectangle(textX, memCardRect.Y + 36, progressW, 20), PTUITheme.PrimaryLime,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
             // Section: THỜI GIAN & ĐỊA ĐIỂM
-            int yLocation = 110;
+            int yLocation = 114;
             TextRenderer.DrawText(g, "THỜI GIAN & ĐỊA ĐIỂM", PTUITheme.FontSmallBold,
-                new Rectangle(pad, yLocation, rect.Width - (pad * 2), 16), PTUITheme.TextMuted,
+                new Rectangle(pad, yLocation, innerW, 16), PTUITheme.TextMuted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
             string timeTag = _selectedSession.IsToday
@@ -954,20 +1252,20 @@ namespace QuanLyGym.UI.Forms.PT
                 : $"{_selectedSession.TimeText} ({_selectedSession.DayName}, {_selectedSession.TrainingDate:dd/MM/yyyy})";
 
             TextRenderer.DrawText(g, timeTag, PTUITheme.FontSmallBold,
-                new Rectangle(pad, yLocation + 18, rect.Width - (pad * 2), 20), PTUITheme.TextWhite,
+                new Rectangle(pad, yLocation + 18, innerW, 20), PTUITheme.TextWhite,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
             TextRenderer.DrawText(g, _selectedSession.Location, PTUITheme.FontSmall,
-                new Rectangle(pad, yLocation + 38, rect.Width - (pad * 2), 18), PTUITheme.Cyan,
+                new Rectangle(pad, yLocation + 38, innerW, 18), PTUITheme.Cyan,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
             // Section: NỘI DUNG & GHI CHÚ BUỔI TẬP
-            int yLesson = 172;
+            int yLesson = 176;
             TextRenderer.DrawText(g, "NỘI DUNG & GHI CHÚ BUỔI TẬP", PTUITheme.FontSmallBold,
-                new Rectangle(pad, yLesson, rect.Width - (pad * 2), 16), PTUITheme.TextMuted,
+                new Rectangle(pad, yLesson, innerW, 16), PTUITheme.TextMuted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
-            Rectangle lessonCard = new Rectangle(pad, yLesson + 20, rect.Width - (pad * 2), 78);
+            Rectangle lessonCard = new Rectangle(pad, yLesson + 18, innerW, 78);
             PTUITheme.DrawCard(g, lessonCard, radius: 8, customBg: Color.FromArgb(17, 20, 27), customBorder: Color.FromArgb(34, 38, 50));
 
             int lineY = lessonCard.Y + 6;
