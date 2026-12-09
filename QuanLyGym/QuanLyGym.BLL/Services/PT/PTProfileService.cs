@@ -255,7 +255,13 @@ namespace QuanLyGym.BLL.Services.PT
                 return ServiceResult<PTProfileDto>.Fail(summary, errors);
             }
 
-            PTProfileDto updated = _store.ExecuteLocked(() =>
+            if (!_store.IsDatabaseAvailable())
+            {
+                return ServiceResult<PTProfileDto>.Fail(
+                    "Không thể kết nối cơ sở dữ liệu để lưu thông tin cá nhân. Vui lòng kiểm tra kết nối SQL Server và thử lại.");
+            }
+
+            ServiceResult<PTProfileDto> result = _store.ExecuteLocked(() =>
             {
                 int ptId = input.PTID > 0 ? input.PTID : 1;
                 string? newStoredAvatarPath = null;
@@ -263,76 +269,66 @@ namespace QuanLyGym.BLL.Services.PT
 
                 if (removeAvatar)
                 {
-                    DeleteUploadedAvatars(ptId);
                     newStoredAvatarPath = null;
                     avatarChanged = true;
                 }
                 else if (newAvatarExt != null && !string.IsNullOrWhiteSpace(newAvatarSourcePath))
                 {
-                    newStoredAvatarPath = SaveAvatarFile(ptId, newAvatarSourcePath, newAvatarExt);
+                    newStoredAvatarPath = $"Avatars/trainer_{ptId}{newAvatarExt}";
                     avatarChanged = true;
                 }
 
-                bool savedToDb = false;
-                if (_store.IsDatabaseAvailable())
+                try
                 {
-                    try
+                    using var db = _store.CreateDbContext();
+                    var pt = db.PTs.FirstOrDefault(p => p.PTID == ptId);
+                    if (pt == null)
                     {
-                        using var db = _store.CreateDbContext();
-                        var pt = db.PTs.FirstOrDefault(p => p.PTID == ptId);
-                        if (pt != null)
-                        {
-                            pt.FullName = fullName;
-                            pt.Phone = phone;
-                            pt.Gender = gender;
-                            pt.DateOfBirth = input.DateOfBirth.Date;
-                            pt.Specialization = spec;
-                            pt.Experience = input.Experience;
-                            pt.Bio = string.IsNullOrWhiteSpace(bio) ? null : bio;
-                            if (avatarChanged)
-                            {
-                                pt.AvatarPath = newStoredAvatarPath;
-                            }
-                            db.SaveChanges();
-                            _store.DeleteLegacyExtrasFile(ptId);
-                            savedToDb = true;
-                        }
+                        return ServiceResult<PTProfileDto>.Fail("Không tìm thấy hồ sơ huấn luyện viên trong cơ sở dữ liệu.");
                     }
-                    catch { }
-                }
 
-                if (savedToDb)
+                    pt.FullName = fullName;
+                    pt.Phone = phone;
+                    pt.Gender = gender;
+                    pt.DateOfBirth = input.DateOfBirth.Date;
+                    pt.Specialization = spec;
+                    pt.Experience = input.Experience;
+                    pt.Bio = string.IsNullOrWhiteSpace(bio) ? null : bio;
+                    if (avatarChanged)
+                    {
+                        pt.AvatarPath = newStoredAvatarPath;
+                    }
+
+                    db.SaveChanges();
+
+                    if (removeAvatar)
+                    {
+                        DeleteUploadedAvatars(ptId);
+                    }
+                    else if (newAvatarExt != null && !string.IsNullOrWhiteSpace(newAvatarSourcePath))
+                    {
+                        SaveAvatarFile(ptId, newAvatarSourcePath, newAvatarExt);
+                    }
+
+                    _store.DeleteLegacyExtrasFile(ptId);
+                    return ServiceResult<PTProfileDto>.Ok(
+                        GetProfile(ptId),
+                        "Đã lưu thông tin cá nhân. Học viên sẽ thấy hồ sơ mới của bạn.");
+                }
+                catch (Exception ex)
                 {
-                    return GetProfile(ptId);
+                    return ServiceResult<PTProfileDto>.Fail(
+                        "Không thể lưu thông tin cá nhân vào cơ sở dữ liệu: " + (ex.InnerException?.Message ?? ex.Message));
                 }
-
-                // Fallback ngoại tuyến khi không kết nối được SQL Server
-                var extras = _store.LoadExtras(ptId);
-                extras.Bio = bio;
-                if (avatarChanged)
-                {
-                    extras.AvatarPath = newStoredAvatarPath;
-                }
-                _store.SaveExtras(ptId, extras);
-
-                _store.InMemoryProfile.FullName = fullName;
-                _store.InMemoryProfile.Phone = phone;
-                _store.InMemoryProfile.Gender = gender;
-                _store.InMemoryProfile.DateOfBirth = input.DateOfBirth.Date;
-                _store.InMemoryProfile.Specialization = spec;
-                _store.InMemoryProfile.Experience = input.Experience;
-                _store.InMemoryProfile.Bio = bio;
-                _store.InMemoryProfile.AvatarPath = ResolveAvatarFullPath(extras.AvatarPath);
-
-                var memDto = _store.InMemoryProfile.Clone();
-                FillProfileStats(memDto);
-                return memDto;
             });
 
-            _store.NotifyChanged();
-            ProfileUpdated?.Invoke();
+            if (result.Success)
+            {
+                _store.NotifyChanged();
+                ProfileUpdated?.Invoke();
+            }
 
-            return ServiceResult<PTProfileDto>.Ok(updated, "Đã lưu thông tin cá nhân. Học viên sẽ thấy hồ sơ mới của bạn.");
+            return result;
         }
 
         public ServiceResult ChangePassword(int accountId, string currentPassword, string newPassword, string confirmPassword)
@@ -343,47 +339,47 @@ namespace QuanLyGym.BLL.Services.PT
 
         public ServiceResult<PTProfileDto> DeleteAvatar(int ptId = 1)
         {
-            PTProfileDto updated = _store.ExecuteLocked(() =>
+            if (!_store.IsDatabaseAvailable())
             {
-                DeleteUploadedAvatars(ptId);
+                return ServiceResult<PTProfileDto>.Fail(
+                    "Không thể kết nối cơ sở dữ liệu để xóa ảnh đại diện. Vui lòng kiểm tra kết nối SQL Server và thử lại.");
+            }
 
-                bool savedToDb = false;
-                if (_store.IsDatabaseAvailable())
+            ServiceResult<PTProfileDto> result = _store.ExecuteLocked(() =>
+            {
+                try
                 {
-                    try
+                    using var db = _store.CreateDbContext();
+                    var pt = db.PTs.FirstOrDefault(p => p.PTID == ptId);
+                    if (pt == null)
                     {
-                        using var db = _store.CreateDbContext();
-                        var pt = db.PTs.FirstOrDefault(p => p.PTID == ptId);
-                        if (pt != null)
-                        {
-                            pt.AvatarPath = null;
-                            db.SaveChanges();
-                            _store.DeleteLegacyExtrasFile(ptId);
-                            savedToDb = true;
-                        }
+                        return ServiceResult<PTProfileDto>.Fail("Không tìm thấy hồ sơ huấn luyện viên trong cơ sở dữ liệu.");
                     }
-                    catch { }
-                }
 
-                if (savedToDb)
+                    pt.AvatarPath = null;
+                    db.SaveChanges();
+
+                    DeleteUploadedAvatars(ptId);
+                    _store.DeleteLegacyExtrasFile(ptId);
+
+                    return ServiceResult<PTProfileDto>.Ok(
+                        GetProfile(ptId),
+                        "Đã xoá ảnh đại diện. Hồ sơ sẽ hiện chữ viết tắt tên của bạn.");
+                }
+                catch (Exception ex)
                 {
-                    return GetProfile(ptId);
+                    return ServiceResult<PTProfileDto>.Fail(
+                        "Không thể xóa ảnh đại diện trong cơ sở dữ liệu: " + (ex.InnerException?.Message ?? ex.Message));
                 }
-
-                var extras = _store.LoadExtras(ptId);
-                extras.AvatarPath = null;
-                _store.SaveExtras(ptId, extras);
-
-                _store.InMemoryProfile.AvatarPath = null;
-                var memDto = _store.InMemoryProfile.Clone();
-                FillProfileStats(memDto);
-                return memDto;
             });
 
-            _store.NotifyChanged();
-            ProfileUpdated?.Invoke();
+            if (result.Success)
+            {
+                _store.NotifyChanged();
+                ProfileUpdated?.Invoke();
+            }
 
-            return ServiceResult<PTProfileDto>.Ok(updated, "Đã xoá ảnh đại diện. Hồ sơ sẽ hiện chữ viết tắt tên của bạn.");
+            return result;
         }
 
         private void FillProfileStats(PTProfileDto dto)

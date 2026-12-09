@@ -65,7 +65,11 @@ namespace QuanLyGym.UI.Forms.PT
         private Label lblEquipment = null!;
         private ComboBox cboEquipment = null!;
         private Label lblIssueTags = null!;
-        private FlowLayoutPanel pnlIssueTags = null!;
+        private Panel pnlIssueTags = null!;
+        private readonly List<Button> _issueTagButtons = new List<Button>();
+        private Form? _hostForm;
+        private FormWindowState _lastHostWindowState = FormWindowState.Normal;
+        private bool _deferredRelayoutQueued;
 
         // Service Mode Controls
         private Label lblServiceBranch = null!;
@@ -114,15 +118,86 @@ namespace QuanLyGym.UI.Forms.PT
             SwitchFormMode(true);
             LoadIncidentHistory();
 
-            this.Load += (s, e) => RelayoutResponsive();
-            this.SizeChanged += (s, e) => RelayoutResponsive();
+            this.Load += (s, e) =>
+            {
+                AttachHostFormEvents();
+                RelayoutResponsive();
+                QueueDeferredRelayout();
+            };
+            this.ParentChanged += (s, e) => AttachHostFormEvents();
+            this.VisibleChanged += (s, e) =>
+            {
+                if (this.Visible)
+                {
+                    RelayoutResponsive();
+                    QueueDeferredRelayout();
+                }
+            };
+            this.SizeChanged += (s, e) =>
+            {
+                RelayoutResponsive();
+                QueueDeferredRelayout();
+            };
 
             PTPortalSync.DataChanged += OnSharedDataChanged;
             this.Disposed += (s, e) =>
             {
+                DetachHostFormEvents();
                 PTPortalSync.DataChanged -= OnSharedDataChanged;
                 _detailToolTip.Dispose();
             };
+        }
+
+        private void AttachHostFormEvents()
+        {
+            Form? host = this.FindForm();
+            if (ReferenceEquals(host, _hostForm))
+                return;
+
+            DetachHostFormEvents();
+            _hostForm = host;
+            if (_hostForm != null)
+            {
+                _lastHostWindowState = _hostForm.WindowState;
+                _hostForm.SizeChanged += HostForm_SizeChanged;
+            }
+        }
+
+        private void DetachHostFormEvents()
+        {
+            if (_hostForm != null)
+            {
+                _hostForm.SizeChanged -= HostForm_SizeChanged;
+                _hostForm = null;
+            }
+        }
+
+        private void HostForm_SizeChanged(object? sender, EventArgs e)
+        {
+            if (_hostForm == null || IsDisposed)
+                return;
+
+            if (_hostForm.WindowState != _lastHostWindowState)
+            {
+                _lastHostWindowState = _hostForm.WindowState;
+                QueueDeferredRelayout();
+            }
+        }
+
+        private void QueueDeferredRelayout()
+        {
+            if (_deferredRelayoutQueued || IsDisposed || !IsHandleCreated)
+                return;
+
+            _deferredRelayoutQueued = true;
+            BeginInvoke(new Action(() =>
+            {
+                _deferredRelayoutQueued = false;
+                if (!IsDisposed)
+                {
+                    RelayoutResponsive();
+                }
+            }));
         }
 
         public void RefreshData()
@@ -176,9 +251,10 @@ namespace QuanLyGym.UI.Forms.PT
             {
                 if (e.Index < 0) return;
                 Graphics g = e.Graphics;
-                bool isSelected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+                bool isDisabled = !cbo.Enabled;
+                bool isSelected = !isDisabled && (e.State & DrawItemState.Selected) == DrawItemState.Selected;
                 Color bg = isSelected ? Color.FromArgb(36, 44, 60) : Color.FromArgb(20, 24, 33);
-                Color fg = isSelected ? PTUITheme.PrimaryLime : Color.White;
+                Color fg = isDisabled ? PTUITheme.TextDarkMuted : (isSelected ? PTUITheme.PrimaryLime : Color.White);
 
                 using (SolidBrush b = new SolidBrush(bg))
                 {
@@ -427,17 +503,16 @@ namespace QuanLyGym.UI.Forms.PT
                 UseMnemonic = false
             };
 
-            pnlIssueTags = new FlowLayoutPanel
+            pnlIssueTags = new Panel
             {
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = true,
                 AutoSize = false,
-                Padding = new Padding(0),
-                Margin = new Padding(0),
+                Padding = Padding.Empty,
+                Margin = Padding.Empty,
                 BackColor = PTUITheme.CardBg
             };
             EnableDoubleBuffer(pnlIssueTags);
 
+            _issueTagButtons.Clear();
             foreach (var tag in PTIncidentService.EquipmentTags)
             {
                 var btnTag = new Button
@@ -445,17 +520,18 @@ namespace QuanLyGym.UI.Forms.PT
                     Text = tag,
                     Font = PTUITheme.FontSmallBold,
                     AutoSize = false,
-                    Margin = new Padding(0, 0, 6, 6),
+                    Padding = Padding.Empty,
+                    Margin = Padding.Empty,
+                    AutoEllipsis = false,
                     FlatStyle = FlatStyle.Flat,
                     Cursor = Cursors.Hand,
                     UseMnemonic = false,
                     UseCompatibleTextRendering = false
                 };
-                Size textSize = TextRenderer.MeasureText(tag, btnTag.Font, Size.Empty, TextFormatFlags.NoPrefix);
-                btnTag.Size = new Size(Math.Max(66, textSize.Width + 22), 30);
                 StyleIssueTagButton(btnTag, isActive: false);
                 string capturedTag = tag;
                 btnTag.Click += (s, e) => ToggleIssueTag(capturedTag);
+                _issueTagButtons.Add(btnTag);
                 pnlIssueTags.Controls.Add(btnTag);
             }
 
@@ -654,7 +730,7 @@ namespace QuanLyGym.UI.Forms.PT
                 pnlHistoryFilters.Controls.Add(btnF);
             }
 
-            // Dark DataGridView (Vertical scroll only, no white horizontal bar)
+            // Dark DataGridView (ScrollBars.Both: không hiện cuộn ngang khi đủ rộng, bật cuộn ngang nếu cửa sổ hẹp hơn tổng sàn cột)
             dgvHistory = new DataGridView
             {
                 ReadOnly = true,
@@ -666,7 +742,7 @@ namespace QuanLyGym.UI.Forms.PT
                 RowHeadersVisible = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                ScrollBars = ScrollBars.Vertical,
+                ScrollBars = ScrollBars.Both,
                 ShowCellToolTips = true,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
@@ -675,7 +751,7 @@ namespace QuanLyGym.UI.Forms.PT
                 BackgroundColor = GridBg,
                 GridColor = PTUITheme.CardBorder,
                 ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
-                ColumnHeadersHeight = 36
+                ColumnHeadersHeight = Math.Max(38, TextRenderer.MeasureText("Trạng thái", PTUITheme.FontSmallBold).Height + 18)
             };
             EnableDoubleBuffer(dgvHistory);
             dgvHistory.RowTemplate.Height = 38;
@@ -712,12 +788,12 @@ namespace QuanLyGym.UI.Forms.PT
                 SelectionForeColor = PTUITheme.TextWhite
             };
 
-            // Fixed columns + Fill for Target
-            dgvHistory.Columns.Add(CreateFixedColumn("Code", "Mã", 72));
-            dgvHistory.Columns.Add(CreateFixedColumn("Date", "Ngày gửi", 112));
-            dgvHistory.Columns.Add(CreateFixedColumn("Category", "Loại", 74));
-            dgvHistory.Columns.Add(CreateFillColumn("Target", "Đối tượng / Chủ đề", 80));
-            dgvHistory.Columns.Add(CreateFixedColumn("Status", "Trạng thái", 108));
+            // Fixed columns (chịu DPI 125%-150%) + Fill for Target
+            dgvHistory.Columns.Add(CreateFixedColumn("Code", "Mã", 94));
+            dgvHistory.Columns.Add(CreateFixedColumn("Date", "Ngày gửi", 142));
+            dgvHistory.Columns.Add(CreateFixedColumn("Category", "Loại", 84));
+            dgvHistory.Columns.Add(CreateFillColumn("Target", "Đối tượng / Chủ đề", 150));
+            dgvHistory.Columns.Add(CreateFixedColumn("Status", "Trạng thái", 138));
 
             dgvHistory.CellFormatting += (s, e) =>
             {
@@ -912,10 +988,17 @@ namespace QuanLyGym.UI.Forms.PT
             // Scrollable form body in the middle
             int scrollTop = toggleY + toggleH + 10;
             int scrollH = Math.Max(140, submitY - 10 - scrollTop);
+            int savedScrollY = -pnlFormScroll.AutoScrollPosition.Y;
+
+            pnlFormScroll.AutoScrollPosition = Point.Empty;
+            pnlFormScroll.AutoScrollMinSize = Size.Empty;
+            pnlFormScroll.HorizontalScroll.Maximum = 0;
+            pnlFormScroll.HorizontalScroll.Enabled = false;
+            pnlFormScroll.HorizontalScroll.Visible = false;
             pnlFormScroll.Bounds = new Rectangle(cardPad, scrollTop, innerW, scrollH);
 
             // Pass 1: assume no vertical scrollbar
-            int bodyW = Math.Max(220, pnlFormScroll.ClientSize.Width);
+            int bodyW = Math.Max(220, innerW - 2);
             int totalBodyH = LayoutFormScrollContent(bodyW, scrollH);
 
             // Pass 2: if vertical scrollbar is required, reserve its width so no horizontal scrollbar appears
@@ -924,9 +1007,45 @@ namespace QuanLyGym.UI.Forms.PT
                 int adjustedBodyW = Math.Max(220, innerW - SystemInformation.VerticalScrollBarWidth - 6);
                 if (adjustedBodyW != bodyW)
                 {
-                    LayoutFormScrollContent(adjustedBodyW, scrollH);
+                    totalBodyH = LayoutFormScrollContent(adjustedBodyW, scrollH);
                 }
             }
+
+            pnlFormScroll.AutoScrollMinSize = new Size(0, totalBodyH);
+            int maxScrollY = Math.Max(0, totalBodyH - scrollH);
+            pnlFormScroll.AutoScrollPosition = new Point(0, Math.Clamp(savedScrollY, 0, maxScrollY));
+        }
+
+        private void LayoutTagButtons(int availableWidth)
+        {
+            if (pnlIssueTags == null || _issueTagButtons.Count == 0)
+                return;
+
+            const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            int maxW = Math.Max(140, availableWidth);
+            int gapX = 8;
+            int gapY = 8;
+            int btnHeight = Math.Max(30, TextRenderer.MeasureText("Khác", PTUITheme.FontSmallBold, Size.Empty, flags).Height + 12);
+
+            int curX = 0;
+            int curY = 0;
+
+            foreach (var btn in _issueTagButtons)
+            {
+                int measuredW = TextRenderer.MeasureText(btn.Text, btn.Font, Size.Empty, flags).Width + 24;
+                int btnW = Math.Min(maxW, Math.Max(68, measuredW));
+
+                if (curX > 0 && curX + btnW > maxW)
+                {
+                    curX = 0;
+                    curY += btnHeight + gapY;
+                }
+
+                btn.Bounds = new Rectangle(curX, curY, btnW, btnHeight);
+                curX += btnW + gapX;
+            }
+
+            pnlIssueTags.Size = new Size(maxW, curY + btnHeight);
         }
 
         private int LayoutFormScrollContent(int bodyW, int scrollViewportH)
@@ -953,29 +1072,16 @@ namespace QuanLyGym.UI.Forms.PT
                 lblEquipment.Bounds = new Rectangle(0, eqLabelY, bodyW, 20);
                 cboEquipment.Bounds = new Rectangle(0, lblEquipment.Bottom + 4, bodyW, 34);
 
-                // Row 3: Quick Issue Tags (dynamic wrapped height)
+                // Row 3: Quick Issue Tags (manual wrapped coordinates — zero clipping on Maximize <-> Restore)
                 int tagsLabelY = cboEquipment.Bottom + 12;
                 lblIssueTags.Bounds = new Rectangle(0, tagsLabelY, bodyW, 20);
 
                 int tagsTopY = lblIssueTags.Bottom + 6;
-                int tagsH = CalculateFlowWrapHeight(pnlIssueTags, bodyW);
-                pnlIssueTags.Bounds = new Rectangle(0, tagsTopY, bodyW, tagsH);
-                pnlIssueTags.PerformLayout();
+                pnlIssueTags.Location = new Point(0, tagsTopY);
+                LayoutTagButtons(bodyW);
 
-                // Verify actual laid-out bottom of last visible child to guarantee 0 clipping
-                int actualMaxBottom = 0;
-                foreach (Control c in pnlIssueTags.Controls)
-                {
-                    if (c.Visible)
-                        actualMaxBottom = Math.Max(actualMaxBottom, c.Bottom + c.Margin.Bottom);
-                }
-                if (actualMaxBottom > pnlIssueTags.Height)
-                {
-                    pnlIssueTags.Height = actualMaxBottom + 2;
-                }
-
-                pnlEquipmentFields.Bounds = new Rectangle(0, 0, bodyW, pnlIssueTags.Bottom + 4);
-                descTopY = pnlEquipmentFields.Bottom + 8;
+                pnlEquipmentFields.Bounds = new Rectangle(0, 0, bodyW, pnlIssueTags.Bottom);
+                descTopY = pnlEquipmentFields.Bottom + 12;
             }
             else
             {
@@ -1108,11 +1214,65 @@ namespace QuanLyGym.UI.Forms.PT
             int detailY = cardPad + innerH - detailH;
             pnlDetail.Bounds = new Rectangle(cardPad, detailY, innerW, detailH);
 
-            // DataGridView fills middle region
+            // DataGridView fills middle region + DPI-aware safe column widths
             int gridH = Math.Max(140, detailY - 10 - gridTop);
             dgvHistory.Bounds = new Rectangle(cardPad, gridTop, innerW, gridH);
+            AdaptHistoryGridColumns();
 
             LayoutDetailLabels();
+        }
+
+        private static int MeasureHistoryColumnWidth(
+            string headerText,
+            string sampleCellText,
+            Font headerFont,
+            Font cellFont,
+            Padding headerPad,
+            Padding cellPad,
+            int minFloor)
+        {
+            const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            int headerW = TextRenderer.MeasureText(headerText, headerFont, Size.Empty, flags).Width + headerPad.Horizontal + 18;
+            int cellW = TextRenderer.MeasureText(sampleCellText, cellFont, Size.Empty, flags).Width + cellPad.Horizontal + 18;
+            return Math.Max(minFloor, Math.Max(headerW, cellW));
+        }
+
+        private void AdaptHistoryGridColumns()
+        {
+            if (dgvHistory == null || dgvHistory.Columns.Count < 5)
+                return;
+
+            Font headerFont = dgvHistory.ColumnHeadersDefaultCellStyle.Font ?? PTUITheme.FontSmallBold;
+            Font cellFont = dgvHistory.DefaultCellStyle.Font ?? PTUITheme.FontSmall;
+            Padding headerPad = dgvHistory.ColumnHeadersDefaultCellStyle.Padding;
+            Padding cellPad = dgvHistory.DefaultCellStyle.Padding;
+
+            int codeW = MeasureHistoryColumnWidth("Mã", "#INC-999", headerFont, cellFont, headerPad, cellPad, 94);
+            int dateW = MeasureHistoryColumnWidth("Ngày gửi", "28/12/26 23:59", headerFont, cellFont, headerPad, cellPad, 142);
+            int catW = MeasureHistoryColumnWidth("Loại", "Thiết bị", headerFont, cellFont, headerPad, cellPad, 84);
+            int statusW = MeasureHistoryColumnWidth("Trạng thái", "Đã tiếp nhận", headerFont, PTUITheme.FontSmallBold, headerPad, cellPad, 138);
+
+            SetHistoryFixedColWidth("Code", codeW);
+            SetHistoryFixedColWidth("Date", dateW);
+            SetHistoryFixedColWidth("Category", catW);
+            SetHistoryFixedColWidth("Status", statusW);
+
+            var colTarget = dgvHistory.Columns["Target"];
+            if (colTarget != null)
+            {
+                colTarget.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                colTarget.MinimumWidth = 150;
+            }
+        }
+
+        private void SetHistoryFixedColWidth(string colName, int width)
+        {
+            var col = dgvHistory.Columns[colName];
+            if (col == null) return;
+            col.SortMode = DataGridViewColumnSortMode.NotSortable;
+            col.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            col.MinimumWidth = width;
+            col.Width = width;
         }
 
         private void LayoutDetailLabels()
@@ -1408,6 +1568,16 @@ namespace QuanLyGym.UI.Forms.PT
             var equipments = _incidentService.GetEquipments(selBranch?.Value, selRoom?.Value);
             cboEquipment.Items.Clear();
 
+            if (equipments.Count == 0)
+            {
+                cboEquipment.Items.Add("— Phòng chưa có thiết bị —");
+                cboEquipment.SelectedIndex = 0;
+                cboEquipment.Enabled = false;
+                return;
+            }
+
+            cboEquipment.Enabled = true;
+
             int selectedIdx = 0;
             for (int i = 0; i < equipments.Count; i++)
             {
@@ -1421,10 +1591,7 @@ namespace QuanLyGym.UI.Forms.PT
                     selectedIdx = i;
             }
 
-            if (cboEquipment.Items.Count > 0)
-            {
-                cboEquipment.SelectedIndex = selectedIdx;
-            }
+            cboEquipment.SelectedIndex = selectedIdx;
         }
 
         private void BtnSubmit_Click(object? sender, EventArgs e)

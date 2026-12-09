@@ -134,7 +134,6 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void SetupSidebar()
         {
-            pnlSidebar.Paint += PnlSidebar_Paint;
             pnlBrand.Paint += PnlBrand_Paint;
             pnlPTProfile.Paint += PnlPTProfile_Paint;
             pnlTopHeader.Paint += PnlTopHeader_Paint;
@@ -250,14 +249,6 @@ namespace QuanLyGym.UI.Forms.PT
                 y += btnHeight + gap;
             }
             pnlMenuContainer.ResumeLayout(false);
-        }
-
-        private static string GetInitials(string name)
-        {
-            var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) return "PT";
-            if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper();
-            return (parts[^2][0].ToString() + parts[^1][0]).ToUpper();
         }
 
         private void InitViews()
@@ -511,15 +502,6 @@ namespace QuanLyGym.UI.Forms.PT
             Rectangle statusRect = new Rectangle(textLeft, textStartY + nameH + textGap, textWidth, specH + 2);
             TextRenderer.DrawText(g, specText, specFont, statusRect, PTUITheme.TextMuted,
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-        }
-
-        private void PnlSidebar_Paint(object? sender, PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            using (Pen borderPen = new Pen(PTUITheme.CardBorder, 1))
-            {
-                g.DrawLine(borderPen, pnlSidebar.Width - 1, 0, pnlSidebar.Width - 1, pnlSidebar.Height);
-            }
         }
 
         private void PnlTopHeader_Paint(object? sender, PaintEventArgs e)

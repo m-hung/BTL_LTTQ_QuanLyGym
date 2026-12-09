@@ -24,6 +24,7 @@ namespace QuanLyGym.UI.Forms.PT
         private static readonly Color CardItemHoverBg = Color.FromArgb(26, 32, 44);
         private static readonly Color CardItemSelectedBg = Color.FromArgb(27, 36, 24);
         private static readonly Color FooterBg = Color.FromArgb(18, 22, 30);
+        private static readonly Font RosterBadgeFont = new Font("Segoe UI", 7.8f, FontStyle.Bold);
 
         private sealed class HistoryComboItem
         {
@@ -143,11 +144,6 @@ namespace QuanLyGym.UI.Forms.PT
         public void RefreshData()
         {
             if (IsDisposed) return;
-
-            if (dtpSessionDate != null && dtpSessionDate.MaxDate.Date != DateTime.Today)
-            {
-                dtpSessionDate.MaxDate = DateTime.Today;
-            }
 
             int? keepClassId = _selectedClass?.ClassID;
             LoadAssignedClasses(keepClassId);
@@ -557,11 +553,11 @@ namespace QuanLyGym.UI.Forms.PT
 
             lblDateCaption = new Label
             {
-                Text = "Ngày buổi học:",
+                Text = "Ngày buổi tập:",
                 Font = PTUITheme.FontSmallBold,
                 ForeColor = PTUITheme.TextMuted,
                 BackColor = PTUITheme.CardBg,
-                AutoSize = false,
+                AutoSize = true,
                 TextAlign = ContentAlignment.MiddleLeft,
                 UseMnemonic = false
             };
@@ -570,7 +566,6 @@ namespace QuanLyGym.UI.Forms.PT
             {
                 Format = DateTimePickerFormat.Custom,
                 CustomFormat = "dd/MM/yyyy",
-                MaxDate = DateTime.Today,
                 Value = DateTime.Today,
                 Font = PTUITheme.FontSmallBold,
                 CalendarMonthBackground = PTUITheme.CardBg,
@@ -587,6 +582,8 @@ namespace QuanLyGym.UI.Forms.PT
                 BackColor = PTUITheme.InputBg,
                 ForeColor = PTUITheme.TextMuted,
                 FlatStyle = FlatStyle.Flat,
+                Padding = Padding.Empty,
+                AutoEllipsis = false,
                 Cursor = Cursors.Hand,
                 UseMnemonic = false,
                 UseCompatibleTextRendering = false
@@ -751,7 +748,7 @@ namespace QuanLyGym.UI.Forms.PT
                 BackgroundColor = GridBg,
                 GridColor = PTUITheme.CardBorder,
                 ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
-                ColumnHeadersHeight = 36
+                ColumnHeadersHeight = Math.Max(38, TextRenderer.MeasureText("Ngày ĐK", PTUITheme.FontSmallBold).Height + 18)
             };
             EnableDoubleBuffer(grid);
             grid.RowTemplate.Height = 52;
@@ -794,14 +791,14 @@ namespace QuanLyGym.UI.Forms.PT
                 HeaderText = "STT",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 36,
-                MinimumWidth = 34,
+                Width = 58,
+                MinimumWidth = 56,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             };
             colStt.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            colStt.HeaderCell.Style.Padding = new Padding(2, 0, 2, 0);
+            colStt.HeaderCell.Style.Padding = new Padding(4, 0, 4, 0);
             colStt.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            colStt.DefaultCellStyle.Padding = new Padding(2, 0, 2, 0);
+            colStt.DefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
             colStt.DefaultCellStyle.Font = PTUITheme.FontSmallBold;
             colStt.DefaultCellStyle.ForeColor = PTUITheme.TextMuted;
 
@@ -811,8 +808,8 @@ namespace QuanLyGym.UI.Forms.PT
                 HeaderText = "Học viên",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                FillWeight = 115,
-                MinimumWidth = 110,
+                FillWeight = 55,
+                MinimumWidth = 200,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             };
 
@@ -822,12 +819,14 @@ namespace QuanLyGym.UI.Forms.PT
                 HeaderText = "Ngày ĐK",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 84,
-                MinimumWidth = 78,
+                Width = 120,
+                MinimumWidth = 115,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             };
             colEnrollDate.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            colEnrollDate.HeaderCell.Style.Padding = new Padding(4, 0, 4, 0);
             colEnrollDate.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            colEnrollDate.DefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
             colEnrollDate.DefaultCellStyle.ForeColor = PTUITheme.TextMuted;
 
             var colStatus = new DataGridViewTextBoxColumn
@@ -836,11 +835,12 @@ namespace QuanLyGym.UI.Forms.PT
                 HeaderText = "Trạng thái",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 96,
-                MinimumWidth = 86,
+                Width = 126,
+                MinimumWidth = 120,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             };
             colStatus.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            colStatus.HeaderCell.Style.Padding = new Padding(4, 0, 4, 0);
 
             var colQuickMark = new DataGridViewTextBoxColumn
             {
@@ -848,11 +848,12 @@ namespace QuanLyGym.UI.Forms.PT
                 HeaderText = "Điểm danh nhanh",
                 ReadOnly = true,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = 216,
-                MinimumWidth = 176,
+                Width = 246,
+                MinimumWidth = 240,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             };
             colQuickMark.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            colQuickMark.HeaderCell.Style.Padding = new Padding(4, 0, 4, 0);
 
             var colNote = new DataGridViewTextBoxColumn
             {
@@ -861,8 +862,8 @@ namespace QuanLyGym.UI.Forms.PT
                 ReadOnly = false,
                 MaxInputLength = PTGroupClassService.MaxNoteLength,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                FillWeight = 75,
-                MinimumWidth = 68,
+                FillWeight = 45,
+                MinimumWidth = 150,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             };
 
@@ -1031,50 +1032,79 @@ namespace QuanLyGym.UI.Forms.PT
             int innerW = Math.Max(340, cardRoster.ClientSize.Width - cardPad * 2);
             int innerH = Math.Max(260, cardRoster.ClientSize.Height - cardPad * 2);
 
-            // 1. Class Header + History Dropdown
-            bool stackHistory = innerW < 640;
-            int historyW = stackHistory ? innerW : Math.Min(250, Math.Max(195, innerW / 3));
+            // 1. Class Header + Status Badge + History Dropdown (chịu DPI 125%-150%)
+            const TextFormatFlags measureFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            int badgeW = lblClassStatusBadge.Visible
+                ? Math.Max(104, TextRenderer.MeasureText(lblClassStatusBadge.Text, lblClassStatusBadge.Font, Size.Empty, measureFlags).Width + 22)
+                : 0;
+            int badgeH = Math.Max(24, TextRenderer.MeasureText(
+                string.IsNullOrEmpty(lblClassStatusBadge.Text) ? "Đang hoạt động" : lblClassStatusBadge.Text,
+                lblClassStatusBadge.Font, Size.Empty, measureFlags).Height + 8);
+
+            int longestHistoryW = MeasureLongestHistoryItemWidth();
+            int desiredHistoryW = Math.Clamp(Math.Max(275, longestHistoryW + 40), 275, 305);
+            bool stackHistory = innerW < desiredHistoryW + (badgeW > 0 ? badgeW + 10 : 0) + 190;
 
             if (stackHistory)
             {
-                int badgeW = lblClassStatusBadge.Visible ? 96 : 0;
-                int nameW = Math.Max(120, innerW - (badgeW > 0 ? badgeW + 8 : 0));
-                lblSelectedClassName.Bounds = new Rectangle(0, 0, nameW, 24);
+                int nameW = Math.Max(120, innerW - (badgeW > 0 ? badgeW + 10 : 0));
+                lblSelectedClassName.Bounds = new Rectangle(0, 0, nameW, 26);
                 if (lblClassStatusBadge.Visible)
-                    lblClassStatusBadge.Bounds = new Rectangle(innerW - badgeW, 1, badgeW, 22);
-                lblSelectedClassMeta.Bounds = new Rectangle(0, 26, innerW, 20);
-                cboHistory.Bounds = new Rectangle(0, 50, innerW, 30);
-                pnlClassHeader.Bounds = new Rectangle(cardPad, cardPad, innerW, 84);
+                    lblClassStatusBadge.Bounds = new Rectangle(innerW - badgeW, 1, badgeW, badgeH);
+                lblSelectedClassMeta.Bounds = new Rectangle(0, 28, innerW, 20);
+                cboHistory.Bounds = new Rectangle(0, 52, innerW, 32);
+                cboHistory.DropDownWidth = Math.Max(cboHistory.Width, longestHistoryW + 32);
+                pnlClassHeader.Bounds = new Rectangle(cardPad, cardPad, innerW, 88);
             }
             else
             {
-                int leftHeaderW = Math.Max(200, innerW - historyW - 12);
-                int badgeW = lblClassStatusBadge.Visible ? 98 : 0;
-                int nameW = Math.Max(120, leftHeaderW - (badgeW > 0 ? badgeW + 8 : 0));
-                lblSelectedClassName.Bounds = new Rectangle(0, 0, nameW, 26);
+                int historyW = Math.Min(desiredHistoryW, Math.Max(270, innerW - (badgeW > 0 ? badgeW + 10 : 0) - 180));
+                int historyX = innerW - historyW;
+                cboHistory.Bounds = new Rectangle(historyX, 4, historyW, 32);
+                cboHistory.DropDownWidth = Math.Max(cboHistory.Width, longestHistoryW + 32);
+
+                int rightLimitForName;
                 if (lblClassStatusBadge.Visible)
-                    lblClassStatusBadge.Bounds = new Rectangle(nameW + 8, 2, badgeW, 22);
-                lblSelectedClassMeta.Bounds = new Rectangle(0, 28, leftHeaderW, 20);
-                cboHistory.Bounds = new Rectangle(innerW - historyW, 6, historyW, 32);
+                {
+                    int badgeX = historyX - 10 - badgeW;
+                    lblClassStatusBadge.Bounds = new Rectangle(badgeX, 6, badgeW, badgeH);
+                    rightLimitForName = badgeX - 10;
+                }
+                else
+                {
+                    rightLimitForName = historyX - 12;
+                }
+
+                int nameW = Math.Max(120, rightLimitForName);
+                int metaW = Math.Max(160, historyX - 12);
+                lblSelectedClassName.Bounds = new Rectangle(0, 0, nameW, 26);
+                lblSelectedClassMeta.Bounds = new Rectangle(0, 28, metaW, 20);
                 pnlClassHeader.Bounds = new Rectangle(cardPad, cardPad, innerW, 52);
             }
 
-            // 2. Action Toolbar (DatePicker + Today + MarkAll + Save)
+            // 2. Action Toolbar (Label + DatePicker + Today + MarkAll + Save)
             int toolbarTop = pnlClassHeader.Bottom + 8;
-            bool stackToolbar = innerW < 610;
             int btnH = 32;
-            int dateCapW = 86;
-            int dtpW = 112;
-            int todayW = 72;
-            int markAllW = innerW < 560 ? 118 : 130;
-            int saveW = innerW < 560 ? 112 : 126;
+            int dateCapW = TextRenderer.MeasureText(lblDateCaption.Text, lblDateCaption.Font, Size.Empty, measureFlags).Width + 6;
+            int dtpW = Math.Max(132, TextRenderer.MeasureText("28/12/2026", dtpSessionDate.Font, Size.Empty, measureFlags).Width + 42);
+            int dtpH = Math.Max(26, dtpSessionDate.PreferredHeight);
+            int todayW = Math.Max(92, TextRenderer.MeasureText(btnToday.Text, btnToday.Font, Size.Empty, measureFlags).Width + 24);
+            int markAllW = Math.Max(130, TextRenderer.MeasureText(btnMarkAllAttended.Text, btnMarkAllAttended.Font, Size.Empty, measureFlags).Width + 24);
+            int saveW = Math.Max(126, TextRenderer.MeasureText(btnSaveAttendance.Text, btnSaveAttendance.Font, Size.Empty, measureFlags).Width + 24);
+
+            int leftToolbarW = dateCapW + 8 + dtpW + 8 + todayW;
+            int rightToolbarW = markAllW + 8 + saveW;
+            bool stackToolbar = leftToolbarW + rightToolbarW + 12 > innerW;
+
+            int capY = Math.Max(0, (btnH - lblDateCaption.PreferredHeight) / 2);
+            lblDateCaption.Location = new Point(0, capY);
+            int dtpX = Math.Max(lblDateCaption.Right, dateCapW) + 8;
+            int dtpY = Math.Max(0, (btnH - dtpH) / 2);
+            dtpSessionDate.Bounds = new Rectangle(dtpX, dtpY, dtpW, dtpH);
+            btnToday.Bounds = new Rectangle(dtpSessionDate.Right + 8, 0, todayW, btnH);
 
             if (stackToolbar)
             {
-                lblDateCaption.Bounds = new Rectangle(0, 0, dateCapW, btnH);
-                dtpSessionDate.Bounds = new Rectangle(lblDateCaption.Right + 4, 3, dtpW, 26);
-                btnToday.Bounds = new Rectangle(dtpSessionDate.Right + 6, 0, todayW, btnH);
-
                 int row2Y = btnH + 8;
                 btnSaveAttendance.Bounds = new Rectangle(innerW - saveW, row2Y, saveW, btnH);
                 btnMarkAllAttended.Bounds = new Rectangle(btnSaveAttendance.Left - 8 - markAllW, row2Y, markAllW, btnH);
@@ -1083,10 +1113,6 @@ namespace QuanLyGym.UI.Forms.PT
             }
             else
             {
-                lblDateCaption.Bounds = new Rectangle(0, 0, dateCapW, btnH);
-                dtpSessionDate.Bounds = new Rectangle(lblDateCaption.Right + 4, 3, dtpW, 26);
-                btnToday.Bounds = new Rectangle(dtpSessionDate.Right + 6, 0, todayW, btnH);
-
                 btnSaveAttendance.Bounds = new Rectangle(innerW - saveW, 0, saveW, btnH);
                 btnMarkAllAttended.Bounds = new Rectangle(btnSaveAttendance.Left - 8 - markAllW, 0, markAllW, btnH);
 
@@ -1132,20 +1158,98 @@ namespace QuanLyGym.UI.Forms.PT
             AdaptRosterGridColumns(innerW);
         }
 
+        private static int MeasureRosterColumnWidth(
+            string headerText,
+            string sampleCellText,
+            Font headerFont,
+            Font cellFont,
+            Padding headerPad,
+            Padding cellPad,
+            int minFloor)
+        {
+            const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            int headerW = TextRenderer.MeasureText(headerText, headerFont, Size.Empty, flags).Width + headerPad.Horizontal + 20;
+            int cellW = string.IsNullOrEmpty(sampleCellText)
+                ? 0
+                : TextRenderer.MeasureText(sampleCellText, cellFont, Size.Empty, flags).Width + cellPad.Horizontal + 20;
+            return Math.Max(minFloor, Math.Max(headerW, cellW));
+        }
+
         private void AdaptRosterGridColumns(int gridWidth)
         {
             if (dgvRoster == null || dgvRoster.Columns.Count < 6)
                 return;
 
-            bool showEnrollDateCol = gridWidth >= 720;
-            bool compactCols = gridWidth < 590;
+            Font headerFont = dgvRoster.ColumnHeadersDefaultCellStyle.Font ?? PTUITheme.FontSmallBold;
+            Font cellFont = dgvRoster.DefaultCellStyle.Font ?? PTUITheme.FontSmall;
+            Padding defaultHeaderPad = dgvRoster.ColumnHeadersDefaultCellStyle.Padding;
 
-            dgvRoster.Columns["colEnrollDate"].Visible = showEnrollDateCol;
-            dgvRoster.Columns["colStt"].Width = compactCols ? 38 : 42;
-            dgvRoster.Columns["colStatus"].Width = compactCols ? 88 : 102;
-            dgvRoster.Columns["colQuickMark"].Width = compactCols ? 176 : 220;
-            dgvRoster.Columns["colMember"].MinimumWidth = compactCols ? 104 : 120;
-            dgvRoster.Columns["colNote"].MinimumWidth = compactCols ? 62 : 76;
+            var colStt = dgvRoster.Columns["colStt"];
+            var colMember = dgvRoster.Columns["colMember"];
+            var colEnroll = dgvRoster.Columns["colEnrollDate"];
+            var colStatus = dgvRoster.Columns["colStatus"];
+            var colQuick = dgvRoster.Columns["colQuickMark"];
+            var colNote = dgvRoster.Columns["colNote"];
+
+            Padding sttPad = colStt.DefaultCellStyle.Padding;
+            Padding enrollPad = colEnroll.DefaultCellStyle.Padding;
+
+            // Đo động chịu DPI 125%-150% + padding ô + 20px dự phòng
+            int sttW = MeasureRosterColumnWidth("STT", "999", headerFont, PTUITheme.FontSmallBold, sttPad, sttPad, 58);
+            int enrollW = MeasureRosterColumnWidth("Ngày ĐK", "28/12/2026", headerFont, cellFont, enrollPad, enrollPad, 120);
+            int fullStatusW = MeasureRosterColumnWidth("Trạng thái", "Chưa điểm danh", headerFont, RosterBadgeFont, defaultHeaderPad, new Padding(10, 0, 10, 0), 126);
+            int compactStatusW = MeasureRosterColumnWidth("Trạng thái", "Chưa chấm", headerFont, RosterBadgeFont, defaultHeaderPad, new Padding(8, 0, 8, 0), 106);
+
+            const TextFormatFlags pillFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            int pill0W = TextRenderer.MeasureText("✓ Có mặt", RosterBadgeFont, Size.Empty, pillFlags).Width + 16;
+            int pill1W = TextRenderer.MeasureText("✕ Vắng", RosterBadgeFont, Size.Empty, pillFlags).Width + 16;
+            int pill2W = TextRenderer.MeasureText("✎ Có phép", RosterBadgeFont, Size.Empty, pillFlags).Width + 16;
+            int fullQuickW = Math.Max(
+                MeasureRosterColumnWidth("Điểm danh nhanh", string.Empty, headerFont, RosterBadgeFont, defaultHeaderPad, Padding.Empty, 244),
+                pill0W + pill1W + pill2W + 24);
+
+            int cPill0W = TextRenderer.MeasureText("✓ Có", RosterBadgeFont, Size.Empty, pillFlags).Width + 14;
+            int cPill1W = TextRenderer.MeasureText("✕ Vắng", RosterBadgeFont, Size.Empty, pillFlags).Width + 14;
+            int cPill2W = TextRenderer.MeasureText("✎ Phép", RosterBadgeFont, Size.Empty, pillFlags).Width + 14;
+            int compactQuickW = Math.Max(188, cPill0W + cPill1W + cPill2W + 20);
+
+            int usableW = Math.Max(420, gridWidth - SystemInformation.VerticalScrollBarWidth - 4);
+            int fixedWideTotal = sttW + enrollW + fullStatusW + fullQuickW;
+
+            // Chỉ hiện cột Ngày ĐK khi đủ chỗ cho cả 2 cột Fill (Học viên + Ghi chú); khi hẹp Ngày ĐK tự hiển thị ở dòng phụ cột Học viên
+            bool showEnrollDateCol = usableW >= fixedWideTotal + 260;
+            bool compactCols = !showEnrollDateCol && usableW < (sttW + fullStatusW + fullQuickW + 210);
+
+            int targetStatusW = compactCols ? compactStatusW : fullStatusW;
+            int targetQuickW = compactCols ? compactQuickW : fullQuickW;
+            int fixedUsed = sttW + (showEnrollDateCol ? enrollW : 0) + targetStatusW + targetQuickW;
+            int remainingForFill = Math.Max(180, usableW - fixedUsed);
+
+            colEnroll.Visible = showEnrollDateCol;
+            colStt.MinimumWidth = sttW;
+            colStt.Width = sttW;
+            colEnroll.MinimumWidth = enrollW;
+            colEnroll.Width = enrollW;
+            colStatus.MinimumWidth = targetStatusW;
+            colStatus.Width = targetStatusW;
+            colQuick.MinimumWidth = targetQuickW;
+            colQuick.Width = targetQuickW;
+
+            // Học viên (55%) và Ghi chú (45%) tự chia phần diện tích còn lại, không đẩy cột khỏi khung khi thu nhỏ
+            colMember.FillWeight = 55;
+            colNote.FillWeight = 45;
+            if (remainingForFill >= 350)
+            {
+                colMember.MinimumWidth = 200;
+                colNote.MinimumWidth = 150;
+            }
+            else
+            {
+                int minMember = Math.Max(110, (int)(remainingForFill * 0.55));
+                int minNote = Math.Max(70, remainingForFill - minMember);
+                colMember.MinimumWidth = minMember;
+                colNote.MinimumWidth = minNote;
+            }
         }
 
         // =========================================================================
@@ -1243,11 +1347,12 @@ namespace QuanLyGym.UI.Forms.PT
         private void RenderClassCards()
         {
             pnlClassList.SuspendLayout();
-            foreach (Control old in pnlClassList.Controls)
+            var oldCards = pnlClassList.Controls.Cast<Control>().ToList();
+            pnlClassList.Controls.Clear();
+            foreach (Control old in oldCards)
             {
                 old.Dispose();
             }
-            pnlClassList.Controls.Clear();
 
             if (!string.IsNullOrWhiteSpace(_lastErrorMessage))
             {
@@ -1447,6 +1552,23 @@ namespace QuanLyGym.UI.Forms.PT
             LoadSessionRoster(classId, sessionDate);
         }
 
+        private int MeasureLongestHistoryItemWidth()
+        {
+            if (cboHistory == null || cboHistory.Items.Count == 0)
+                return 230;
+
+            const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            int maxW = 220;
+            foreach (object item in cboHistory.Items)
+            {
+                string text = item?.ToString() ?? string.Empty;
+                int w = TextRenderer.MeasureText(text, cboHistory.Font, Size.Empty, flags).Width;
+                if (w > maxW)
+                    maxW = w;
+            }
+            return maxW;
+        }
+
         private void LoadSessionHistoryDropdown(int classId, DateTime currentDate)
         {
             var histRes = _classService.GetSessionHistory(_ptId, classId, take: 20);
@@ -1472,7 +1594,7 @@ namespace QuanLyGym.UI.Forms.PT
                     var h = _sessionHistory[i];
                     cboHistory.Items.Add(new HistoryComboItem
                     {
-                        Text = h.SummaryDisplay,
+                        Text = $"{h.SessionDateDisplay} — CM: {h.AttendedCount} | V: {h.AbsentCount} | CP: {h.ExcusedCount}",
                         SessionDate = h.SessionDate.Date
                     });
                     if (h.SessionDate.Date == currentDate.Date)
@@ -1482,12 +1604,19 @@ namespace QuanLyGym.UI.Forms.PT
                 }
 
                 cboHistory.SelectedIndex = selectedIdx;
+                cboHistory.DropDownWidth = Math.Max(cboHistory.Width, MeasureLongestHistoryItemWidth() + 32);
             }
             finally
             {
                 _suppressEvents = false;
             }
         }
+
+        private bool CanEditCurrentSession =>
+            _currentRoster != null
+            && _currentRoster.ClassInfo.Status
+            && _currentRoster.Members.Count > 0
+            && _currentRoster.SessionDate.Date == DateTime.Today;
 
         private void LoadSessionRoster(int classId, DateTime sessionDate)
         {
@@ -1532,6 +1661,14 @@ namespace QuanLyGym.UI.Forms.PT
                 lblWarningText.ForeColor = Color.FromArgb(254, 205, 211);
                 pnlWarningBanner.Visible = true;
             }
+            else if (_selectedDate < DateTime.Today)
+            {
+                _warningAccent = Amber;
+                _warningBg = AmberDark;
+                lblWarningText.Text = $"Buổi học ngày {_selectedDate:dd/MM/yyyy} đã qua — Chỉ được xem lịch sử, không thể điểm danh hoặc chỉnh sửa ngày trong quá khứ.";
+                lblWarningText.ForeColor = Color.FromArgb(254, 240, 138);
+                pnlWarningBanner.Visible = true;
+            }
             else if (!_currentRoster.IsScheduledOnDate && !string.IsNullOrWhiteSpace(_currentRoster.DayMismatchWarning))
             {
                 _warningAccent = Amber;
@@ -1545,7 +1682,7 @@ namespace QuanLyGym.UI.Forms.PT
                 pnlWarningBanner.Visible = false;
             }
 
-            bool canEdit = cls.Status && _currentRoster.Members.Count > 0;
+            bool canEdit = CanEditCurrentSession;
             btnMarkAllAttended.Enabled = canEdit;
             btnSaveAttendance.Enabled = canEdit;
             btnSaveAttendance.BackColor = canEdit ? PTUITheme.PrimaryLime : Color.FromArgb(52, 58, 72);
@@ -1571,9 +1708,29 @@ namespace QuanLyGym.UI.Forms.PT
             pnlWarningBanner.Visible = false;
 
             btnMarkAllAttended.Enabled = false;
+            btnMarkAllAttended.BackColor = Color.FromArgb(30, 34, 44);
+            btnMarkAllAttended.ForeColor = PTUITheme.TextDarkMuted;
+            btnMarkAllAttended.FlatAppearance.BorderColor = PTUITheme.CardBorder;
             btnSaveAttendance.Enabled = false;
             btnSaveAttendance.BackColor = Color.FromArgb(52, 58, 72);
             btnSaveAttendance.ForeColor = PTUITheme.TextDarkMuted;
+
+            _sessionHistory.Clear();
+            _suppressEvents = true;
+            try
+            {
+                cboHistory.Items.Clear();
+                cboHistory.Items.Add(new HistoryComboItem
+                {
+                    Text = "Lịch sử điểm danh (0 buổi)",
+                    SessionDate = null
+                });
+                cboHistory.SelectedIndex = 0;
+            }
+            finally
+            {
+                _suppressEvents = false;
+            }
 
             dgvRoster.Rows.Clear();
             lblRosterEmpty.Text = emptyMessage;
@@ -1675,6 +1832,35 @@ namespace QuanLyGym.UI.Forms.PT
             if (_suppressEvents) return;
 
             DateTime chosen = dtpSessionDate.Value.Date;
+            if (chosen > DateTime.Today)
+            {
+                DateTime fallbackDate = (_selectedDate != DateTime.Today && _hasUnsavedChanges)
+                    ? _selectedDate
+                    : DateTime.Today;
+
+                _suppressEvents = true;
+                try
+                {
+                    dtpSessionDate.Value = fallbackDate;
+                }
+                finally
+                {
+                    _suppressEvents = false;
+                }
+
+                ShowToast("Không thể điểm danh cho ngày trong tương lai.", isSuccess: false, isWarning: true);
+
+                if (_selectedDate != fallbackDate)
+                {
+                    _selectedDate = fallbackDate;
+                    if (_selectedClass != null)
+                    {
+                        LoadHistoryAndRoster(_selectedClass.ClassID, _selectedDate);
+                    }
+                }
+                return;
+            }
+
             if (chosen == _selectedDate) return;
 
             if (!ConfirmDiscardIfDirty())
@@ -1749,7 +1935,7 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void BtnMarkAllAttended_Click(object? sender, EventArgs e)
         {
-            if (_currentRoster == null || !_currentRoster.ClassInfo.Status || _currentRoster.Members.Count == 0)
+            if (!CanEditCurrentSession)
                 return;
 
             dgvRoster.CommitEdit(DataGridViewDataErrorContexts.Commit);
@@ -1781,6 +1967,18 @@ namespace QuanLyGym.UI.Forms.PT
             if (!_currentRoster.ClassInfo.Status)
             {
                 ShowToast("Lớp học đã tạm ngưng hoạt động, không thể lưu điểm danh.", isSuccess: false, isWarning: false);
+                return;
+            }
+
+            if (_selectedDate > DateTime.Today)
+            {
+                ShowToast("Không thể điểm danh cho ngày trong tương lai.", isSuccess: false, isWarning: true);
+                return;
+            }
+
+            if (_selectedDate < DateTime.Today)
+            {
+                ShowToast("Không thể điểm danh hoặc chỉnh sửa điểm danh cho ngày trong quá khứ.", isSuccess: false, isWarning: true);
                 return;
             }
 
@@ -1917,19 +2115,18 @@ namespace QuanLyGym.UI.Forms.PT
                     default:
                         bg = Color.FromArgb(32, 37, 50);
                         fg = PTUITheme.TextDarkMuted;
-                        text = e.CellBounds.Width < 94 ? "Chưa chấm" : "Chưa điểm danh";
+                        text = e.CellBounds.Width < 118 ? "Chưa chấm" : "Chưa điểm danh";
                         break;
                 }
 
-                int bw = Math.Max(68, e.CellBounds.Width - 14);
+                int bw = Math.Max(76, e.CellBounds.Width - 12);
                 int bh = 24;
                 Rectangle badgeRect = new Rectangle(
                     e.CellBounds.X + (e.CellBounds.Width - bw) / 2,
                     e.CellBounds.Y + (e.CellBounds.Height - bh) / 2,
                     bw, bh);
 
-                using var badgeFont = new Font("Segoe UI", 7.8f, FontStyle.Bold);
-                PTUITheme.DrawBadge(g, text, badgeRect, bg, fg, badgeFont, 6);
+                PTUITheme.DrawBadge(g, text, badgeRect, bg, fg, RosterBadgeFont, 6);
 
                 DrawBottomRowBorder(g, e.CellBounds);
                 e.Handled = true;
@@ -1938,8 +2135,8 @@ namespace QuanLyGym.UI.Forms.PT
 
             if (colName == "colQuickMark")
             {
-                bool canEdit = _currentRoster != null && _currentRoster.ClassInfo.Status;
-                bool compactPills = e.CellBounds.Width < 200;
+                bool canEdit = CanEditCurrentSession;
+                bool compactPills = e.CellBounds.Width < 226;
                 var rects = GetQuickMarkRects(e.CellBounds, compactPills);
 
                 DrawTogglePill(g, rects[0], compactPills ? "✓ Có" : "✓ Có mặt",
@@ -1967,11 +2164,15 @@ namespace QuanLyGym.UI.Forms.PT
 
         private static Rectangle[] GetQuickMarkRects(Rectangle cellBounds, bool compact)
         {
-            int gap = 4;
+            int gap = 5;
             int h = 28;
-            int w0 = compact ? 50 : 68;
-            int w1 = compact ? 54 : 62;
-            int w2 = compact ? 56 : 70;
+            int innerW = Math.Max(164, cellBounds.Width - 12);
+            int availForButtons = Math.Max(150, innerW - gap * 2);
+
+            int w0 = compact ? (int)Math.Round(availForButtons * 0.30) : (int)Math.Round(availForButtons * 0.34);
+            int w1 = compact ? (int)Math.Round(availForButtons * 0.34) : (int)Math.Round(availForButtons * 0.30);
+            int w2 = availForButtons - w0 - w1;
+
             int totalW = w0 + w1 + w2 + gap * 2;
             int startX = cellBounds.X + Math.Max(4, (cellBounds.Width - totalW) / 2);
             int y = cellBounds.Y + (cellBounds.Height - h) / 2;
@@ -2011,8 +2212,7 @@ namespace QuanLyGym.UI.Forms.PT
             {
                 PTUITheme.DrawRoundedRectangle(g, p, rect, 6);
             }
-            using var f = new Font("Segoe UI", 7.8f, FontStyle.Bold);
-            TextRenderer.DrawText(g, text, f, rect, fg,
+            TextRenderer.DrawText(g, text, RosterBadgeFont, rect, fg,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
         }
 
@@ -2020,8 +2220,7 @@ namespace QuanLyGym.UI.Forms.PT
         {
             if (e.RowIndex >= 0
                 && e.ColumnIndex == dgvRoster.Columns["colQuickMark"].Index
-                && _currentRoster != null
-                && _currentRoster.ClassInfo.Status)
+                && CanEditCurrentSession)
             {
                 dgvRoster.Cursor = Cursors.Hand;
             }
@@ -2035,13 +2234,19 @@ namespace QuanLyGym.UI.Forms.PT
         {
             if (e.RowIndex < 0 || e.ColumnIndex != dgvRoster.Columns["colQuickMark"].Index)
                 return;
-            if (_currentRoster == null || !_currentRoster.ClassInfo.Status)
+            if (!CanEditCurrentSession)
+            {
+                if (_currentRoster != null && _currentRoster.ClassInfo.Status && _currentRoster.SessionDate.Date < DateTime.Today)
+                {
+                    ShowToast("Không thể điểm danh cho ngày trong quá khứ. Nhấn \"Hôm nay\" để điểm danh buổi học hôm nay.", isSuccess: false, isWarning: true);
+                }
                 return;
+            }
             if (dgvRoster.Rows[e.RowIndex].Tag is not PTSessionRosterItemDto item)
                 return;
 
             Rectangle cellRect = dgvRoster.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, false);
-            bool compactPills = cellRect.Width < 200;
+            bool compactPills = cellRect.Width < 226;
             var rects = GetQuickMarkRects(cellRect, compactPills);
 
             Point clickPt = new Point(cellRect.X + e.X, cellRect.Y + e.Y);
@@ -2073,7 +2278,7 @@ namespace QuanLyGym.UI.Forms.PT
                 return;
             }
 
-            if (_currentRoster == null || !_currentRoster.ClassInfo.Status)
+            if (!CanEditCurrentSession)
             {
                 e.Cancel = true;
             }

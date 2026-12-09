@@ -279,8 +279,13 @@ namespace QuanLyGym.UI.Forms.PT
                 Font = new Font("Segoe UI", 9.25f, FontStyle.Regular),
                 SelectionBackColor = Color.FromArgb(34, 44, 24),
                 SelectionForeColor = PTUITheme.PrimaryLime,
-                Padding = new Padding(6, 0, 4, 0)
+                Padding = new Padding(6, 0, 4, 0),
+                WrapMode = DataGridViewTriState.False
             };
+
+            dgvMembersInBody.ColumnHeadersHeight = Math.Max(
+                40,
+                TextRenderer.MeasureText("CÂN NẶNG", dgvMembersInBody.ColumnHeadersDefaultCellStyle.Font).Height + 18);
 
             dgvMembersInBody.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
             {
@@ -346,16 +351,16 @@ namespace QuanLyGym.UI.Forms.PT
         {
             dgvMembersInBody.Columns.Clear();
 
-            // Kích thước tối thiểu chuẩn cho 10 cột (tổng 930px):
-            // - Khi cửa sổ hẹp (1100x680): bật cuộn ngang, KHÔNG ép cột gây cắt chữ "M...", "B...", "em InBo".
-            // - Khi cửa sổ rộng / Maximize: tự giãn cột HỌ VÀ TÊN & GÓI TẬP đầy màn hình, ẩn cuộn ngang.
+            // Kích thước chuẩn chịu Windows DPI 125%-150% và cell padding:
+            // - Khi cửa sổ hẹp (1100x680): giữ đúng độ rộng tối thiểu an toàn + cuộn ngang ScrollBars.Both.
+            // - Khi cửa sổ rộng / Maximize: cộng toàn bộ phần dư vào HỌ VÀ TÊN & GÓI TẬP để phủ kín 100% bề ngang.
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
             {
                 Name = "colMemberCode",
                 HeaderText = "MÃ HV",
                 DataPropertyName = "MemberCode",
-                Width = 68,
-                MinimumWidth = 68,
+                Width = 96,
+                MinimumWidth = 92,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
@@ -363,8 +368,8 @@ namespace QuanLyGym.UI.Forms.PT
                 Name = "colFullName",
                 HeaderText = "HỌ VÀ TÊN",
                 DataPropertyName = "FullName",
-                Width = 155,
-                MinimumWidth = 155,
+                Width = 170,
+                MinimumWidth = 170,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
@@ -372,8 +377,8 @@ namespace QuanLyGym.UI.Forms.PT
                 Name = "colPhone",
                 HeaderText = "SĐT",
                 DataPropertyName = "Phone",
-                Width = 105,
-                MinimumWidth = 105,
+                Width = 136,
+                MinimumWidth = 130,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
@@ -381,8 +386,8 @@ namespace QuanLyGym.UI.Forms.PT
                 Name = "colPackage",
                 HeaderText = "GÓI TẬP",
                 DataPropertyName = "PackageName",
-                Width = 115,
-                MinimumWidth = 115,
+                Width = 140,
+                MinimumWidth = 140,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
@@ -390,8 +395,8 @@ namespace QuanLyGym.UI.Forms.PT
                 Name = "colWeight",
                 HeaderText = "CÂN NẶNG",
                 DataPropertyName = "WeightText",
-                Width = 82,
-                MinimumWidth = 82,
+                Width = 100,
+                MinimumWidth = 100,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
@@ -399,8 +404,8 @@ namespace QuanLyGym.UI.Forms.PT
                 Name = "colBodyFat",
                 HeaderText = "MỠ (%)",
                 DataPropertyName = "BodyFatText",
-                Width = 72,
-                MinimumWidth = 72,
+                Width = 86,
+                MinimumWidth = 86,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
@@ -408,8 +413,8 @@ namespace QuanLyGym.UI.Forms.PT
                 Name = "colMuscle",
                 HeaderText = "CƠ (kg)",
                 DataPropertyName = "MuscleText",
-                Width = 72,
-                MinimumWidth = 72,
+                Width = 86,
+                MinimumWidth = 86,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
@@ -417,8 +422,8 @@ namespace QuanLyGym.UI.Forms.PT
                 Name = "colBmi",
                 HeaderText = "BMI",
                 DataPropertyName = "BmiText",
-                Width = 58,
-                MinimumWidth = 58,
+                Width = 70,
+                MinimumWidth = 70,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             });
             dgvMembersInBody.Columns.Add(new DataGridViewTextBoxColumn
@@ -426,8 +431,8 @@ namespace QuanLyGym.UI.Forms.PT
                 Name = "colLastDate",
                 HeaderText = "NGÀY ĐO",
                 DataPropertyName = "LastDateText",
-                Width = 95,
-                MinimumWidth = 95,
+                Width = 115,
+                MinimumWidth = 115,
                 SortMode = DataGridViewColumnSortMode.NotSortable
             });
 
@@ -437,8 +442,8 @@ namespace QuanLyGym.UI.Forms.PT
                 HeaderText = "CHI TIẾT",
                 Text = "Xem InBody",
                 UseColumnTextForButtonValue = true,
-                Width = 108,
-                MinimumWidth = 108,
+                Width = 120,
+                MinimumWidth = 120,
                 Resizable = DataGridViewTriState.False,
                 FlatStyle = FlatStyle.Flat,
                 SortMode = DataGridViewColumnSortMode.NotSortable
@@ -463,42 +468,76 @@ namespace QuanLyGym.UI.Forms.PT
             };
         }
 
+        private static int MeasureInBodyColumnWidth(
+            string headerText,
+            string sampleCellText,
+            Font headerFont,
+            Font cellFont,
+            Padding headerPad,
+            Padding cellPad,
+            int minFloor,
+            int extraBuffer = 20)
+        {
+            const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            int headerW = TextRenderer.MeasureText(headerText, headerFont, Size.Empty, flags).Width + headerPad.Horizontal + extraBuffer;
+            int cellW = string.IsNullOrEmpty(sampleCellText)
+                ? 0
+                : TextRenderer.MeasureText(sampleCellText, cellFont, Size.Empty, flags).Width + cellPad.Horizontal + extraBuffer;
+            return Math.Max(minFloor, Math.Max(headerW, cellW));
+        }
+
         private void ResizeInBodyGridColumns()
         {
             if (dgvMembersInBody == null || dgvMembersInBody.Columns.Count < 10)
                 return;
 
-            const int baseCode = 68;
-            const int baseName = 155;
-            const int basePhone = 105;
-            const int basePackage = 115;
-            const int baseWeight = 82;
-            const int baseFat = 72;
-            const int baseMuscle = 72;
-            const int baseBmi = 58;
-            const int baseDate = 95;
-            const int fixedDetail = 108;
-            const int totalBase = baseCode + baseName + basePhone + basePackage + baseWeight + baseFat + baseMuscle + baseBmi + baseDate + fixedDetail; // 930px
+            Font headerFont = dgvMembersInBody.ColumnHeadersDefaultCellStyle.Font ?? PTUITheme.FontSmallBold;
+            Font cellFont = dgvMembersInBody.DefaultCellStyle.Font ?? PTUITheme.FontRegular;
+            Padding headerPad = dgvMembersInBody.ColumnHeadersDefaultCellStyle.Padding;
+            Padding cellPad = dgvMembersInBody.DefaultCellStyle.Padding;
+            Padding btnPad = dgvMembersInBody.Columns["colDetail"].DefaultCellStyle.Padding;
+
+            int baseCode = MeasureInBodyColumnWidth("MÃ HV", "HV0004", headerFont, cellFont, headerPad, cellPad, 96);
+            int baseName = MeasureInBodyColumnWidth("HỌ VÀ TÊN", "Nguyễn Văn Hoàng", headerFont, cellFont, headerPad, cellPad, 170);
+            int basePhone = MeasureInBodyColumnWidth("SĐT", "09123456789", headerFont, cellFont, headerPad, cellPad, 136);
+            int basePackage = MeasureInBodyColumnWidth("GÓI TẬP", "Gói VIP 12 Tháng", headerFont, cellFont, headerPad, cellPad, 140);
+            int baseWeight = MeasureInBodyColumnWidth("CÂN NẶNG", "120.5 kg", headerFont, cellFont, headerPad, cellPad, 100);
+            int baseFat = MeasureInBodyColumnWidth("MỠ (%)", "35.5 %", headerFont, cellFont, headerPad, cellPad, 86);
+            int baseMuscle = MeasureInBodyColumnWidth("CƠ (kg)", "65.5 kg", headerFont, cellFont, headerPad, cellPad, 86);
+            int baseBmi = MeasureInBodyColumnWidth("BMI", "28.5", headerFont, cellFont, headerPad, cellPad, 70);
+            int baseDate = MeasureInBodyColumnWidth("NGÀY ĐO", "28/12/2026", headerFont, cellFont, headerPad, cellPad, 115);
+            int fixedDetail = MeasureInBodyColumnWidth("CHI TIẾT", "Xem InBody", headerFont, PTUITheme.FontSmallBold, headerPad, btnPad, 120, extraBuffer: 26);
+
+            int totalBase = baseCode + baseName + basePhone + basePackage + baseWeight + baseFat + baseMuscle + baseBmi + baseDate + fixedDetail;
 
             int totalRowsH = dgvMembersInBody.ColumnHeadersHeight + dgvMembersInBody.Rows.Count * dgvMembersInBody.RowTemplate.Height + 4;
             bool needsVScroll = totalRowsH > dgvMembersInBody.ClientSize.Height;
             int availW = dgvMembersInBody.ClientSize.Width - (needsVScroll ? SystemInformation.VerticalScrollBarWidth : 0) - 2;
 
             int extra = Math.Max(0, availW - totalBase);
-            int extraName = (int)Math.Round(extra * 0.50);
-            int extraPackage = (int)Math.Round(extra * 0.35);
-            int extraDate = extra - extraName - extraPackage;
+            int extraName = (int)Math.Round(extra * 0.65);
+            int extraPackage = extra - extraName;
 
-            dgvMembersInBody.Columns["colMemberCode"].Width = baseCode;
-            dgvMembersInBody.Columns["colFullName"].Width = baseName + extraName;
-            dgvMembersInBody.Columns["colPhone"].Width = basePhone;
-            dgvMembersInBody.Columns["colPackage"].Width = basePackage + extraPackage;
-            dgvMembersInBody.Columns["colWeight"].Width = baseWeight;
-            dgvMembersInBody.Columns["colBodyFat"].Width = baseFat;
-            dgvMembersInBody.Columns["colMuscle"].Width = baseMuscle;
-            dgvMembersInBody.Columns["colBmi"].Width = baseBmi;
-            dgvMembersInBody.Columns["colLastDate"].Width = baseDate + extraDate;
-            dgvMembersInBody.Columns["colDetail"].Width = fixedDetail;
+            SetInBodyColWidth("colMemberCode", baseCode, baseCode);
+            SetInBodyColWidth("colFullName", baseName + extraName, baseName);
+            SetInBodyColWidth("colPhone", basePhone, basePhone);
+            SetInBodyColWidth("colPackage", basePackage + extraPackage, basePackage);
+            SetInBodyColWidth("colWeight", baseWeight, baseWeight);
+            SetInBodyColWidth("colBodyFat", baseFat, baseFat);
+            SetInBodyColWidth("colMuscle", baseMuscle, baseMuscle);
+            SetInBodyColWidth("colBmi", baseBmi, baseBmi);
+            SetInBodyColWidth("colLastDate", baseDate, baseDate);
+            SetInBodyColWidth("colDetail", fixedDetail, fixedDetail);
+        }
+
+        private void SetInBodyColWidth(string colName, int width, int minWidth)
+        {
+            var col = dgvMembersInBody.Columns[colName];
+            if (col == null) return;
+            int safeMin = Math.Max(40, minWidth);
+            int safeWidth = Math.Max(safeMin, width);
+            col.MinimumWidth = safeMin;
+            col.Width = safeWidth;
         }
 
         private void UpdateListHeaderCaption()

@@ -1359,15 +1359,18 @@ namespace QuanLyGym.UI.Forms.PT
             if (confirm != DialogResult.Yes) return;
 
             var res = _profileService.DeleteAvatar(_savedProfile.PTID > 0 ? _savedProfile.PTID : _ptId);
-            if (res.Success && res.Data != null)
+            if (!res.Success || res.Data == null)
             {
-                _savedProfile = res.Data;
-                _pendingAvatarPath = null;
-                LoadPreviewImage(null);
-                UpdateAvatarActionButtons();
-                ShowToast(res.Message, true);
-                OnProfileSaved?.Invoke();
+                ShowToast($"Không thể xoá ảnh đại diện: {res.Message}", false);
+                return;
             }
+
+            _savedProfile = res.Data;
+            _pendingAvatarPath = null;
+            LoadPreviewImage(null);
+            UpdateAvatarActionButtons();
+            ShowToast(res.Message, true);
+            OnProfileSaved?.Invoke();
         }
 
         private void BtnSave_Click(object? sender, EventArgs e)

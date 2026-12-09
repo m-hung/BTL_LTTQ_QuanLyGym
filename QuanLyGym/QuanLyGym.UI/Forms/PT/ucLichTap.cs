@@ -1030,8 +1030,13 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void UpdateTodaySessionsButtons()
         {
-            pnlTodaySessionButtons.Controls.Clear();
             pnlTodaySessionButtons.SuspendLayout();
+            var oldCards = pnlTodaySessionButtons.Controls.Cast<Control>().ToList();
+            pnlTodaySessionButtons.Controls.Clear();
+            foreach (Control old in oldCards)
+            {
+                old.Dispose();
+            }
             pnlTodaySessionButtons.HorizontalScroll.Enabled = false;
             pnlTodaySessionButtons.HorizontalScroll.Visible = false;
 

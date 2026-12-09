@@ -17,6 +17,8 @@ namespace QuanLyGym.UI.Forms.Member
     public class frmMemberPTList : Form
     {
         private static readonly Font InfoIconFont = new Font("Segoe UI Emoji", 8.5f);
+        private static readonly Font AvatarEmojiFont = new Font("Segoe UI Emoji", 20f);
+        private static readonly Font CardNameFont = new Font("Segoe UI", 11.5f, FontStyle.Bold);
         private Action<string>? _navigateCallback;
         private List<PTEntity> _allPTs = new List<PTEntity>();
         private readonly List<Image> _loadedAvatarImages = new List<Image>();
@@ -371,7 +373,7 @@ namespace QuanLyGym.UI.Forms.Member
                 Label lblAvatar = new Label
                 {
                     Text = pt.Gender == "Nữ" ? "👩‍🏫" : "👨‍🏫",
-                    Font = new Font("Segoe UI Emoji", 20f),
+                    Font = AvatarEmojiFont,
                     Dock = DockStyle.Fill,
                     TextAlign = ContentAlignment.MiddleCenter,
                     UseMnemonic = false
@@ -444,7 +446,7 @@ namespace QuanLyGym.UI.Forms.Member
             Label lblName = new Label
             {
                 Text = $"HLV. {pt.FullName}",
-                Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
+                Font = CardNameFont,
                 ForeColor = UITheme.Primary,
                 Dock = DockStyle.Top,
                 Height = (int)(24 * scale),

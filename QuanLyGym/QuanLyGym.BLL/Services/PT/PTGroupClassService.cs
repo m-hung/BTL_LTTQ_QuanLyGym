@@ -535,7 +535,11 @@ namespace QuanLyGym.BLL.Services.PT
             DateTime targetDate = sessionDate.Date;
             if (targetDate > DateTime.Today)
             {
-                errors["SessionDate"] = "Không được điểm danh cho ngày trong tương lai.";
+                errors["SessionDate"] = "Không thể điểm danh cho ngày trong tương lai.";
+            }
+            else if (targetDate < DateTime.Today)
+            {
+                errors["SessionDate"] = "Không thể điểm danh hoặc chỉnh sửa điểm danh cho ngày trong quá khứ. Chỉ được điểm danh cho buổi học hôm nay.";
             }
 
             if (items == null)
