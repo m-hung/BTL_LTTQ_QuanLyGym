@@ -42,6 +42,46 @@ namespace QuanLyGym.BLL.Services.PT
             }
         }
 
+        /// <summary>
+        /// Giải mã đường dẫn ảnh đại diện PT lưu trong SQL Server (dạng tương đối Avatars/trainer_{id}{ext}
+        /// hoặc đường dẫn tuyệt đối cũ) thành đường dẫn đầy đủ nếu file tồn tại trên máy.
+        /// Trả về null nếu không có ảnh hoặc file không tồn tại (UI sẽ fallback về chữ viết tắt/emoji).
+        /// </summary>
+        public static string? ResolveAvatarFullPath(string? storedPath)
+        {
+            if (string.IsNullOrWhiteSpace(storedPath))
+                return null;
+
+            string trimmed = storedPath.Trim();
+            try
+            {
+                if (Path.IsPathRooted(trimmed))
+                    return File.Exists(trimmed) ? trimmed : null;
+
+                string normalizedRel = trimmed
+                    .Replace('/', Path.DirectorySeparatorChar)
+                    .Replace('\\', Path.DirectorySeparatorChar)
+                    .TrimStart(Path.DirectorySeparatorChar);
+
+                if (string.IsNullOrWhiteSpace(normalizedRel) || normalizedRel.Contains(".."))
+                    return null;
+
+                string localAppCandidate = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "QuanLyGym",
+                    normalizedRel);
+                if (File.Exists(localAppCandidate))
+                    return localAppCandidate;
+
+                string baseDirCandidate = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, normalizedRel);
+                if (File.Exists(baseDirCandidate))
+                    return baseDirCandidate;
+            }
+            catch { }
+
+            return null;
+        }
+
         public PTProfileDto GetProfile(int ptId = 1)
         {
             return _store.ExecuteLocked(() =>
@@ -53,20 +93,54 @@ namespace QuanLyGym.BLL.Services.PT
                     try
                     {
                         using var db = _store.CreateDbContext();
-                        var pt = db.PTs.Include(p => p.Branch).AsNoTracking().FirstOrDefault(p => p.PTID == ptId);
+                        var pt = db.PTs
+                            .Include(p => p.Branch)
+                            .Include(p => p.Account)
+                            .AsNoTracking()
+                            .FirstOrDefault(p => p.PTID == ptId);
                         if (pt != null)
                         {
-                            var extras = _store.LoadExtras(ptId);
+                            string bio = pt.Bio ?? string.Empty;
+                            string? storedAvatar = pt.AvatarPath;
+
+                            // Tự động đồng bộ 1 lần từ JSON cục bộ cũ lên SQL Server nếu DB đang trống
+                            if (string.IsNullOrWhiteSpace(bio) && string.IsNullOrWhiteSpace(storedAvatar))
+                            {
+                                var legacy = _store.TryLoadLegacyExtras(ptId);
+                                if (legacy != null)
+                                {
+                                    string legacyBio = (legacy.Bio ?? string.Empty).Trim();
+                                    if (legacyBio.Length > 1000) legacyBio = legacyBio.Substring(0, 1000);
+                                    string? legacyAvatar = _store.NormalizeToStoredAvatarPath(ptId, legacy.AvatarPath);
+
+                                    if (!string.IsNullOrWhiteSpace(legacyBio) || !string.IsNullOrWhiteSpace(legacyAvatar))
+                                    {
+                                        bio = legacyBio;
+                                        storedAvatar = legacyAvatar;
+
+                                        var trackedPt = db.PTs.FirstOrDefault(p => p.PTID == ptId);
+                                        if (trackedPt != null)
+                                        {
+                                            trackedPt.Bio = string.IsNullOrWhiteSpace(bio) ? null : bio;
+                                            trackedPt.AvatarPath = storedAvatar;
+                                            db.SaveChanges();
+                                            _store.DeleteLegacyExtrasFile(ptId);
+                                        }
+                                    }
+                                }
+                            }
+
                             var schedules = db.Schedules.AsNoTracking().Where(s => s.PTID == ptId).ToList();
                             var today = DateTime.Today;
                             string? email = string.IsNullOrWhiteSpace(pt.Email)
-                                ? db.Accounts.AsNoTracking().Where(a => a.AccountID == pt.AccountID).Select(a => a.Email).FirstOrDefault()
+                                ? pt.Account?.Email
                                 : pt.Email;
 
                             dto = new PTProfileDto
                             {
                                 PTID = pt.PTID,
                                 AccountID = pt.AccountID,
+                                Username = pt.Account?.Username ?? string.Empty,
                                 FullName = pt.FullName,
                                 Email = email ?? string.Empty,
                                 Phone = pt.Phone,
@@ -74,8 +148,8 @@ namespace QuanLyGym.BLL.Services.PT
                                 DateOfBirth = pt.DateOfBirth == default ? new DateTime(1995, 5, 20) : pt.DateOfBirth,
                                 Specialization = pt.Specialization,
                                 Experience = pt.Experience,
-                                Bio = extras.Bio,
-                                AvatarPath = extras.AvatarPath,
+                                Bio = bio,
+                                AvatarPath = ResolveAvatarFullPath(storedAvatar),
                                 BranchName = pt.Branch?.BranchName ?? "Titan Gym - Cơ sở chính",
                                 Status = pt.Status,
                                 MemberCount = schedules.Where(s => !PTScheduleStatus.IsCancelled(s.Status)).Select(s => s.MemberID).Distinct().Count(),
@@ -89,6 +163,7 @@ namespace QuanLyGym.BLL.Services.PT
                 }
 
                 dto = _store.InMemoryProfile.Clone();
+                dto.AvatarPath = ResolveAvatarFullPath(dto.AvatarPath);
                 var stats = ComputeInMemoryStats(ptId);
                 dto.MemberCount = stats.MemberCount;
                 dto.CompletedSessions = stats.CompletedSessions;
@@ -183,20 +258,20 @@ namespace QuanLyGym.BLL.Services.PT
             PTProfileDto updated = _store.ExecuteLocked(() =>
             {
                 int ptId = input.PTID > 0 ? input.PTID : 1;
-                var extras = _store.LoadExtras(ptId);
-                extras.Bio = bio;
+                string? newStoredAvatarPath = null;
+                bool avatarChanged = false;
 
                 if (removeAvatar)
                 {
                     DeleteUploadedAvatars(ptId);
-                    extras.AvatarPath = null;
+                    newStoredAvatarPath = null;
+                    avatarChanged = true;
                 }
                 else if (newAvatarExt != null && !string.IsNullOrWhiteSpace(newAvatarSourcePath))
                 {
-                    extras.AvatarPath = SaveAvatarFile(ptId, newAvatarSourcePath, newAvatarExt);
+                    newStoredAvatarPath = SaveAvatarFile(ptId, newAvatarSourcePath, newAvatarExt);
+                    avatarChanged = true;
                 }
-
-                _store.SaveExtras(ptId, extras);
 
                 bool savedToDb = false;
                 if (_store.IsDatabaseAvailable())
@@ -213,7 +288,13 @@ namespace QuanLyGym.BLL.Services.PT
                             pt.DateOfBirth = input.DateOfBirth.Date;
                             pt.Specialization = spec;
                             pt.Experience = input.Experience;
+                            pt.Bio = string.IsNullOrWhiteSpace(bio) ? null : bio;
+                            if (avatarChanged)
+                            {
+                                pt.AvatarPath = newStoredAvatarPath;
+                            }
                             db.SaveChanges();
+                            _store.DeleteLegacyExtrasFile(ptId);
                             savedToDb = true;
                         }
                     }
@@ -225,6 +306,15 @@ namespace QuanLyGym.BLL.Services.PT
                     return GetProfile(ptId);
                 }
 
+                // Fallback ngoại tuyến khi không kết nối được SQL Server
+                var extras = _store.LoadExtras(ptId);
+                extras.Bio = bio;
+                if (avatarChanged)
+                {
+                    extras.AvatarPath = newStoredAvatarPath;
+                }
+                _store.SaveExtras(ptId, extras);
+
                 _store.InMemoryProfile.FullName = fullName;
                 _store.InMemoryProfile.Phone = phone;
                 _store.InMemoryProfile.Gender = gender;
@@ -232,7 +322,7 @@ namespace QuanLyGym.BLL.Services.PT
                 _store.InMemoryProfile.Specialization = spec;
                 _store.InMemoryProfile.Experience = input.Experience;
                 _store.InMemoryProfile.Bio = bio;
-                _store.InMemoryProfile.AvatarPath = extras.AvatarPath;
+                _store.InMemoryProfile.AvatarPath = ResolveAvatarFullPath(extras.AvatarPath);
 
                 var memDto = _store.InMemoryProfile.Clone();
                 FillProfileStats(memDto);
@@ -250,14 +340,33 @@ namespace QuanLyGym.BLL.Services.PT
             PTProfileDto updated = _store.ExecuteLocked(() =>
             {
                 DeleteUploadedAvatars(ptId);
-                var extras = _store.LoadExtras(ptId);
-                extras.AvatarPath = null;
-                _store.SaveExtras(ptId, extras);
 
+                bool savedToDb = false;
                 if (_store.IsDatabaseAvailable())
+                {
+                    try
+                    {
+                        using var db = _store.CreateDbContext();
+                        var pt = db.PTs.FirstOrDefault(p => p.PTID == ptId);
+                        if (pt != null)
+                        {
+                            pt.AvatarPath = null;
+                            db.SaveChanges();
+                            _store.DeleteLegacyExtrasFile(ptId);
+                            savedToDb = true;
+                        }
+                    }
+                    catch { }
+                }
+
+                if (savedToDb)
                 {
                     return GetProfile(ptId);
                 }
+
+                var extras = _store.LoadExtras(ptId);
+                extras.AvatarPath = null;
+                _store.SaveExtras(ptId, extras);
 
                 _store.InMemoryProfile.AvatarPath = null;
                 var memDto = _store.InMemoryProfile.Clone();
@@ -342,7 +451,7 @@ namespace QuanLyGym.BLL.Services.PT
             string fileName = $"trainer_{ptId}{ext}";
             string destPath = Path.Combine(_store.AvatarDirectory, fileName);
             File.Copy(sourceFilePath, destPath, overwrite: true);
-            return destPath;
+            return $"Avatars/{fileName}";
         }
 
         private void DeleteUploadedAvatars(int ptId)

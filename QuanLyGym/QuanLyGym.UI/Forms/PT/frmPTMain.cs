@@ -83,13 +83,15 @@ namespace QuanLyGym.UI.Forms.PT
 
             _sidebarAvatarImage?.Dispose();
             _sidebarAvatarImage = null;
-            if (!string.IsNullOrWhiteSpace(_currentPTProfile.AvatarPath) && File.Exists(_currentPTProfile.AvatarPath))
+            string? resolvedAvatar = PTProfileService.ResolveAvatarFullPath(_currentPTProfile.AvatarPath);
+            if (!string.IsNullOrWhiteSpace(resolvedAvatar) && File.Exists(resolvedAvatar))
             {
                 try
                 {
-                    byte[] bytes = File.ReadAllBytes(_currentPTProfile.AvatarPath);
+                    byte[] bytes = File.ReadAllBytes(resolvedAvatar);
                     using var ms = new MemoryStream(bytes);
-                    _sidebarAvatarImage = Image.FromStream(ms);
+                    using var temp = Image.FromStream(ms);
+                    _sidebarAvatarImage = new Bitmap(temp);
                 }
                 catch
                 {

@@ -46,6 +46,7 @@ namespace QuanLyGym.BLL.Services.PT
             LoadExtrasFromDisk(InMemoryProfile);
         }
 
+        public string AppDataDirectory => _appDataDir;
         public string AvatarDirectory => _avatarDir;
 
         public void NotifyChanged()
@@ -80,6 +81,87 @@ namespace QuanLyGym.BLL.Services.PT
         public AppDbContext CreateDbContext()
         {
             return new AppDbContext();
+        }
+
+        /// <summary>
+        /// Chỉ đọc file JSON cục bộ cũ (pt_extras_{ptId}.json) nếu thực sự tồn tại trên đĩa
+        /// để phục vụ tự động đồng bộ 1 lần lên SQL Server mà không ghi đè dữ liệu mặc định giả.
+        /// </summary>
+        public PTExtrasMetadata? TryLoadLegacyExtras(int ptId)
+        {
+            string path = Path.Combine(_appDataDir, $"pt_extras_{ptId}.json");
+            if (File.Exists(path))
+            {
+                try
+                {
+                    var json = File.ReadAllText(path);
+                    var data = JsonSerializer.Deserialize<PTExtrasMetadata>(json);
+                    if (data != null)
+                    {
+                        if (!string.IsNullOrWhiteSpace(data.AvatarPath) && !File.Exists(data.AvatarPath))
+                        {
+                            data.AvatarPath = FindSavedAvatar(ptId);
+                        }
+                        return data;
+                    }
+                }
+                catch { }
+            }
+
+            string? existingAvatar = FindSavedAvatar(ptId);
+            if (!string.IsNullOrWhiteSpace(existingAvatar))
+            {
+                return new PTExtrasMetadata
+                {
+                    Bio = string.Empty,
+                    AvatarPath = existingAvatar
+                };
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Chuẩn hóa đường dẫn ảnh cục bộ cũ sang dạng tương đối lưu SQL Server: Avatars/trainer_{ptId}{ext}.
+        /// </summary>
+        public string? NormalizeToStoredAvatarPath(int ptId, string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                string? saved = FindSavedAvatar(ptId);
+                return !string.IsNullOrWhiteSpace(saved) ? $"Avatars/{Path.GetFileName(saved)}" : null;
+            }
+
+            string trimmed = path.Trim();
+            if (!Path.IsPathRooted(trimmed))
+            {
+                return trimmed.Replace('\\', '/').TrimStart('/');
+            }
+
+            if (!File.Exists(trimmed))
+                return null;
+
+            string fullDir = Path.GetFullPath(_avatarDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string fullPath = Path.GetFullPath(trimmed);
+            if (fullPath.StartsWith(fullDir, StringComparison.OrdinalIgnoreCase))
+            {
+                return $"Avatars/{Path.GetFileName(fullPath)}";
+            }
+
+            return null;
+        }
+
+        public void DeleteLegacyExtrasFile(int ptId)
+        {
+            string path = Path.Combine(_appDataDir, $"pt_extras_{ptId}.json");
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch { }
         }
 
         public PTExtrasMetadata LoadExtras(int ptId)

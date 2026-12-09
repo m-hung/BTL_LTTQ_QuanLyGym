@@ -85,7 +85,12 @@ namespace QuanLyGym.UI.Forms.PT
             LoadProfileData();
 
             PTPortalSync.DataChanged += OnSharedDataChanged;
-            this.Disposed += (s, e) => PTPortalSync.DataChanged -= OnSharedDataChanged;
+            this.Disposed += (s, e) =>
+            {
+                PTPortalSync.DataChanged -= OnSharedDataChanged;
+                _previewImage?.Dispose();
+                _previewImage = null;
+            };
             pnlScrollHost.Resize += (s, e) => RelayoutResponsive();
             this.Load += (s, e) => RelayoutResponsive();
         }
@@ -810,7 +815,8 @@ namespace QuanLyGym.UI.Forms.PT
         private void UpdateAvatarActionButtons()
         {
             bool hasPending = !string.IsNullOrWhiteSpace(_pendingAvatarPath);
-            bool hasSavedAvatar = !string.IsNullOrWhiteSpace(_savedProfile.AvatarPath) && File.Exists(_savedProfile.AvatarPath);
+            string? resolvedSaved = PTProfileService.ResolveAvatarFullPath(_savedProfile.AvatarPath);
+            bool hasSavedAvatar = !string.IsNullOrWhiteSpace(resolvedSaved) && File.Exists(resolvedSaved);
 
             btnUndoPhoto.Visible = hasPending;
             btnDeletePhoto.Visible = !hasPending && hasSavedAvatar;
@@ -821,14 +827,16 @@ namespace QuanLyGym.UI.Forms.PT
             _previewImage?.Dispose();
             _previewImage = null;
 
-            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            string? resolvedPath = PTProfileService.ResolveAvatarFullPath(path);
+            if (!string.IsNullOrWhiteSpace(resolvedPath) && File.Exists(resolvedPath))
             {
                 try
                 {
-                    // Đọc qua MemoryStream để tránh khóa file gốc trên đĩa
-                    byte[] bytes = File.ReadAllBytes(path);
+                    // Đọc qua MemoryStream + clone Bitmap để không khóa file và tránh lỗi GDI+ khi stream đóng
+                    byte[] bytes = File.ReadAllBytes(resolvedPath);
                     using var ms = new MemoryStream(bytes);
-                    _previewImage = Image.FromStream(ms);
+                    using var temp = Image.FromStream(ms);
+                    _previewImage = new Bitmap(temp);
                 }
                 catch
                 {
