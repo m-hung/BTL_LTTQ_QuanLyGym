@@ -49,6 +49,8 @@ namespace QuanLyGym.UI.Forms.PT
         private bool _suppressEvents;
         private bool _isRelayouting;
         private bool _searchFocused;
+        private bool _useCompactQuickPills;
+        private int _fullQuickPillMinWidth = 244;
         private string? _lastErrorMessage;
 
         // KPI values
@@ -660,7 +662,7 @@ namespace QuanLyGym.UI.Forms.PT
             };
             pnlWarningBanner.Controls.Add(lblWarningText);
 
-            // 4. Roster DataGridView (Vertical scroll only — no horizontal scrollbar!)
+            // 4. Roster DataGridView (ScrollBars.Both: ẩn cuộn ngang khi đủ rộng, bật cuộn ngang khi cửa sổ hẹp/DPI cao)
             dgvRoster = BuildRosterGrid();
 
             lblRosterEmpty = new Label
@@ -737,8 +739,8 @@ namespace QuanLyGym.UI.Forms.PT
                 MultiSelect = false,
                 RowHeadersVisible = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                ScrollBars = ScrollBars.Vertical,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None,
+                ScrollBars = ScrollBars.Both,
                 ShowCellToolTips = true,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
@@ -1034,6 +1036,12 @@ namespace QuanLyGym.UI.Forms.PT
 
             // 1. Class Header + Status Badge + History Dropdown (chịu DPI 125%-150%)
             const TextFormatFlags measureFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            int titleH = Math.Max(26, TextRenderer.MeasureText(
+                string.IsNullOrEmpty(lblSelectedClassName.Text) ? "Lớp học" : lblSelectedClassName.Text,
+                lblSelectedClassName.Font, Size.Empty, measureFlags).Height + 4);
+            int metaH = Math.Max(20, TextRenderer.MeasureText(
+                string.IsNullOrEmpty(lblSelectedClassMeta.Text) ? "Lịch học" : lblSelectedClassMeta.Text,
+                lblSelectedClassMeta.Font, Size.Empty, measureFlags).Height + 4);
             int badgeW = lblClassStatusBadge.Visible
                 ? Math.Max(104, TextRenderer.MeasureText(lblClassStatusBadge.Text, lblClassStatusBadge.Font, Size.Empty, measureFlags).Width + 22)
                 : 0;
@@ -1048,13 +1056,17 @@ namespace QuanLyGym.UI.Forms.PT
             if (stackHistory)
             {
                 int nameW = Math.Max(120, innerW - (badgeW > 0 ? badgeW + 10 : 0));
-                lblSelectedClassName.Bounds = new Rectangle(0, 0, nameW, 26);
+                lblSelectedClassName.Bounds = new Rectangle(0, 0, nameW, titleH);
                 if (lblClassStatusBadge.Visible)
                     lblClassStatusBadge.Bounds = new Rectangle(innerW - badgeW, 1, badgeW, badgeH);
-                lblSelectedClassMeta.Bounds = new Rectangle(0, 28, innerW, 20);
-                cboHistory.Bounds = new Rectangle(0, 52, innerW, 32);
+                int metaTop = (lblClassStatusBadge.Visible
+                    ? Math.Max(lblSelectedClassName.Bottom, lblClassStatusBadge.Bottom)
+                    : lblSelectedClassName.Bottom) + 4;
+                lblSelectedClassMeta.Bounds = new Rectangle(0, metaTop, innerW, metaH);
+                int historyTop = lblSelectedClassMeta.Bottom + 6;
+                cboHistory.Bounds = new Rectangle(0, historyTop, innerW, 32);
                 cboHistory.DropDownWidth = Math.Max(cboHistory.Width, longestHistoryW + 32);
-                pnlClassHeader.Bounds = new Rectangle(cardPad, cardPad, innerW, 88);
+                pnlClassHeader.Bounds = new Rectangle(cardPad, cardPad, innerW, cboHistory.Bottom + 4);
             }
             else
             {
@@ -1067,7 +1079,7 @@ namespace QuanLyGym.UI.Forms.PT
                 if (lblClassStatusBadge.Visible)
                 {
                     int badgeX = historyX - 10 - badgeW;
-                    lblClassStatusBadge.Bounds = new Rectangle(badgeX, 6, badgeW, badgeH);
+                    lblClassStatusBadge.Bounds = new Rectangle(badgeX, 4, badgeW, badgeH);
                     rightLimitForName = badgeX - 10;
                 }
                 else
@@ -1077,9 +1089,13 @@ namespace QuanLyGym.UI.Forms.PT
 
                 int nameW = Math.Max(120, rightLimitForName);
                 int metaW = Math.Max(160, historyX - 12);
-                lblSelectedClassName.Bounds = new Rectangle(0, 0, nameW, 26);
-                lblSelectedClassMeta.Bounds = new Rectangle(0, 28, metaW, 20);
-                pnlClassHeader.Bounds = new Rectangle(cardPad, cardPad, innerW, 52);
+                lblSelectedClassName.Bounds = new Rectangle(0, 0, nameW, titleH);
+                int metaTop = (lblClassStatusBadge.Visible
+                    ? Math.Max(lblSelectedClassName.Bottom, lblClassStatusBadge.Bottom)
+                    : lblSelectedClassName.Bottom) + 4;
+                lblSelectedClassMeta.Bounds = new Rectangle(0, metaTop, metaW, metaH);
+                int headerH = Math.Max(cboHistory.Bottom + 4, lblSelectedClassMeta.Bottom + 4);
+                pnlClassHeader.Bounds = new Rectangle(cardPad, cardPad, innerW, headerH);
             }
 
             // 2. Action Toolbar (Label + DatePicker + Today + MarkAll + Save)
@@ -1204,9 +1220,10 @@ namespace QuanLyGym.UI.Forms.PT
             int pill0W = TextRenderer.MeasureText("✓ Có mặt", RosterBadgeFont, Size.Empty, pillFlags).Width + 16;
             int pill1W = TextRenderer.MeasureText("✕ Vắng", RosterBadgeFont, Size.Empty, pillFlags).Width + 16;
             int pill2W = TextRenderer.MeasureText("✎ Có phép", RosterBadgeFont, Size.Empty, pillFlags).Width + 16;
+            _fullQuickPillMinWidth = pill0W + pill1W + pill2W + 24;
             int fullQuickW = Math.Max(
                 MeasureRosterColumnWidth("Điểm danh nhanh", string.Empty, headerFont, RosterBadgeFont, defaultHeaderPad, Padding.Empty, 244),
-                pill0W + pill1W + pill2W + 24);
+                _fullQuickPillMinWidth);
 
             int cPill0W = TextRenderer.MeasureText("✓ Có", RosterBadgeFont, Size.Empty, pillFlags).Width + 14;
             int cPill1W = TextRenderer.MeasureText("✕ Vắng", RosterBadgeFont, Size.Empty, pillFlags).Width + 14;
@@ -1217,13 +1234,16 @@ namespace QuanLyGym.UI.Forms.PT
             int fixedWideTotal = sttW + enrollW + fullStatusW + fullQuickW;
 
             // Chỉ hiện cột Ngày ĐK khi đủ chỗ cho cả 2 cột Fill (Học viên + Ghi chú); khi hẹp Ngày ĐK tự hiển thị ở dòng phụ cột Học viên
-            bool showEnrollDateCol = usableW >= fixedWideTotal + 260;
-            bool compactCols = !showEnrollDateCol && usableW < (sttW + fullStatusW + fullQuickW + 210);
+            bool showEnrollDateCol = usableW >= fixedWideTotal + 350;
+            bool compactCols = !showEnrollDateCol && usableW < (sttW + fullStatusW + fullQuickW + 270);
 
             int targetStatusW = compactCols ? compactStatusW : fullStatusW;
             int targetQuickW = compactCols ? compactQuickW : fullQuickW;
             int fixedUsed = sttW + (showEnrollDateCol ? enrollW : 0) + targetStatusW + targetQuickW;
-            int remainingForFill = Math.Max(180, usableW - fixedUsed);
+
+            int minMember = showEnrollDateCol ? 200 : (compactCols ? 150 : 160);
+            int minNote = showEnrollDateCol ? 150 : (compactCols ? 120 : 110);
+            int totalMinW = fixedUsed + minMember + minNote;
 
             colEnroll.Visible = showEnrollDateCol;
             colStt.MinimumWidth = sttW;
@@ -1234,21 +1254,26 @@ namespace QuanLyGym.UI.Forms.PT
             colStatus.Width = targetStatusW;
             colQuick.MinimumWidth = targetQuickW;
             colQuick.Width = targetQuickW;
+            _useCompactQuickPills = colQuick.Width < _fullQuickPillMinWidth;
 
-            // Học viên (55%) và Ghi chú (45%) tự chia phần diện tích còn lại, không đẩy cột khỏi khung khi thu nhỏ
             colMember.FillWeight = 55;
             colNote.FillWeight = 45;
-            if (remainingForFill >= 350)
+            colMember.MinimumWidth = minMember;
+            colNote.MinimumWidth = minNote;
+
+            if (usableW >= totalMinW)
             {
-                colMember.MinimumWidth = 200;
-                colNote.MinimumWidth = 150;
+                // Đủ rộng (Maximize / cửa sổ rộng): 2 cột Fill giãn phủ kín 100%, không hiện cuộn ngang thừa
+                colMember.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                colNote.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             }
             else
             {
-                int minMember = Math.Max(110, (int)(remainingForFill * 0.55));
-                int minNote = Math.Max(70, remainingForFill - minMember);
-                colMember.MinimumWidth = minMember;
-                colNote.MinimumWidth = minNote;
+                // Hẹp (1100x680 hoặc DPI 125%-150%): giữ đúng độ rộng tối thiểu đọc được và cho phép cuộn ngang xem trọn Ghi chú
+                colMember.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                colNote.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                colMember.Width = minMember;
+                colNote.Width = minNote;
             }
         }
 
@@ -2136,7 +2161,7 @@ namespace QuanLyGym.UI.Forms.PT
             if (colName == "colQuickMark")
             {
                 bool canEdit = CanEditCurrentSession;
-                bool compactPills = e.CellBounds.Width < 226;
+                bool compactPills = _useCompactQuickPills;
                 var rects = GetQuickMarkRects(e.CellBounds, compactPills);
 
                 DrawTogglePill(g, rects[0], compactPills ? "✓ Có" : "✓ Có mặt",
@@ -2246,7 +2271,7 @@ namespace QuanLyGym.UI.Forms.PT
                 return;
 
             Rectangle cellRect = dgvRoster.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, false);
-            bool compactPills = cellRect.Width < 226;
+            bool compactPills = _useCompactQuickPills;
             var rects = GetQuickMarkRects(cellRect, compactPills);
 
             Point clickPt = new Point(cellRect.X + e.X, cellRect.Y + e.Y);

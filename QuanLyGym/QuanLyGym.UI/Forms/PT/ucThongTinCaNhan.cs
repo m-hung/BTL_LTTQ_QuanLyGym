@@ -30,7 +30,9 @@ namespace QuanLyGym.UI.Forms.PT
         private bool _isLoadingData;
         private bool _isRelayouting;
         private bool _relayoutDeferredQueued;
+        private bool _relayoutDeferredForce;
         private int _lastLayoutWidth = -1;
+        private int _lastLayoutHeight = -1;
         private int _lastLayoutStateKey = -1;
         private Form? _hookedParentForm;
         private FormWindowState _lastParentWindowState = FormWindowState.Normal;
@@ -154,10 +156,13 @@ namespace QuanLyGym.UI.Forms.PT
         {
             _ptId = ptId > 0 ? ptId : 1;
             InitializeComponent();
+            this.AutoScaleMode = AutoScaleMode.None;
+            this.Dock = DockStyle.Fill;
             this.DoubleBuffered = true;
             this.ResizeRedraw = false;
             this.BackColor = PTUITheme.BgDark;
 
+            pnlScrollHost.Dock = DockStyle.Fill;
             pnlScrollHost.ConfigureSmoothVerticalScroll();
             BuildUI();
             LoadProfileData();
@@ -243,14 +248,18 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void ScheduleDeferredRelayout(bool force = false)
         {
-            if (IsDisposed || !IsHandleCreated || _relayoutDeferredQueued) return;
+            if (IsDisposed || !IsHandleCreated) return;
+            if (force) _relayoutDeferredForce = true;
+            if (_relayoutDeferredQueued) return;
             _relayoutDeferredQueued = true;
             BeginInvoke(new Action(() =>
             {
+                bool runForce = _relayoutDeferredForce;
                 _relayoutDeferredQueued = false;
+                _relayoutDeferredForce = false;
                 if (!IsDisposed && Visible)
                 {
-                    RelayoutResponsive(force);
+                    RelayoutResponsive(runForce);
                 }
             }));
         }
@@ -294,7 +303,9 @@ namespace QuanLyGym.UI.Forms.PT
         {
             pnlMainWrapper = new SmoothScrollPanel
             {
-                Location = new Point(24, 18),
+                Dock = DockStyle.None,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left,
+                Location = Point.Empty,
                 Width = 1060,
                 Height = 1100,
                 BackColor = PTUITheme.BgDark
@@ -996,7 +1007,7 @@ namespace QuanLyGym.UI.Forms.PT
         }
 
         // =========================================================================
-        // RESPONSIVE LAYOUT (CHỈ CHẠY KHI WIDTH HOẶC TRẠNG THÁI THAY ĐỔI)
+        // RESPONSIVE LAYOUT (CẬP NHẬT CẢ WIDTH, HEIGHT VÀ TRẠNG THÁI HIỂN THỊ)
         // =========================================================================
         private void RelayoutResponsive(bool force = false)
         {
@@ -1012,12 +1023,16 @@ namespace QuanLyGym.UI.Forms.PT
                 | (btnDeletePhoto.Visible ? 2 : 0)
                 | (pnlToast.Visible ? 4 : 0);
 
-            if (!force && hostW == _lastLayoutWidth && stateKey == _lastLayoutStateKey)
+            if (!force && hostW == _lastLayoutWidth && hostH == _lastLayoutHeight && stateKey == _lastLayoutStateKey)
                 return;
 
             _lastLayoutWidth = hostW;
+            _lastLayoutHeight = hostH;
             _lastLayoutStateKey = stateKey;
             _isRelayouting = true;
+
+            int savedScrollY = -pnlScrollHost.AutoScrollPosition.Y;
+            int totalContentHeight = 0;
 
             this.SuspendLayout();
             pnlScrollHost.SuspendLayout();
@@ -1029,70 +1044,66 @@ namespace QuanLyGym.UI.Forms.PT
 
             try
             {
-                // 1. Lưu vị trí cuộn dọc hiện tại
-                int savedScrollY = -pnlScrollHost.AutoScrollPosition.Y;
-
-                // 2. Reset scroll & tắt hoàn toàn cuộn ngang
+                // 1. Reset scroll về gốc 0 trước khi tính tọa độ để không cộng dồn độ lệch cuộn cũ
                 pnlScrollHost.AutoScrollPosition = Point.Empty;
                 pnlScrollHost.AutoScrollMinSize = Size.Empty;
                 pnlScrollHost.HorizontalScroll.Maximum = 0;
                 pnlScrollHost.HorizontalScroll.Enabled = false;
                 pnlScrollHost.HorizontalScroll.Visible = false;
 
-                // 3. Chủ động trừ sẵn độ rộng thanh cuộn dọc + lề
+                // 2. Tính bề rộng khả dụng theo pnlScrollHost.Width trừ sẵn thanh cuộn dọc (ổn định khi scrollbar bật/tắt)
                 bool compact = hostW < 960;
                 int padLeft = compact ? 16 : 24;
                 int padRight = compact ? 16 : 24;
                 int padTop = compact ? 14 : 18;
-                int padBottom = 24;
+                int padBottom = 32;
 
-                int availableWidth = Math.Max(360, hostW - SystemInformation.VerticalScrollBarWidth - padLeft - padRight);
+                int usableHostW = Math.Max(360, pnlScrollHost.Width - SystemInformation.VerticalScrollBarWidth);
+                int availableWidth = Math.Max(360, usableHostW - padLeft - padRight);
 
-                // 4. Tính lại tọa độ phẳng cho toàn bộ card trực tiếp trong pnlMainWrapper
-                pnlMainWrapper.Location = new Point(padLeft, padTop);
+                // 3. Panel bọc phẳng: Dock.None + Anchor Top|Left + Location = Point.Empty
+                pnlMainWrapper.Dock = DockStyle.None;
+                pnlMainWrapper.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+                pnlMainWrapper.Location = Point.Empty;
 
-                pnlToast.Location = new Point(0, 0);
+                pnlToast.Location = new Point(padLeft, padTop);
                 pnlToast.Width = availableWidth;
                 btnCloseToast.Location = new Point(Math.Max(40, availableWidth - 38), 7);
 
-                int topOffset = pnlToast.Visible ? 56 : 0;
-                int wrapperHeight;
+                int topOffset = pnlToast.Visible ? (pnlToast.Bottom + 12) : padTop;
+                int rightBottom;
 
                 if (availableWidth >= 860)
                 {
                     int leftW = Math.Clamp((int)Math.Round(availableWidth * 0.31), 300, 344);
                     int gap = 20;
-                    int rightX = leftW + gap;
-                    int rightW = Math.Max(460, availableWidth - rightX);
+                    int rightX = padLeft + leftW + gap;
+                    int rightW = Math.Max(460, availableWidth - leftW - gap);
 
-                    pnlPreviewCard.Location = new Point(0, topOffset);
+                    pnlPreviewCard.Location = new Point(padLeft, topOffset);
                     pnlPreviewCard.Width = leftW;
                     LayoutPreviewCardContent(leftW, isSingleColumn: false);
 
-                    int rightBottom = LayoutRightCardsFlat(rightX, topOffset, rightW);
-                    wrapperHeight = Math.Max(pnlPreviewCard.Bottom, rightBottom);
+                    rightBottom = LayoutRightCardsFlat(rightX, topOffset, rightW);
                 }
                 else
                 {
-                    pnlPreviewCard.Location = new Point(0, topOffset);
+                    pnlPreviewCard.Location = new Point(padLeft, topOffset);
                     pnlPreviewCard.Width = availableWidth;
                     LayoutPreviewCardContent(availableWidth, isSingleColumn: true);
 
-                    int rightBottom = LayoutRightCardsFlat(0, pnlPreviewCard.Bottom + 16, availableWidth);
-                    wrapperHeight = rightBottom;
+                    rightBottom = LayoutRightCardsFlat(padLeft, pnlPreviewCard.Bottom + 16, availableWidth);
                 }
 
-                pnlMainWrapper.Size = new Size(availableWidth, wrapperHeight);
+                // 4. Tính tổng chiều cao thực tế gồm đủ 100% card Avatar, Liên hệ, Hồ sơ, nút Lưu/Hoàn tác, card Đổi mật khẩu + padding đáy
+                int contentBottom = Math.Max(pnlPreviewCard.Bottom, Math.Max(rightBottom, pnlSecurityCard.Bottom));
+                totalContentHeight = contentBottom + padBottom;
 
-                // 5. Cập nhật AutoScrollMinSize và khôi phục vị trí cuộn an toàn
-                int totalContentHeight = padTop + wrapperHeight;
-                pnlScrollHost.AutoScrollMinSize = new Size(0, totalContentHeight + padBottom);
+                pnlMainWrapper.Size = new Size(padLeft + availableWidth, totalContentHeight);
+                pnlScrollHost.AutoScrollMinSize = new Size(0, totalContentHeight);
                 pnlScrollHost.HorizontalScroll.Maximum = 0;
                 pnlScrollHost.HorizontalScroll.Enabled = false;
                 pnlScrollHost.HorizontalScroll.Visible = false;
-
-                int maxScrollY = Math.Max(0, (totalContentHeight + padBottom) - pnlScrollHost.ClientSize.Height);
-                pnlScrollHost.AutoScrollPosition = new Point(0, Math.Clamp(savedScrollY, 0, maxScrollY));
             }
             finally
             {
@@ -1104,12 +1115,24 @@ namespace QuanLyGym.UI.Forms.PT
                 pnlScrollHost.ResumeLayout(true);
                 this.ResumeLayout(true);
 
+                // 5. Flush DisplayRectangle & thanh cuộn trước khi khôi phục vị trí cuộn an toàn
+                pnlScrollHost.PerformLayout();
+                int scrollContentH = Math.Max(pnlScrollHost.DisplayRectangle.Height, totalContentHeight);
+                int maxScrollY = Math.Max(0, scrollContentH - pnlScrollHost.ClientSize.Height);
+                int targetScrollY = Math.Clamp(savedScrollY, 0, maxScrollY);
+                if (targetScrollY > 0)
+                {
+                    pnlScrollHost.AutoScrollPosition = new Point(0, targetScrollY);
+                }
+
                 pnlPreviewCard.Invalidate();
                 pnlContactCard.Invalidate();
                 pnlCoachCard.Invalidate();
                 pnlSecurityCard.Invalidate();
                 if (pnlToast.Visible) pnlToast.Invalidate();
 
+                _lastLayoutWidth = pnlScrollHost.ClientSize.Width;
+                _lastLayoutHeight = pnlScrollHost.ClientSize.Height;
                 _isRelayouting = false;
             }
         }
@@ -1198,12 +1221,17 @@ namespace QuanLyGym.UI.Forms.PT
             int coachY = pnlContactCard.Bottom + 16;
             pnlCoachCard.Bounds = new Rectangle(x, coachY, rightW, 304);
 
-            int specW = Math.Max(180, (int)Math.Round(innerW * 0.46));
-            int rightPartW = Math.Max(180, innerW - specW - colGap);
-            int expW = Math.Clamp((int)Math.Round(rightPartW * 0.42), 92, 140);
-            int branchW = Math.Max(80, rightPartW - expW - 12);
-            int expX = 20 + specW + colGap;
-            int branchX = expX + expW + 12;
+            // Đảm bảo nhãn "Số năm kinh nghiệm" luôn hiển thị trọn chữ ở cả cửa sổ nhỏ và DPI cao
+            const TextFormatFlags captionFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            int minExpCaptionW = TextRenderer.MeasureText("Số năm kinh nghiệm", PTUITheme.FontSmallBold, Size.Empty, captionFlags).Width + 12;
+            int coachGap1 = 14;
+            int coachGap2 = 12;
+            int expW = Math.Clamp((int)Math.Round(innerW * 0.28), minExpCaptionW, Math.Max(minExpCaptionW, 175));
+            int remainForSpecAndBranch = Math.Max(220, innerW - expW - coachGap1 - coachGap2);
+            int specW = Math.Max(140, (int)Math.Round(remainForSpecAndBranch * 0.55));
+            int branchW = Math.Max(80, innerW - specW - expW - coachGap1 - coachGap2);
+            int expX = 20 + specW + coachGap1;
+            int branchX = expX + expW + coachGap2;
 
             _coachSpecW = specW;
             _coachExpW = expW;
@@ -1243,7 +1271,7 @@ namespace QuanLyGym.UI.Forms.PT
             int hintW = innerW - (btnChangePassword.Width + 16);
             _rectSecurityHint = new Rectangle(btnChangePassword.Right + 14, btnChangePassword.Top + 10, Math.Max(0, hintW), 22);
 
-            return pnlSecurityCard.Bottom + 8;
+            return pnlSecurityCard.Bottom;
         }
 
         private static void PositionBorderlessInput(TextBox txt, EyeToggleControl? eye, Rectangle frame)
@@ -1878,7 +1906,6 @@ namespace QuanLyGym.UI.Forms.PT
             HorizontalScroll.Enabled = false;
             HorizontalScroll.Visible = false;
             VerticalScroll.SmallChange = 54;
-            VerticalScroll.LargeChange = 180;
             AutoScroll = true;
         }
 
@@ -1892,7 +1919,7 @@ namespace QuanLyGym.UI.Forms.PT
                     deltaPx = Math.Sign(e.Delta) * 24;
 
                 int currentY = -AutoScrollPosition.Y;
-                int contentH = Math.Max(AutoScrollMinSize.Height, VerticalScroll.Maximum + 1);
+                int contentH = Math.Max(DisplayRectangle.Height, AutoScrollMinSize.Height);
                 int maxY = Math.Max(0, contentH - ClientSize.Height);
                 int nextY = Math.Clamp(currentY - deltaPx, 0, maxY);
 
