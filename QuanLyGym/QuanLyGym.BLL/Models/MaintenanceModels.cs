@@ -72,6 +72,7 @@ namespace QuanLyGym.BLL.Models
     public class EquipmentLookupItem
     {
         public int EquipmentID { get; set; }
+        public int? BranchID { get; set; }
         public string EquipmentCode { get; set; } = string.Empty;
         public string EquipmentName { get; set; } = string.Empty;
         public string Location { get; set; } = string.Empty;
