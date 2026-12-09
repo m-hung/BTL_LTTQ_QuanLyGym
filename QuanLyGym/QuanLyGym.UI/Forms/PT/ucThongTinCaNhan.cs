@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using QuanLyGym.BLL.DTOs.PT;
 using QuanLyGym.BLL.Helpers;
 using QuanLyGym.BLL.Services.PT;
+using QuanLyGym.UI.Helpers;
 
 namespace QuanLyGym.UI.Forms.PT
 {
@@ -44,6 +46,7 @@ namespace QuanLyGym.UI.Forms.PT
         private PTUITheme.DoubleBufferedPanel pnlContactCard = null!;
         private PTUITheme.DoubleBufferedPanel pnlCoachCard = null!;
         private Panel pnlActionsBar = null!;
+        private PTUITheme.DoubleBufferedPanel pnlSecurityCard = null!;
 
         private TextBox txtFullName = null!;
         private Label lblErrFullName = null!;
@@ -65,6 +68,33 @@ namespace QuanLyGym.UI.Forms.PT
 
         private Button btnSave = null!;
         private Button btnReset = null!;
+
+        // Security / Change Password controls
+        private Panel pnlLblUsername = null!;
+        private SecurityInputBox pnlUsernameWrap = null!;
+        private TextBox txtUsername = null!;
+
+        private Panel pnlLblCurrentPass = null!;
+        private SecurityInputBox pnlCurrentPassWrap = null!;
+        private TextBox txtCurrentPass = null!;
+        private Label lblErrCurrentPass = null!;
+
+        private Panel pnlLblNewPass = null!;
+        private SecurityInputBox pnlNewPassWrap = null!;
+        private TextBox txtNewPass = null!;
+        private PTUITheme.DoubleBufferedPanel pnlStrengthTrack = null!;
+        private float _passwordStrengthRatio = 0f;
+        private Color _passwordStrengthColor = PTUITheme.Red;
+        private Label lblPasswordStrength = null!;
+        private Label lblErrNewPass = null!;
+
+        private Panel pnlLblConfirmPass = null!;
+        private SecurityInputBox pnlConfirmPassWrap = null!;
+        private TextBox txtConfirmPass = null!;
+        private Label lblErrConfirmPass = null!;
+
+        private Button btnChangePassword = null!;
+        private Label lblSecurityHint = null!;
 
         public event Action? OnProfileSaved;
 
@@ -533,9 +563,177 @@ namespace QuanLyGym.UI.Forms.PT
             pnlActionsBar.Controls.Add(btnSave);
             pnlActionsBar.Controls.Add(btnReset);
 
+            // Card 3: Bảo mật & Đổi mật khẩu
+            BuildSecurityCard();
+
             pnlFormColumn.Controls.Add(pnlContactCard);
             pnlFormColumn.Controls.Add(pnlCoachCard);
             pnlFormColumn.Controls.Add(pnlActionsBar);
+            pnlFormColumn.Controls.Add(pnlSecurityCard);
+        }
+
+        private void BuildSecurityCard()
+        {
+            pnlSecurityCard = new PTUITheme.DoubleBufferedPanel
+            {
+                Location = new Point(0, 688),
+                Width = 700,
+                Height = 346,
+                BackColor = PTUITheme.CardBg
+            };
+            pnlSecurityCard.Paint += (s, e) => DrawSectionCard(e.Graphics, pnlSecurityCard, "BẢO MẬT & ĐỔI MẬT KHẨU");
+
+            // Row 1 Left: Tên đăng nhập + badge "Cố định"
+            pnlLblUsername = CreateLabelWithBadge("Tên đăng nhập", "Cố định", 20, 56);
+            pnlUsernameWrap = new SecurityInputBox(isPassword: false, isReadOnly: true)
+            {
+                Location = new Point(20, 80),
+                Size = new Size(320, 40)
+            };
+            txtUsername = pnlUsernameWrap.InputTextBox;
+            txtUsername.MaxLength = 50;
+
+            // Row 1 Right: Mật khẩu hiện tại *
+            pnlLblCurrentPass = CreateRequiredFieldLabel("Mật khẩu hiện tại", 360, 56);
+            pnlCurrentPassWrap = new SecurityInputBox(isPassword: true, isReadOnly: false, placeholder: "Nhập mật khẩu hiện tại...")
+            {
+                Location = new Point(360, 80),
+                Size = new Size(320, 40)
+            };
+            txtCurrentPass = pnlCurrentPassWrap.InputTextBox;
+            txtCurrentPass.TextChanged += (s, e) =>
+            {
+                if (_isLoadingData) return;
+                lblErrCurrentPass.Text = "";
+                pnlCurrentPassWrap.HasError = false;
+            };
+            lblErrCurrentPass = CreateErrorLabel(360, 124, 320);
+            lblErrCurrentPass.Height = 20;
+
+            // Row 2 Left: Mật khẩu mới *
+            pnlLblNewPass = CreateRequiredFieldLabel("Mật khẩu mới", 20, 150);
+            pnlNewPassWrap = new SecurityInputBox(isPassword: true, isReadOnly: false, placeholder: "Tối thiểu 6 ký tự...")
+            {
+                Location = new Point(20, 174),
+                Size = new Size(320, 40)
+            };
+            txtNewPass = pnlNewPassWrap.InputTextBox;
+            txtNewPass.TextChanged += (s, e) =>
+            {
+                if (_isLoadingData) return;
+                lblErrNewPass.Text = "";
+                pnlNewPassWrap.HasError = false;
+                UpdatePasswordStrengthIndicator();
+            };
+
+            // Thanh đo độ mạnh bo tròn 2 đầu (cao 5px, cách đáy ô 8px)
+            pnlStrengthTrack = new PTUITheme.DoubleBufferedPanel
+            {
+                Location = new Point(20, 222),
+                Width = 320,
+                Height = 5,
+                BackColor = Color.Transparent
+            };
+            pnlStrengthTrack.Paint += PnlStrengthTrack_Paint;
+
+            lblPasswordStrength = new Label
+            {
+                Text = "Độ mạnh: Chưa nhập",
+                Location = new Point(20, 231),
+                Width = 320,
+                Height = 22,
+                Font = new Font("Segoe UI", 8.25f, FontStyle.Regular),
+                ForeColor = PTUITheme.TextMuted,
+                AutoEllipsis = true,
+                UseMnemonic = false
+            };
+            lblErrNewPass = CreateErrorLabel(20, 254, 320);
+            lblErrNewPass.Height = 20;
+
+            // Row 2 Right: Xác nhận mật khẩu mới *
+            pnlLblConfirmPass = CreateRequiredFieldLabel("Xác nhận mật khẩu mới", 360, 150);
+            pnlConfirmPassWrap = new SecurityInputBox(isPassword: true, isReadOnly: false, placeholder: "Nhập lại mật khẩu mới...")
+            {
+                Location = new Point(360, 174),
+                Size = new Size(320, 40)
+            };
+            txtConfirmPass = pnlConfirmPassWrap.InputTextBox;
+            txtConfirmPass.TextChanged += (s, e) =>
+            {
+                if (_isLoadingData) return;
+                lblErrConfirmPass.Text = "";
+                pnlConfirmPassWrap.HasError = false;
+            };
+            lblErrConfirmPass = CreateErrorLabel(360, 220, 320);
+            lblErrConfirmPass.Height = 20;
+
+            // Row 3: Nút cập nhật mật khẩu + gợi ý
+            btnChangePassword = CreateAccentOutlineButton("Cập nhật mật khẩu", 188, 40);
+            btnChangePassword.Location = new Point(20, 286);
+            btnChangePassword.Click += BtnChangePassword_Click;
+
+            lblSecurityHint = new Label
+            {
+                Text = "Tối thiểu 6 ký tự. Nên kết hợp chữ hoa, số và ký tự đặc biệt.",
+                Location = new Point(220, 296),
+                Width = 460,
+                Height = 22,
+                Font = PTUITheme.FontSmall,
+                ForeColor = PTUITheme.TextDarkMuted,
+                AutoEllipsis = true,
+                UseMnemonic = false
+            };
+
+            pnlSecurityCard.Controls.AddRange(new Control[]
+            {
+                pnlLblUsername, pnlUsernameWrap,
+                pnlLblCurrentPass, pnlCurrentPassWrap, lblErrCurrentPass,
+                pnlLblNewPass, pnlNewPassWrap, pnlStrengthTrack, lblPasswordStrength, lblErrNewPass,
+                pnlLblConfirmPass, pnlConfirmPassWrap, lblErrConfirmPass,
+                btnChangePassword, lblSecurityHint
+            });
+        }
+
+        private void PnlStrengthTrack_Paint(object? sender, PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(PTUITheme.CardBg);
+
+            int w = pnlStrengthTrack.Width;
+            int h = pnlStrengthTrack.Height;
+            if (w <= 2 || h <= 1) return;
+
+            var trackRect = new RectangleF(0, 0, w - 0.5f, h - 0.5f);
+            using (var trackPath = CreatePillPath(trackRect))
+            using (var trackBrush = new SolidBrush(Color.FromArgb(34, 40, 54)))
+            {
+                g.FillPath(trackBrush, trackPath);
+            }
+
+            if (_passwordStrengthRatio > 0f)
+            {
+                float fillW = Math.Max(h, w * Math.Clamp(_passwordStrengthRatio, 0f, 1f));
+                var fillRect = new RectangleF(0, 0, Math.Min(w - 0.5f, fillW), h - 0.5f);
+                using var fillPath = CreatePillPath(fillRect);
+                using var fillBrush = new SolidBrush(_passwordStrengthColor);
+                g.FillPath(fillBrush, fillPath);
+            }
+        }
+
+        private static GraphicsPath CreatePillPath(RectangleF rect)
+        {
+            var path = new GraphicsPath();
+            float d = Math.Min(rect.Height, rect.Width);
+            if (d <= 0.5f)
+            {
+                path.AddRectangle(rect);
+                return path;
+            }
+            path.AddArc(rect.X, rect.Y, d, d, 90, 180);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 180);
+            path.CloseFigure();
+            return path;
         }
 
         private void RelayoutResponsive()
@@ -559,11 +757,11 @@ namespace QuanLyGym.UI.Forms.PT
 
                 pnlFormColumn.Location = new Point(leftW + gap, topOffset);
                 pnlFormColumn.Width = rightW;
-                pnlFormColumn.Height = pnlActionsBar.Bottom + 10;
                 LayoutRightColumnInputs(rightW);
+                pnlFormColumn.Height = pnlSecurityCard.Bottom + 16;
 
                 pnlMainWrapper.Width = availW;
-                pnlMainWrapper.Height = topOffset + Math.Max(pnlPreviewCard.Height, pnlFormColumn.Height) + 20;
+                pnlMainWrapper.Height = topOffset + Math.Max(pnlPreviewCard.Height, pnlFormColumn.Height) + 28;
             }
             else
             {
@@ -574,11 +772,11 @@ namespace QuanLyGym.UI.Forms.PT
 
                 pnlFormColumn.Location = new Point(0, topOffset + pnlPreviewCard.Height + 18);
                 pnlFormColumn.Width = availW;
-                pnlFormColumn.Height = pnlActionsBar.Bottom + 10;
                 LayoutRightColumnInputs(availW);
+                pnlFormColumn.Height = pnlSecurityCard.Bottom + 16;
 
                 pnlMainWrapper.Width = availW;
-                pnlMainWrapper.Height = pnlFormColumn.Bottom + 20;
+                pnlMainWrapper.Height = pnlFormColumn.Bottom + 28;
             }
         }
 
@@ -671,6 +869,42 @@ namespace QuanLyGym.UI.Forms.PT
             txtBio.Width = innerW;
             lblBioCount.Width = innerW;
             lblErrBio.Width = innerW;
+
+            // Card 3: Bảo mật & Đổi mật khẩu
+            pnlSecurityCard.Width = rightW;
+            int rightColX = 20 + halfW + 18;
+
+            pnlLblUsername.Width = halfW;
+            pnlUsernameWrap.Width = halfW;
+
+            pnlLblCurrentPass.Location = new Point(rightColX, pnlLblCurrentPass.Location.Y);
+            pnlLblCurrentPass.Width = halfW;
+            pnlCurrentPassWrap.Location = new Point(rightColX, pnlCurrentPassWrap.Location.Y);
+            pnlCurrentPassWrap.Width = halfW;
+            lblErrCurrentPass.Location = new Point(rightColX, lblErrCurrentPass.Location.Y);
+            lblErrCurrentPass.Width = halfW;
+
+            pnlLblNewPass.Width = halfW;
+            pnlNewPassWrap.Width = halfW;
+            pnlStrengthTrack.Width = halfW;
+            pnlStrengthTrack.Invalidate();
+            lblPasswordStrength.Width = halfW;
+            lblErrNewPass.Width = halfW;
+
+            pnlLblConfirmPass.Location = new Point(rightColX, pnlLblConfirmPass.Location.Y);
+            pnlLblConfirmPass.Width = halfW;
+            pnlConfirmPassWrap.Location = new Point(rightColX, pnlConfirmPassWrap.Location.Y);
+            pnlConfirmPassWrap.Width = halfW;
+            lblErrConfirmPass.Location = new Point(rightColX, lblErrConfirmPass.Location.Y);
+            lblErrConfirmPass.Width = halfW;
+
+            int hintW = innerW - (btnChangePassword.Width + 16);
+            lblSecurityHint.Visible = hintW >= 120;
+            if (lblSecurityHint.Visible)
+            {
+                lblSecurityHint.Location = new Point(btnChangePassword.Right + 14, btnChangePassword.Top + 10);
+                lblSecurityHint.Width = hintW;
+            }
         }
 
         public void LoadProfileData()
@@ -688,6 +922,10 @@ namespace QuanLyGym.UI.Forms.PT
                 ? _savedProfile.DateOfBirth
                 : new DateTime(1995, 5, 20);
             txtEmail.Text = _savedProfile.Email;
+            txtUsername.Text = !string.IsNullOrWhiteSpace(_savedProfile.Username)
+                ? _savedProfile.Username
+                : UserSession.Username;
+            ResetPasswordInputs();
 
             txtSpecialization.Text = _savedProfile.Specialization;
             numExperience.Value = Math.Clamp(_savedProfile.Experience, 0, 50);
@@ -810,6 +1048,118 @@ namespace QuanLyGym.UI.Forms.PT
 
             ShowToast(res.Message, true);
             OnProfileSaved?.Invoke();
+        }
+
+        private void BtnChangePassword_Click(object? sender, EventArgs e)
+        {
+            ClearPasswordErrors();
+
+            int accountId = _savedProfile.AccountID > 0 ? _savedProfile.AccountID : UserSession.AccountID;
+            var res = _profileService.ChangePassword(
+                accountId,
+                txtCurrentPass.Text,
+                txtNewPass.Text,
+                txtConfirmPass.Text);
+
+            if (!res.Success)
+            {
+                if (res.FieldErrors.TryGetValue("CurrentPassword", out var errCur))
+                {
+                    lblErrCurrentPass.Text = errCur;
+                    pnlCurrentPassWrap.HasError = true;
+                }
+                if (res.FieldErrors.TryGetValue("NewPassword", out var errNew))
+                {
+                    lblErrNewPass.Text = errNew;
+                    pnlNewPassWrap.HasError = true;
+                }
+                if (res.FieldErrors.TryGetValue("ConfirmPassword", out var errConf))
+                {
+                    lblErrConfirmPass.Text = errConf;
+                    pnlConfirmPassWrap.HasError = true;
+                }
+
+                if (res.FieldErrors.ContainsKey("CurrentPassword")) txtCurrentPass.Focus();
+                else if (res.FieldErrors.ContainsKey("NewPassword")) txtNewPass.Focus();
+                else if (res.FieldErrors.ContainsKey("ConfirmPassword")) txtConfirmPass.Focus();
+
+                ShowToast($"Không thể đổi mật khẩu: {res.Message}", false);
+                return;
+            }
+
+            ResetPasswordInputs();
+            ShowToast(res.Message, true);
+        }
+
+        private void ResetPasswordInputs()
+        {
+            if (txtCurrentPass == null) return;
+            txtCurrentPass.Clear();
+            txtNewPass.Clear();
+            txtConfirmPass.Clear();
+            pnlCurrentPassWrap.ResetPasswordVisibility();
+            pnlNewPassWrap.ResetPasswordVisibility();
+            pnlConfirmPassWrap.ResetPasswordVisibility();
+            ClearPasswordErrors();
+            UpdatePasswordStrengthIndicator();
+        }
+
+        private void ClearPasswordErrors()
+        {
+            if (lblErrCurrentPass != null) lblErrCurrentPass.Text = "";
+            if (lblErrNewPass != null) lblErrNewPass.Text = "";
+            if (lblErrConfirmPass != null) lblErrConfirmPass.Text = "";
+            if (pnlCurrentPassWrap != null) pnlCurrentPassWrap.HasError = false;
+            if (pnlNewPassWrap != null) pnlNewPassWrap.HasError = false;
+            if (pnlConfirmPassWrap != null) pnlConfirmPassWrap.HasError = false;
+        }
+
+        private void UpdatePasswordStrengthIndicator()
+        {
+            if (pnlStrengthTrack == null || lblPasswordStrength == null) return;
+
+            string pass = txtNewPass?.Text ?? string.Empty;
+
+            if (string.IsNullOrEmpty(pass))
+            {
+                _passwordStrengthRatio = 0f;
+                _passwordStrengthColor = PTUITheme.Red;
+                lblPasswordStrength.Text = "Độ mạnh: Chưa nhập";
+                lblPasswordStrength.ForeColor = PTUITheme.TextMuted;
+                pnlStrengthTrack.Invalidate();
+                return;
+            }
+
+            int score = 0;
+            if (pass.Length >= 6) score++;
+            if (pass.Length >= 8) score++;
+            if (Regex.IsMatch(pass, @"[A-Z]")) score++;
+            if (Regex.IsMatch(pass, @"[0-9]")) score++;
+            if (Regex.IsMatch(pass, @"[^a-zA-Z0-9]")) score++;
+
+            if (score <= 2)
+            {
+                _passwordStrengthRatio = 0.33f;
+                _passwordStrengthColor = PTUITheme.Red;
+                lblPasswordStrength.Text = "Độ mạnh: Yếu";
+                lblPasswordStrength.ForeColor = PTUITheme.Red;
+            }
+            else if (score <= 4)
+            {
+                _passwordStrengthRatio = 0.66f;
+                _passwordStrengthColor = Color.FromArgb(245, 158, 11);
+                lblPasswordStrength.Text = "Độ mạnh: Trung bình";
+                lblPasswordStrength.ForeColor = Color.FromArgb(245, 158, 11);
+            }
+            else
+            {
+                _passwordStrengthRatio = 1f;
+                _passwordStrengthColor = PTUITheme.Green;
+                lblPasswordStrength.Text = "Độ mạnh: Rất mạnh";
+                lblPasswordStrength.ForeColor = PTUITheme.Green;
+            }
+
+            pnlStrengthTrack.Invalidate();
         }
 
         private void UpdateAvatarActionButtons()
@@ -1035,6 +1385,328 @@ namespace QuanLyGym.UI.Forms.PT
             btn.FlatAppearance.BorderColor = Color.FromArgb(52, 62, 82);
             btn.MouseEnter += (s, e) => btn.BackColor = isPrimary ? PTUITheme.LimeHover : Color.FromArgb(36, 44, 62);
             btn.MouseLeave += (s, e) => btn.BackColor = isPrimary ? PTUITheme.PrimaryLime : Color.FromArgb(26, 31, 44);
+            return btn;
+        }
+
+        private static Panel CreateRequiredFieldLabel(string labelText, int x, int y)
+        {
+            var pnl = new Panel
+            {
+                Location = new Point(x, y),
+                Size = new Size(320, 20),
+                BackColor = Color.Transparent
+            };
+
+            var lbl = new Label
+            {
+                Text = labelText,
+                Location = new Point(0, 1),
+                AutoSize = true,
+                Font = PTUITheme.FontSmallBold,
+                ForeColor = PTUITheme.TextMuted,
+                UseMnemonic = false
+            };
+
+            var lblStar = new Label
+            {
+                Text = "*",
+                AutoSize = true,
+                Font = PTUITheme.FontSmallBold,
+                ForeColor = PTUITheme.Red,
+                UseMnemonic = false
+            };
+
+            pnl.Controls.Add(lbl);
+            pnl.Controls.Add(lblStar);
+            lbl.SizeChanged += (s, e) => lblStar.Location = new Point(lbl.Right + 2, 1);
+            lblStar.Location = new Point(lbl.PreferredWidth + 2, 1);
+            return pnl;
+        }
+
+        private static Panel CreateLabelWithBadge(string labelText, string badgeText, int x, int y)
+        {
+            var pnl = new Panel
+            {
+                Location = new Point(x, y),
+                Size = new Size(320, 20),
+                BackColor = Color.Transparent
+            };
+
+            var lbl = new Label
+            {
+                Text = labelText,
+                Location = new Point(0, 1),
+                AutoSize = true,
+                Font = PTUITheme.FontSmallBold,
+                ForeColor = PTUITheme.TextMuted,
+                UseMnemonic = false
+            };
+
+            var badge = new PTUITheme.DoubleBufferedPanel
+            {
+                Size = new Size(54, 18),
+                BackColor = Color.Transparent
+            };
+            badge.Paint += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(PTUITheme.CardBg);
+                var r = new Rectangle(0, 0, badge.Width - 1, badge.Height - 1);
+                PTUITheme.DrawCard(g, r, radius: 9,
+                    customBg: Color.FromArgb(26, 31, 44),
+                    customBorder: Color.FromArgb(44, 52, 70));
+                using var badgeFont = new Font("Segoe UI", 7.25f, FontStyle.Regular);
+                TextRenderer.DrawText(g, badgeText, badgeFont, r, Color.FromArgb(136, 148, 170),
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            };
+
+            pnl.Controls.Add(lbl);
+            pnl.Controls.Add(badge);
+            lbl.SizeChanged += (s, e) => badge.Location = new Point(lbl.Right + 8, 1);
+            badge.Location = new Point(lbl.PreferredWidth + 8, 1);
+            return pnl;
+        }
+
+        private sealed class SecurityInputBox : PTUITheme.DoubleBufferedPanel
+        {
+            private readonly bool _isPassword;
+            private readonly bool _isReadOnly;
+            private readonly Color _fillColor;
+            private readonly EyeToggleControl? _eyeToggle;
+            private bool _isFocused;
+            private bool _hasError;
+
+            public TextBox InputTextBox { get; }
+
+            public bool HasError
+            {
+                get => _hasError;
+                set
+                {
+                    if (_hasError == value) return;
+                    _hasError = value;
+                    Invalidate();
+                }
+            }
+
+            public SecurityInputBox(bool isPassword, bool isReadOnly, string placeholder = "")
+            {
+                _isPassword = isPassword;
+                _isReadOnly = isReadOnly;
+                _fillColor = isReadOnly ? Color.FromArgb(16, 19, 27) : PTUITheme.InputBg;
+
+                BackColor = Color.Transparent;
+                Cursor = isReadOnly ? Cursors.Default : Cursors.IBeam;
+
+                InputTextBox = new TextBox
+                {
+                    BorderStyle = BorderStyle.None,
+                    Font = PTUITheme.FontRegular,
+                    MaxLength = 100,
+                    ReadOnly = isReadOnly,
+                    TabStop = !isReadOnly,
+                    BackColor = _fillColor,
+                    ForeColor = isReadOnly ? Color.FromArgb(128, 138, 158) : PTUITheme.TextWhite,
+                    UseSystemPasswordChar = isPassword,
+                    PlaceholderText = placeholder
+                };
+
+                if (!isReadOnly)
+                {
+                    InputTextBox.GotFocus += (s, e) => { _isFocused = true; Invalidate(); };
+                    InputTextBox.LostFocus += (s, e) => { _isFocused = false; Invalidate(); };
+                    Click += (s, e) => InputTextBox.Focus();
+                }
+
+                Controls.Add(InputTextBox);
+
+                if (isPassword && !isReadOnly)
+                {
+                    _eyeToggle = new EyeToggleControl(_fillColor);
+                    _eyeToggle.Click += (s, e) =>
+                    {
+                        InputTextBox.UseSystemPasswordChar = !InputTextBox.UseSystemPasswordChar;
+                        _eyeToggle.IsRevealed = !InputTextBox.UseSystemPasswordChar;
+                        InputTextBox.Focus();
+                        InputTextBox.SelectionStart = InputTextBox.TextLength;
+                    };
+                    Controls.Add(_eyeToggle);
+                }
+
+                Resize += (s, e) => { LayoutInnerControls(); Invalidate(); };
+                LayoutInnerControls();
+            }
+
+            public void ResetPasswordVisibility()
+            {
+                if (!_isPassword) return;
+                InputTextBox.UseSystemPasswordChar = true;
+                if (_eyeToggle != null)
+                {
+                    _eyeToggle.IsRevealed = false;
+                }
+            }
+
+            private void LayoutInnerControls()
+            {
+                const int leftPad = 12;
+                int rightPad = _eyeToggle != null ? 40 : 12;
+                int txtH = InputTextBox.PreferredHeight;
+                int txtY = Math.Max(4, (Height - txtH) / 2);
+
+                InputTextBox.Location = new Point(leftPad, txtY);
+                InputTextBox.Width = Math.Max(40, Width - leftPad - rightPad);
+
+                if (_eyeToggle != null)
+                {
+                    _eyeToggle.Size = new Size(30, 30);
+                    _eyeToggle.Location = new Point(Width - 34, (Height - 30) / 2);
+                }
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.Clear(PTUITheme.CardBg);
+
+                Rectangle rect = new Rectangle(1, 1, Width - 3, Height - 3);
+                using (var bgBrush = new SolidBrush(_fillColor))
+                {
+                    PTUITheme.FillRoundedRectangle(g, bgBrush, rect, 8);
+                }
+
+                Color borderColor;
+                float borderWidth = 1f;
+                if (_isReadOnly)
+                {
+                    borderColor = Color.FromArgb(30, 35, 48);
+                }
+                else if (_hasError)
+                {
+                    borderColor = PTUITheme.Red;
+                    borderWidth = 1.25f;
+                }
+                else if (_isFocused)
+                {
+                    borderColor = PTUITheme.PrimaryLime;
+                    borderWidth = 1.25f;
+                }
+                else
+                {
+                    borderColor = PTUITheme.CardBorder;
+                }
+
+                using (var borderPen = new Pen(borderColor, borderWidth))
+                {
+                    PTUITheme.DrawRoundedRectangle(g, borderPen, rect, 8);
+                }
+            }
+        }
+
+        private sealed class EyeToggleControl : Control
+        {
+            private readonly Color _bgColor;
+            private bool _isHovered;
+            private bool _isRevealed;
+
+            public bool IsRevealed
+            {
+                get => _isRevealed;
+                set
+                {
+                    if (_isRevealed == value) return;
+                    _isRevealed = value;
+                    Invalidate();
+                }
+            }
+
+            public EyeToggleControl(Color bgColor)
+            {
+                _bgColor = bgColor;
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+                SetStyle(ControlStyles.Selectable, false);
+                BackColor = bgColor;
+                Cursor = Cursors.Hand;
+                TabStop = false;
+
+                MouseEnter += (s, e) => { _isHovered = true; Invalidate(); };
+                MouseLeave += (s, e) => { _isHovered = false; Invalidate(); };
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.Clear(_bgColor);
+
+                Color strokeColor = _isHovered
+                    ? (_isRevealed ? PTUITheme.PrimaryLime : PTUITheme.TextWhite)
+                    : (_isRevealed ? PTUITheme.PrimaryLime : Color.FromArgb(148, 160, 182));
+
+                float cx = Width / 2f;
+                float cy = Height / 2f;
+
+                using var pen = new Pen(strokeColor, 1.5f)
+                {
+                    StartCap = LineCap.Round,
+                    EndCap = LineCap.Round,
+                    LineJoin = LineJoin.Round
+                };
+
+                // Hình dáng mắt bằng GraphicsPath mượt (2 cung Bezier đối xứng)
+                using (var eyePath = new GraphicsPath())
+                {
+                    eyePath.AddBezier(
+                        new PointF(cx - 8f, cy),
+                        new PointF(cx - 4f, cy - 6.2f),
+                        new PointF(cx + 4f, cy - 6.2f),
+                        new PointF(cx + 8f, cy));
+                    eyePath.AddBezier(
+                        new PointF(cx + 8f, cy),
+                        new PointF(cx + 4f, cy + 6.2f),
+                        new PointF(cx - 4f, cy + 6.2f),
+                        new PointF(cx - 8f, cy));
+                    g.DrawPath(pen, eyePath);
+                }
+
+                // Đồng tử tròn chính tâm
+                g.DrawEllipse(pen, cx - 2.6f, cy - 2.6f, 5.2f, 5.2f);
+
+                // Khi đang hiện mật khẩu: vẽ thêm gạch chéo tinh tế (bấm để ẩn lại)
+                if (_isRevealed)
+                {
+                    using var maskPen = new Pen(_bgColor, 3.2f)
+                    {
+                        StartCap = LineCap.Round,
+                        EndCap = LineCap.Round
+                    };
+                    g.DrawLine(maskPen, cx - 6.8f, cy - 6.2f, cx + 6.8f, cy + 6.2f);
+                    g.DrawLine(pen, cx - 6.8f, cy - 6.2f, cx + 6.8f, cy + 6.2f);
+                }
+            }
+        }
+
+        private static Button CreateAccentOutlineButton(string text, int width, int height)
+        {
+            var btn = new Button
+            {
+                Text = text,
+                Size = new Size(width, height),
+                FlatStyle = FlatStyle.Flat,
+                Font = PTUITheme.FontSmallBold,
+                Cursor = Cursors.Hand,
+                UseMnemonic = false,
+                BackColor = PTUITheme.LimeDark,
+                ForeColor = PTUITheme.PrimaryLime
+            };
+            btn.FlatAppearance.BorderSize = 1;
+            btn.FlatAppearance.BorderColor = PTUITheme.PrimaryLime;
+            btn.MouseEnter += (s, e) => { btn.BackColor = PTUITheme.PrimaryLime; btn.ForeColor = Color.Black; };
+            btn.MouseLeave += (s, e) => { btn.BackColor = PTUITheme.LimeDark; btn.ForeColor = PTUITheme.PrimaryLime; };
             return btn;
         }
 

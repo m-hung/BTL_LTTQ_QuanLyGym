@@ -335,6 +335,12 @@ namespace QuanLyGym.BLL.Services.PT
             return ServiceResult<PTProfileDto>.Ok(updated, "Đã lưu thông tin cá nhân. Học viên sẽ thấy hồ sơ mới của bạn.");
         }
 
+        public ServiceResult ChangePassword(int accountId, string currentPassword, string newPassword, string confirmPassword)
+        {
+            var authService = new AuthService();
+            return authService.ChangePassword(accountId, currentPassword, newPassword, confirmPassword);
+        }
+
         public ServiceResult<PTProfileDto> DeleteAvatar(int ptId = 1)
         {
             PTProfileDto updated = _store.ExecuteLocked(() =>

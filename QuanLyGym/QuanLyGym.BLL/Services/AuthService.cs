@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using QuanLyGym.BLL.Models;
 using QuanLyGym.DAL;
 
 namespace QuanLyGym.BLL.Services
@@ -85,6 +86,70 @@ namespace QuanLyGym.BLL.Services
                 Role = account.Role,
                 FullName = fullName
             };
+        }
+
+        /// <summary>
+        /// Đổi mật khẩu cho tài khoản đang đăng nhập (chuẩn PBKDF2-SHA256, tương thích ngược mật khẩu legacy).
+        /// </summary>
+        public ServiceResult ChangePassword(int accountId, string currentPassword, string newPassword, string confirmPassword)
+        {
+            var errors = new Dictionary<string, string>();
+            currentPassword ??= string.Empty;
+            newPassword ??= string.Empty;
+            confirmPassword ??= string.Empty;
+
+            if (string.IsNullOrEmpty(currentPassword))
+                errors["CurrentPassword"] = "Vui lòng nhập mật khẩu hiện tại.";
+
+            if (string.IsNullOrWhiteSpace(newPassword))
+                errors["NewPassword"] = "Vui lòng nhập mật khẩu mới (không chỉ gồm khoảng trắng).";
+            else if (newPassword.Length < 6)
+                errors["NewPassword"] = "Mật khẩu mới phải có ít nhất 6 ký tự.";
+            else if (newPassword.Length > 100)
+                errors["NewPassword"] = "Mật khẩu mới tối đa 100 ký tự.";
+            else if (!string.IsNullOrEmpty(currentPassword) && newPassword == currentPassword)
+                errors["NewPassword"] = "Mật khẩu mới phải khác mật khẩu hiện tại.";
+
+            if (string.IsNullOrEmpty(confirmPassword))
+                errors["ConfirmPassword"] = "Vui lòng xác nhận mật khẩu mới.";
+            else if (newPassword != confirmPassword)
+                errors["ConfirmPassword"] = "Mật khẩu xác nhận không trùng khớp.";
+
+            if (errors.Count > 0)
+                return ServiceResult.Fail(errors.Values.First(), errors);
+
+            if (accountId <= 0)
+                return ServiceResult.Fail("Không xác định được tài khoản đang đăng nhập.");
+
+            try
+            {
+                using var db = new AppDbContext();
+                var account = db.Accounts.FirstOrDefault(a => a.AccountID == accountId);
+                if (account == null)
+                    return ServiceResult.Fail("Không tìm thấy tài khoản trong hệ thống.");
+
+                if (!account.Status)
+                    return ServiceResult.Fail("Tài khoản đang bị khóa, không thể đổi mật khẩu.");
+
+                bool isCurrentValid = PasswordHasher.IsHashed(account.PasswordHash)
+                    ? PasswordHasher.Verify(currentPassword, account.PasswordHash)
+                    : ConstantTimeEquals(currentPassword, account.PasswordHash);
+
+                if (!isCurrentValid)
+                {
+                    errors["CurrentPassword"] = "Mật khẩu hiện tại không đúng.";
+                    return ServiceResult.Fail(errors["CurrentPassword"], errors);
+                }
+
+                account.PasswordHash = PasswordHasher.Hash(newPassword);
+                db.SaveChanges();
+
+                return ServiceResult.Ok("Đổi mật khẩu thành công! Vui lòng sử dụng mật khẩu mới cho lần đăng nhập tiếp theo.");
+            }
+            catch
+            {
+                return ServiceResult.Fail("Không thể kết nối cơ sở dữ liệu để đổi mật khẩu. Vui lòng kiểm tra kết nối SQL Server.");
+            }
         }
 
         /// Kiểm tra email đã thuộc tài khoản nào chưa (dùng khi Admin tạo/sửa tài khoản).
