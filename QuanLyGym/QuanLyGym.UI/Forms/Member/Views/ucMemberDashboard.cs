@@ -405,40 +405,28 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 calendarCard.Margin = new Padding(0, 0, (int)(8 * scale), 0);
                 table.Controls.Add(calendarCard, 0, 0);
 
-                // CỘT PHẢI CLASSIC: BANNER NÂNG CẤP PT 1-1 + INBODY + TIỆN ÍCH + LỜI KHUYÊN
+                // CỘT PHẢI CLASSIC: BANNER NÂNG CẤP PT 1-1 + INBODY
                 TableLayoutPanel pnlRight = new TableLayoutPanel
                 {
                     Dock = DockStyle.Fill,
-                    RowCount = 4,
+                    RowCount = 2,
                     ColumnCount = 1,
                     Margin = new Padding((int)(8 * scale), 0, 0, 0)
                 };
-                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 35f)); // Card Nâng cấp PT 1-1
-                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 27f)); // Card InBody
-                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 20f)); // Card Tiện ích CLB
-                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 18f)); // Card Lời khuyên
+                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 54f)); // Card Nâng cấp PT 1-1
+                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 46f)); // Card InBody
                 pnlRight.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
 
                 RoundedPanel cardUpgradePT = CreateUpgradePTCard(scale);
                 cardUpgradePT.Dock = DockStyle.Fill;
-                cardUpgradePT.Margin = new Padding(0, 0, 0, (int)(5 * scale));
+                cardUpgradePT.Margin = new Padding(0, 0, 0, (int)(6 * scale));
 
                 RoundedPanel cardInBody = CreateInBodySnapshotCard(scale);
                 cardInBody.Dock = DockStyle.Fill;
-                cardInBody.Margin = new Padding(0, (int)(4 * scale), 0, (int)(5 * scale));
-
-                RoundedPanel cardAmenities = CreateClubAmenitiesCard(scale);
-                cardAmenities.Dock = DockStyle.Fill;
-                cardAmenities.Margin = new Padding(0, (int)(4 * scale), 0, (int)(5 * scale));
-
-                RoundedPanel cardTips = CreateTipsCard(scale);
-                cardTips.Dock = DockStyle.Fill;
-                cardTips.Margin = new Padding(0, (int)(4 * scale), 0, 0);
+                cardInBody.Margin = new Padding(0, (int)(6 * scale), 0, 0);
 
                 pnlRight.Controls.Add(cardUpgradePT, 0, 0);
                 pnlRight.Controls.Add(cardInBody, 0, 1);
-                pnlRight.Controls.Add(cardAmenities, 0, 2);
-                pnlRight.Controls.Add(cardTips, 0, 3);
 
                 table.Controls.Add(pnlRight, 1, 0);
             }
@@ -467,40 +455,28 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 pnlLeft.Controls.Add(cardSchedule, 0, 0);
                 pnlLeft.Controls.Add(cardRecentCheckIn, 0, 1);
 
-                // CỘT PHẢI PT: HLV, InBody, Tiện ích, Lời khuyên
+                // CỘT PHẢI PT: HLV + InBody
                 TableLayoutPanel pnlRight = new TableLayoutPanel
                 {
                     Dock = DockStyle.Fill,
-                    RowCount = 4,
+                    RowCount = 2,
                     ColumnCount = 1,
                     Margin = new Padding((int)(8 * scale), 0, 0, 0)
                 };
-                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 29f)); // Card PT
-                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 29f)); // Card InBody
-                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 22f)); // Card Tiện ích CLB
-                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 20f)); // Card Lời khuyên
+                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 50f)); // Card PT
+                pnlRight.RowStyles.Add(new RowStyle(SizeType.Percent, 50f)); // Card InBody
                 pnlRight.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
 
                 RoundedPanel cardPT = CreateTrainerCard(scale);
                 cardPT.Dock = DockStyle.Fill;
-                cardPT.Margin = new Padding(0, 0, 0, (int)(5 * scale));
+                cardPT.Margin = new Padding(0, 0, 0, (int)(6 * scale));
 
                 RoundedPanel cardInBody = CreateInBodySnapshotCard(scale);
                 cardInBody.Dock = DockStyle.Fill;
-                cardInBody.Margin = new Padding(0, (int)(4 * scale), 0, (int)(5 * scale));
-
-                RoundedPanel cardAmenities = CreateClubAmenitiesCard(scale);
-                cardAmenities.Dock = DockStyle.Fill;
-                cardAmenities.Margin = new Padding(0, (int)(4 * scale), 0, (int)(5 * scale));
-
-                RoundedPanel cardTips = CreateTipsCard(scale);
-                cardTips.Dock = DockStyle.Fill;
-                cardTips.Margin = new Padding(0, (int)(4 * scale), 0, 0);
+                cardInBody.Margin = new Padding(0, (int)(6 * scale), 0, 0);
 
                 pnlRight.Controls.Add(cardPT, 0, 0);
                 pnlRight.Controls.Add(cardInBody, 0, 1);
-                pnlRight.Controls.Add(cardAmenities, 0, 2);
-                pnlRight.Controls.Add(cardTips, 0, 3);
 
                 table.Controls.Add(pnlLeft, 0, 0);
                 table.Controls.Add(pnlRight, 1, 0);
@@ -1174,14 +1150,14 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 lblBadge.Location = new Point(Math.Max(120, pnlHeader.Width - lblBadge.Width - (int)(4 * scale)), (int)(2 * scale));
             };
 
-            Panel pnlPT = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, (int)(4 * scale), 0, 0) };
+            Panel pnlPT = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, (int)(10 * scale), 0, (int)(8 * scale)) };
 
-            int avatarSize = (int)Math.Round(46f * scale);
+            int avatarSize = (int)Math.Round(54f * scale);
             Panel pnlAvatar = new Panel
             {
                 Size = new Size(avatarSize, avatarSize),
                 BackColor = UITheme.PrimaryLight,
-                Dock = DockStyle.Left
+                Location = new Point(0, (int)(10 * scale))
             };
             Label lblAvatar = new Label
             {
@@ -1198,7 +1174,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
-                Padding = new Padding(avatarSize + (int)(12 * scale), 0, 0, 0),
+                Padding = new Padding(avatarSize + (int)(14 * scale), (int)(2 * scale), 0, 0),
                 BackColor = Color.Transparent
             };
 
@@ -1353,109 +1329,6 @@ namespace QuanLyGym.UI.Forms.Member.Views
             pnl.Controls.Add(v);
             pnl.Controls.Add(s);
             return pnl;
-        }
-
-        private RoundedPanel CreateClubAmenitiesCard(float scale)
-        {
-            RoundedPanel card = new RoundedPanel
-            {
-                CornerRadius = 12,
-                BackColor = UITheme.CardBg,
-                BorderColor = UITheme.Border,
-                Padding = new Padding((int)(14 * scale), (int)(10 * scale), (int)(14 * scale), (int)(10 * scale))
-            };
-
-            int titleH = (int)Math.Round(26f * scale);
-            Label lblTitle = new Label
-            {
-                Text = "🏢 TIỆN ÍCH & THÔNG BÁO CLB",
-                Font = UITheme.FontSection,
-                ForeColor = UITheme.TextDark,
-                Dock = DockStyle.Top,
-                Height = titleH,
-                UseMnemonic = false
-            };
-
-            FlowLayoutPanel flow = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, (int)(4 * scale), 0, 0)
-            };
-
-            Label item1 = new Label
-            {
-                Text = "⏰ Giờ mở cửa: 05:30 - 22:00 hàng ngày (kể cả Lễ, Tết)",
-                Font = UITheme.FontSmallBold,
-                ForeColor = UITheme.TextDark,
-                AutoSize = true,
-                Margin = new Padding(0, 0, 0, (int)(3 * scale)),
-                UseMnemonic = false
-            };
-            Label item2 = new Label
-            {
-                Text = "🚿 Phòng xông hơi & Locker thông minh: Đang hoạt động",
-                Font = UITheme.FontSmall,
-                ForeColor = UITheme.TextMuted,
-                AutoSize = true,
-                Margin = new Padding(0, 0, 0, (int)(3 * scale)),
-                UseMnemonic = false
-            };
-            Label item3 = new Label
-            {
-                Text = "🥤 Nước ion kiềm & Khăn tập: Miễn phí tại quầy lễ tân",
-                Font = UITheme.FontSmall,
-                ForeColor = UITheme.TextMuted,
-                AutoSize = true,
-                Margin = new Padding(0),
-                UseMnemonic = false
-            };
-
-            flow.Controls.Add(item1);
-            flow.Controls.Add(item2);
-            flow.Controls.Add(item3);
-
-            card.Controls.Add(flow);
-            card.Controls.Add(lblTitle);
-            return card;
-        }
-
-        private RoundedPanel CreateTipsCard(float scale)
-        {
-            RoundedPanel card = new RoundedPanel
-            {
-                CornerRadius = 12,
-                BackColor = Color.FromArgb(254, 243, 199),  // Amber Light
-                BorderColor = Color.FromArgb(253, 230, 138),
-                Padding = new Padding((int)(12 * scale), (int)(8 * scale), (int)(12 * scale), (int)(8 * scale))
-            };
-
-            int titleH = (int)Math.Round(22f * scale);
-            Label lblTitle = new Label
-            {
-                Text = "💡 LỜI KHUYÊN SỨC KHỎE DÀNH CHO BẠN",
-                Font = UITheme.FontSmallBold,
-                ForeColor = Color.FromArgb(180, 83, 9),
-                Dock = DockStyle.Top,
-                Height = titleH,
-                UseMnemonic = false
-            };
-
-            Label lblTip = new Label
-            {
-                Text = "Uống đủ 2 - 2.5 lít nước mỗi ngày và ngủ đủ 7-8 tiếng để cơ bắp phục hồi tối đa sau các buổi tập cường độ cao. Đừng quên nạp 20-30g protein sau buổi tập nhé!",
-                Font = UITheme.FontSmall,
-                ForeColor = Color.FromArgb(146, 64, 14),
-                Dock = DockStyle.Fill,
-                UseMnemonic = false
-            };
-
-            card.Controls.Add(lblTip);
-            card.Controls.Add(lblTitle);
-
-            return card;
         }
     }
 }

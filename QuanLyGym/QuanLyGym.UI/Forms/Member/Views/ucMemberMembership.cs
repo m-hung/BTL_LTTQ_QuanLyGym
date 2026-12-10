@@ -302,7 +302,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
             grid.Controls.Add(CreateInfoRow("Ngày kết thúc:", endDate), 1, 1);
             grid.Controls.Add(CreateInfoRow("Giá gói:", price), 0, 2);
             grid.Controls.Add(CreateInfoRow("Chi nhánh:", branch), 1, 2);
-            grid.Controls.Add(CreateInfoRow(isClassic ? "Hình thức tập:" : "Số buổi đã tập:", sessionInfo), 0, 3);
+            grid.Controls.Add(CreateInfoRow(isClassic ? "Hình thức tập:" : "Số buổi kèm 1-1 với PT đã dùng:", sessionInfo), 0, 3);
             grid.Controls.Add(CreateInfoRow("Thời gian còn lại:", $"Còn {remainingDays} ngày"), 1, 3);
 
             // Bottom Buttons & Progress
@@ -343,47 +343,25 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 FlowDirection = FlowDirection.LeftToRight
             };
 
-            Button btnExtend = new Button
+            Button btnOtherPackages = new Button
             {
-                Text = "💳 Gia hạn gói tập",
+                Text = "Thông tin các gói tập khác",
                 Font = UITheme.FontBold,
-                Size = new Size((int)(160 * scale), (int)(34 * scale)),
-                BackColor = isClassic ? Color.FromArgb(14, 165, 233) : UITheme.Primary,
+                Size = new Size((int)(230 * scale), (int)(34 * scale)),
+                BackColor = UITheme.Primary,
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
                 UseMnemonic = false
             };
-            btnExtend.FlatAppearance.BorderSize = 0;
-            btnExtend.Click += (s, e) => MessageBox.Show($"Yêu cầu gia hạn {pkgName} đã được gửi tới bộ phận Lễ tân. Chúng tôi sẽ liên hệ hỗ trợ bạn ngay!", "Gia hạn gói tập", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-            Button btnUpgrade = new Button
+            btnOtherPackages.FlatAppearance.BorderSize = 0;
+            btnOtherPackages.Click += (s, e) =>
             {
-                Text = isClassic ? "⚡ Nâng cấp gói kèm PT 1-1" : "⚡ Nâng cấp Black Card",
-                Font = UITheme.FontBold,
-                Size = new Size((int)(210 * scale), (int)(34 * scale)),
-                BackColor = isClassic ? Color.FromArgb(243, 232, 255) : UITheme.PrimaryLight,
-                ForeColor = isClassic ? Color.FromArgb(124, 58, 237) : UITheme.Primary,
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand,
-                Margin = new Padding((int)(10 * scale), 0, 0, 0),
-                UseMnemonic = false
-            };
-            btnUpgrade.FlatAppearance.BorderSize = 0;
-            btnUpgrade.Click += (s, e) =>
-            {
-                if (isClassic)
-                {
-                    _navigateCallback?.Invoke("Upgrade");
-                }
-                else
-                {
-                    MessageBox.Show("Đặc quyền Black Card: Kèm 30 buổi PT 1-1, Locker cá nhân vĩnh viễn và đồ uống cao cấp không giới hạn.", "Nâng cấp gói", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
+                using var dlg = new frmMemberOtherPackages(activeMembership?.PackageID, pkgName);
+                dlg.ShowDialog(this.FindForm());
             };
 
-            pnlButtons.Controls.Add(btnExtend);
-            pnlButtons.Controls.Add(btnUpgrade);
+            pnlButtons.Controls.Add(btnOtherPackages);
 
             pnlBottomArea.Controls.Add(pnlButtons);
             pnlBottomArea.Controls.Add(prog);
@@ -505,7 +483,9 @@ namespace QuanLyGym.UI.Forms.Member.Views
             var pkg = activeMembership?.Package;
             bool isClassic = MemberService.Instance.IsClassicMember();
             string pkgName = pkg?.PackageName?.Trim() ?? (isClassic ? "Classic" : "VIP Diamond");
-            string titleText = $"⭐ ĐẶC QUYỀN HỘI VIÊN GÓI {pkgName.ToUpper()}";
+            string titleText = pkgName.StartsWith("Gói", StringComparison.OrdinalIgnoreCase)
+                ? $"⭐ ĐẶC QUYỀN HỘI VIÊN {pkgName.ToUpper()}"
+                : $"⭐ ĐẶC QUYỀN HỘI VIÊN GÓI {pkgName.ToUpper()}";
 
             Label lblTitle = new Label
             {

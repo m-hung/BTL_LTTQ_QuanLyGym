@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using QuanLyGym.UI.Forms.Chat;
 using QuanLyGym.UI.Forms.Member.Views;
@@ -18,7 +19,11 @@ namespace QuanLyGym.UI.Forms.Member
         private Label lblHeaderTitle = null!;
         private Label lblHeaderSubtitle = null!;
         private Label lblHeaderClock = null!;
+        private Button btnBell = null!;
+        private PictureBox picSidebarAvatar = null!;
+        private Label lblSidebarAvatarTxt = null!;
         private System.Windows.Forms.Timer? timerHeaderClock;
+        private bool _hasValidMemberProfile;
 
         // Navigation Buttons
         private Button btnNavDashboard = null!;
@@ -38,10 +43,7 @@ namespace QuanLyGym.UI.Forms.Member
 
         public frmMemberMain()
         {
-            if (!QuanLyGym.UI.Services.MemberService.Instance.LoadCurrentMemberByAccount(UserSession.AccountID))
-            {
-                // Fallback demo member if needed
-            }
+            _hasValidMemberProfile = QuanLyGym.UI.Services.MemberService.Instance.LoadCurrentMemberByAccount(UserSession.AccountID);
 
             InitializeComponent();
 
@@ -49,6 +51,18 @@ namespace QuanLyGym.UI.Forms.Member
 
             SetupModernDashboardLayout();
             NavigateTo("Dashboard");
+
+            this.Shown += (s, e) =>
+            {
+                if (!_hasValidMemberProfile)
+                {
+                    MessageBox.Show(
+                        "Tài khoản hiện tại chưa được liên kết với hồ sơ hội viên nào trong hệ thống.\nVui lòng liên hệ Quầy lễ tân hoặc Quản trị viên để được hỗ trợ.",
+                        "Chưa có hồ sơ hội viên",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
+            };
         }
 
         private void SetupModernDashboardLayout()
@@ -160,7 +174,16 @@ namespace QuanLyGym.UI.Forms.Member
             var curMember = QuanLyGym.UI.Services.MemberService.Instance.GetCurrentMember();
             string displayName = curMember?.FullName ?? (string.IsNullOrEmpty(UserSession.DisplayName) ? "Hội viên Titan" : UserSession.DisplayName);
             string firstLetter = displayName.Length > 0 ? displayName.Substring(0, 1).ToUpper() : "H";
-            Label lblAvatarTxt = new Label
+
+            picSidebarAvatar = new PictureBox
+            {
+                Dock = DockStyle.Fill,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.FromArgb(32, 38, 52),
+                Visible = false
+            };
+
+            lblSidebarAvatarTxt = new Label
             {
                 Text = firstLetter,
                 Font = new Font("Segoe UI", 13f, FontStyle.Bold),
@@ -169,7 +192,9 @@ namespace QuanLyGym.UI.Forms.Member
                 TextAlign = ContentAlignment.MiddleCenter,
                 UseMnemonic = false
             };
-            pnlAvatar.Controls.Add(lblAvatarTxt);
+            pnlAvatar.Controls.Add(picSidebarAvatar);
+            pnlAvatar.Controls.Add(lblSidebarAvatarTxt);
+            RefreshSidebarAvatar();
 
             Label lblUserName = new Label
             {
@@ -461,20 +486,29 @@ namespace QuanLyGym.UI.Forms.Member
                 UseMnemonic = false
             };
 
-            Button btnBell = new Button
+            btnBell = new Button
             {
-                Text = "🔔 (2)",
+                Text = "Thông báo (0)",
                 Font = UITheme.FontSmallBold,
-                BackColor = Color.FromArgb(254, 243, 199),
-                ForeColor = Color.FromArgb(180, 83, 9),
+                BackColor = Color.FromArgb(241, 245, 249),
+                ForeColor = UITheme.TextMuted,
                 FlatStyle = FlatStyle.Flat,
-                Size = new Size((int)(68 * dpiScale), (int)(32 * dpiScale)),
+                AutoSize = true,
+                MinimumSize = new Size((int)(108 * dpiScale), (int)(32 * dpiScale)),
+                Height = (int)(32 * dpiScale),
+                Padding = new Padding((int)(8 * dpiScale), 0, (int)(8 * dpiScale), 0),
                 Cursor = Cursors.Hand,
                 Margin = new Padding((int)(3 * dpiScale), (int)(2 * dpiScale), (int)(4 * dpiScale), (int)(2 * dpiScale)),
                 UseMnemonic = false
             };
             btnBell.FlatAppearance.BorderSize = 0;
-            btnBell.Click += (s, e) => MessageBox.Show("1. Nhắc nhở: Bạn có lịch tập lúc 18:00 chiều nay với HLV Nam.\n2. Thông báo: Phòng xông hơi đã hoàn thành bảo trì sẵn sàng đón khách.", "Thông báo của bạn", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            btnBell.Click += (s, e) =>
+            {
+                using var dlg = new frmMemberNotifications(RefreshNotificationBell);
+                dlg.ShowDialog(this);
+                RefreshNotificationBell();
+            };
+            RefreshNotificationBell();
 
             Button btnRefresh = new Button
             {
@@ -491,8 +525,10 @@ namespace QuanLyGym.UI.Forms.Member
             btnRefresh.FlatAppearance.BorderSize = 0;
             btnRefresh.Click += (s, e) =>
             {
-                MessageBox.Show("Đã làm mới dữ liệu hệ thống thành công!", "Làm mới", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                RefreshNotificationBell();
+                RefreshSidebarAvatar();
                 NavigateTo(currentViewKey, true);
+                MessageBox.Show("Đã làm mới dữ liệu hệ thống thành công!", "Làm mới", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
             pnlRight.Controls.Add(lblBranch);
@@ -502,6 +538,55 @@ namespace QuanLyGym.UI.Forms.Member
 
             header.Controls.Add(pnlRight);
             return header;
+        }
+
+        public void RefreshNotificationBell()
+        {
+            if (btnBell == null || btnBell.IsDisposed) return;
+            int unread = QuanLyGym.UI.Services.MemberService.Instance.GetUnreadNotificationCount();
+            if (unread > 0)
+            {
+                btnBell.Text = $"● Thông báo ({unread})";
+                btnBell.BackColor = Color.FromArgb(254, 243, 199);
+                btnBell.ForeColor = Color.FromArgb(180, 83, 9);
+            }
+            else
+            {
+                btnBell.Text = "Thông báo (0)";
+                btnBell.BackColor = Color.FromArgb(241, 245, 249);
+                btnBell.ForeColor = UITheme.TextMuted;
+            }
+        }
+
+        public void RefreshSidebarAvatar()
+        {
+            if (picSidebarAvatar == null || picSidebarAvatar.IsDisposed) return;
+            string? path = QuanLyGym.UI.Services.MemberService.Instance.GetCurrentAvatarPath();
+            try
+            {
+                var oldImg = picSidebarAvatar.Image;
+                if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                {
+                    byte[] bytes = File.ReadAllBytes(path);
+                    using var ms = new MemoryStream(bytes);
+                    using var tmp = Image.FromStream(ms);
+                    picSidebarAvatar.Image = new Bitmap(tmp);
+                    picSidebarAvatar.Visible = true;
+                    lblSidebarAvatarTxt.Visible = false;
+                }
+                else
+                {
+                    picSidebarAvatar.Image = null;
+                    picSidebarAvatar.Visible = false;
+                    lblSidebarAvatarTxt.Visible = true;
+                }
+                oldImg?.Dispose();
+            }
+            catch
+            {
+                picSidebarAvatar.Visible = false;
+                lblSidebarAvatarTxt.Visible = true;
+            }
         }
 
         public void NavigateTo(string viewKey, bool forceReload = false)
@@ -585,7 +670,7 @@ namespace QuanLyGym.UI.Forms.Member
                     "CheckIn" => new ucMemberCheckIn(),
                     "Progress" => new ucMemberProgress(),
                     "Incident" => new ucMemberIncident(),
-                    "Profile" => new ucMemberProfile(),
+                    "Profile" => new ucMemberProfile(RefreshSidebarAvatar),
                     _ => new ucMemberDashboard(key => NavigateTo(key))
                 };
                 view.Dock = DockStyle.Fill;
