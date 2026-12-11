@@ -4814,6 +4814,70 @@ namespace QuanLyGym.DAL.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QuanLyGym.DAL.Entities.TrainingPlan", b =>
+                {
+                    b.Property<int>("TrainingPlanId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TrainingPlanId"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Goal")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MemberID")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Nutrition")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("PTID")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("TrainingPlanId");
+
+                    b.HasIndex("MemberID");
+
+                    b.HasIndex("PTID");
+
+                    b.ToTable("TrainingPlans");
+                });
+
             modelBuilder.Entity("QuanLyGym.DAL.Entities.CheckIn", b =>
                 {
                     b.HasOne("QuanLyGym.DAL.Entities.Branch", "Branch")
@@ -5118,6 +5182,23 @@ namespace QuanLyGym.DAL.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Branch");
+
+                    b.Navigation("PT");
+                });
+
+            modelBuilder.Entity("QuanLyGym.DAL.Entities.TrainingPlan", b =>
+                {
+                    b.HasOne("QuanLyGym.DAL.Entities.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyGym.DAL.Entities.PT", "PT")
+                        .WithMany()
+                        .HasForeignKey("PTID");
+
+                    b.Navigation("Member");
 
                     b.Navigation("PT");
                 });
