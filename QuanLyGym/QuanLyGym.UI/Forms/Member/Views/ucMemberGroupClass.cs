@@ -27,12 +27,6 @@ namespace QuanLyGym.UI.Forms.Member.Views
         private GroupClassViewItem? _selectedClass = null;
         private int _memberBranchId = 1;
 
-        // Top Stat Labels
-        private Label lblOpenCount = null!;
-        private Label lblMyCount = null!;
-        private Label lblSlotsCount = null!;
-        private Label lblBranchStat = null!;
-
         // Left: Available Classes
         private ComboBox cboBranchFilter = null!;
         private FlowLayoutPanel pnlTypeFilters = null!;
@@ -82,31 +76,13 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             float scale = Math.Max(1.0f, (float)this.DeviceDpi / 96f);
 
-            TableLayoutPanel pnlRoot = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                Padding = new Padding((int)(16 * scale), (int)(10 * scale), (int)(16 * scale), (int)(12 * scale)),
-                BackColor = UITheme.Background
-            };
-            pnlRoot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            pnlRoot.RowStyles.Add(new RowStyle(SizeType.Absolute, (int)Math.Round(102f * scale)));
-            pnlRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-
-            // Row 0: Stat Cards
-            TableLayoutPanel pnlStats = CreateStatSummary(scale);
-            pnlStats.Dock = DockStyle.Fill;
-            pnlStats.Margin = new Padding(0, 0, 0, (int)(8 * scale));
-            pnlRoot.Controls.Add(pnlStats, 0, 0);
-
-            // Row 1: 2 Columns (Left 60% Class List, Right 40% Detail + My Enrollments)
+            // 2 Columns (Left 60% Class List, Right 40% Detail + My Enrollments)
             TableLayoutPanel pnlCols = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
                 RowCount = 1,
-                Padding = new Padding(0),
+                Padding = new Padding((int)(16 * scale), (int)(12 * scale), (int)(16 * scale), (int)(14 * scale)),
                 BackColor = UITheme.Background
             };
             pnlCols.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60f));
@@ -144,76 +120,8 @@ namespace QuanLyGym.UI.Forms.Member.Views
             pnlCols.Controls.Add(cardClasses, 0, 0);
             pnlCols.Controls.Add(pnlRight, 1, 0);
 
-            pnlRoot.Controls.Add(pnlCols, 0, 1);
-            this.Controls.Add(pnlRoot);
+            this.Controls.Add(pnlCols);
             this.ResumeLayout(true);
-        }
-
-        private TableLayoutPanel CreateStatSummary(float scale)
-        {
-            TableLayoutPanel table = new TableLayoutPanel
-            {
-                ColumnCount = 4,
-                RowCount = 1,
-                Dock = DockStyle.Fill
-            };
-            for (int i = 0; i < 4; i++)
-                table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
-            table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-
-            table.Controls.Add(CreateStatPill("LỚP ĐANG MỞ", "0 Lớp", UITheme.Primary, scale, out lblOpenCount), 0, 0);
-            table.Controls.Add(CreateStatPill("LỚP ĐÃ ĐĂNG KÝ", "0 Lớp", UITheme.Success, scale, out lblMyCount), 1, 0);
-            table.Controls.Add(CreateStatPill("CHỖ TRỐNG KHẢ DỤNG", "0 Chỗ", UITheme.Secondary, scale, out lblSlotsCount), 2, 0);
-            table.Controls.Add(CreateStatPill("CHI NHÁNH ĐANG XEM", "Chi nhánh", UITheme.Warning, scale, out lblBranchStat), 3, 0);
-
-            return table;
-        }
-
-        private RoundedPanel CreateStatPill(string label, string val, Color color, float scale, out Label outValLabel)
-        {
-            RoundedPanel card = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                CornerRadius = 10,
-                BackColor = UITheme.CardBg,
-                BorderColor = UITheme.Border,
-                Margin = new Padding((int)(4 * scale)),
-                Padding = new Padding((int)(12 * scale), (int)(10 * scale), (int)(12 * scale), (int)(8 * scale))
-            };
-
-            FlowLayoutPanel flow = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                BackColor = Color.Transparent
-            };
-
-            Label lbl = new Label
-            {
-                Text = label,
-                Font = UITheme.FontSmallBold,
-                ForeColor = UITheme.TextMuted,
-                AutoSize = true,
-                Margin = new Padding(0, 0, 0, (int)(3 * scale)),
-                UseMnemonic = false
-            };
-            outValLabel = new Label
-            {
-                Text = val,
-                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
-                ForeColor = color,
-                AutoSize = true,
-                AutoEllipsis = true,
-                MaximumSize = new Size((int)(240 * scale), (int)(28 * scale)),
-                Margin = new Padding(0),
-                UseMnemonic = false
-            };
-
-            flow.Controls.Add(lbl);
-            flow.Controls.Add(outValLabel);
-            card.Controls.Add(flow);
-            return card;
         }
 
         private RoundedPanel CreateClassListCard(float scale)
@@ -564,9 +472,11 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 {
                     string st = e.Value.ToString() ?? "";
                     e.CellStyle.Font = UITheme.FontSmallBold;
-                    if (st == "Đã đăng ký") e.CellStyle.ForeColor = UITheme.Success;
+                    if (st == "Đã đăng ký") e.CellStyle.ForeColor = UITheme.Primary;
+                    else if (st == "Đã tham gia") e.CellStyle.ForeColor = UITheme.Success;
                     else if (st == "Đã hủy") e.CellStyle.ForeColor = UITheme.Danger;
                     else e.CellStyle.ForeColor = UITheme.Warning;
+                    e.CellStyle.SelectionForeColor = e.CellStyle.ForeColor;
                 }
             };
 
@@ -606,20 +516,6 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             _allClasses = MemberService.Instance.GetGroupClasses(branchId);
             _myEnrollments = MemberService.Instance.GetMyClassEnrollments();
-
-            // Update stat cards
-            int openCount = _allClasses.Count;
-            int myActiveCount = _myEnrollments
-                .Where(e => e.AttendanceStatus != "Cancelled")
-                .Select(e => e.ClassID)
-                .Distinct()
-                .Count();
-            int totalSlotsLeft = _allClasses.Sum(c => c.SlotsLeft);
-
-            lblOpenCount.Text = $"{openCount} Lớp";
-            lblMyCount.Text = $"{myActiveCount} Lớp";
-            lblSlotsCount.Text = $"{totalSlotsLeft} Chỗ";
-            lblBranchStat.Text = selectedBranch?.Text ?? "Tất cả chi nhánh";
 
             ApplyFilterAndBindClasses();
             BindMyEnrollments();
@@ -726,7 +622,8 @@ namespace QuanLyGym.UI.Forms.Member.Views
             {
                 string statusDisplay = e.AttendanceStatus switch
                 {
-                    "Attended" => "Đã đăng ký",
+                    "Registered" => "Đã đăng ký",
+                    "Attended" => "Đã tham gia",
                     "Cancelled" => "Đã hủy",
                     "Absent" => "Vắng mặt",
                     _ => e.AttendanceStatus
@@ -740,7 +637,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 );
             }
 
-            btnCancelSelected.Enabled = _myEnrollments.Any(e => e.AttendanceStatus != "Cancelled");
+            btnCancelSelected.Enabled = _myEnrollments.Any(e => e.AttendanceStatus == "Registered");
         }
 
         private void BtnEnrollAction_Click(object? sender, EventArgs e)
@@ -796,6 +693,11 @@ namespace QuanLyGym.UI.Forms.Member.Views
             if (target.AttendanceStatus == "Cancelled")
             {
                 MessageBox.Show("Lượt đăng ký này đã được hủy trước đó.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (target.AttendanceStatus != "Registered")
+            {
+                MessageBox.Show("Chỉ có thể hủy các lớp đang ở trạng thái Đã đăng ký (chưa điểm danh).", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 

@@ -874,11 +874,18 @@ namespace QuanLyGym.UI.Forms.Member.Views
                     {
                         if (target.ScheduleID > 0)
                         {
-                            MemberService.Instance.CancelSchedule(target.ScheduleID, out var msg);
+                            bool ok = MemberService.Instance.CancelSchedule(target.ScheduleID, out var msg);
+                            if (ok)
+                            {
+                                LoadSchedulesFromDatabase();
+                                RefreshAllViews();
+                                MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            }
+                            else
+                            {
+                                MessageBox.Show(msg, "Không thể hủy lịch", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            }
                         }
-                        LoadSchedulesFromDatabase();
-                        RefreshAllViews();
-                        MessageBox.Show("Đã hủy buổi tập thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
                 }
             }
@@ -1017,11 +1024,18 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 Font = UITheme.FontRegular
             };
             var branches = MemberService.Instance.GetAllBranches();
-            foreach (var b in branches)
+            var curMemberBranchId = MemberService.Instance.GetCurrentMember()?.BranchID;
+            int defaultBranchIdx = 0;
+            for (int i = 0; i < branches.Count; i++)
             {
+                var b = branches[i];
                 cboRoom.Items.Add(new ComboBoxItem { Text = b.BranchName, Value = b.BranchID });
+                if (curMemberBranchId.HasValue && b.BranchID == curMemberBranchId.Value)
+                {
+                    defaultBranchIdx = i;
+                }
             }
-            if (cboRoom.Items.Count > 0) cboRoom.SelectedIndex = 0;
+            if (cboRoom.Items.Count > 0) cboRoom.SelectedIndex = defaultBranchIdx;
 
             // 6. Note
             Label lblNote = new Label { Text = "6. Ghi chú mục tiêu buổi tập & Yêu cầu HLV:", Font = UITheme.FontSmallBold, AutoSize = true, Margin = new Padding(0, (int)(4 * scale), 0, (int)(2 * scale)), UseMnemonic = false };
@@ -1078,22 +1092,20 @@ namespace QuanLyGym.UI.Forms.Member.Views
             DateTime chosenDate = dtpDate.Value.Date;
             string timeStr = cboTime.Text.Split('(')[0].Trim();
             string typeStr = cboType.Text.Split('(')[0].Trim();
-            int ptId = (cboTrainer.SelectedItem as ComboBoxItem)?.Value ?? 1;
-            int branchId = (cboRoom.SelectedItem as ComboBoxItem)?.Value ?? 1;
+            int ptId = (cboTrainer.SelectedItem as ComboBoxItem)?.Value ?? 0;
+            int branchId = (cboRoom.SelectedItem as ComboBoxItem)?.Value ?? 0;
             string trainerStr = (cboTrainer.SelectedItem as ComboBoxItem)?.Text ?? cboTrainer.Text;
             string roomStr = (cboRoom.SelectedItem as ComboBoxItem)?.Text ?? cboRoom.Text;
             string noteStr = txtNote.Text.Trim();
 
-            // Check if there is already a schedule on that date and time slot
-            bool isDuplicate = _schedules.Any(x => x.Date.Date == chosenDate && x.TimeRange == timeStr && x.Status != "Đã hủy");
-            if (isDuplicate)
+            if (ptId <= 0)
             {
-                MessageBox.Show(
-                    $"Bạn đã có lịch tập vào khung giờ {timeStr} ngày {chosenDate:dd/MM/yyyy}!\nVui lòng chọn khung giờ hoặc ngày khác.",
-                    "Trùng lịch tập",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning
-                );
+                MessageBox.Show("Vui lòng chọn Huấn luyện viên phụ trách.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (branchId <= 0)
+            {
+                MessageBox.Show("Vui lòng chọn Chi nhánh tập.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -1106,14 +1118,25 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 end = ee;
             }
 
-            bool saved = MemberService.Instance.BookSchedule(chosenDate, start, end, typeStr, ptId, branchId, noteStr);
+            if (chosenDate < DateTime.Today)
+            {
+                MessageBox.Show("Không thể đặt lịch tập cho ngày trong quá khứ.", "Ngày không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (chosenDate == DateTime.Today && start <= DateTime.Now.TimeOfDay)
+            {
+                MessageBox.Show("Khung giờ này đã qua trong ngày hôm nay. Vui lòng chọn khung giờ muộn hơn hoặc ngày khác.", "Khung giờ không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            bool saved = MemberService.Instance.BookSchedule(chosenDate, start, end, typeStr, ptId, branchId, noteStr, out string bookMessage);
             if (saved)
             {
                 LoadSchedulesFromDatabase();
                 RefreshAllViews();
 
                 MessageBox.Show(
-                    $"✅ Gửi yêu cầu đặt lịch hẹn thành công!\n\n" +
+                    $"Gửi yêu cầu đặt lịch hẹn thành công!\n\n" +
                     $"• Ngày tập: {chosenDate:dd/MM/yyyy}\n" +
                     $"• Khung giờ: {timeStr}\n" +
                     $"• HLV phụ trách: {trainerStr}\n" +
@@ -1127,7 +1150,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
             }
             else
             {
-                MessageBox.Show("Không thể lưu lịch tập vào cơ sở dữ liệu.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(bookMessage, "Không thể đặt lịch", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

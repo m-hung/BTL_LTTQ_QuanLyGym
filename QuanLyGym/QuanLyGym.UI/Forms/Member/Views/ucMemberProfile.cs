@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using QuanLyGym.UI.Services;
 using QuanLyGym.UI.Utils;
@@ -8,6 +9,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
 {
     public class ucMemberProfile : UserControl
     {
+        private readonly Action? _onAvatarChanged;
         private TextBox txtFullName = null!;
         private ComboBox cboGender = null!;
         private DateTimePicker dtpDOB = null!;
@@ -20,9 +22,12 @@ namespace QuanLyGym.UI.Forms.Member.Views
         private Label lblName = null!;
         private Label lblCode = null!;
         private TextBox txtUser = null!;
+        private PictureBox picAvatar = null!;
+        private Label lblAvatarFallback = null!;
 
-        public ucMemberProfile()
+        public ucMemberProfile(Action? onAvatarChanged = null)
         {
+            _onAvatarChanged = onAvatarChanged;
             InitializeComponent();
             LoadProfileData();
         }
@@ -93,8 +98,24 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             int avatarSize = (int)Math.Round(56f * scale);
             Panel avatar = new Panel { Size = new Size(avatarSize, avatarSize), BackColor = UITheme.PrimaryLight, Location = new Point(0, (int)(6 * scale)) };
-            Label lblAvatarIcon = new Label { Text = "🏋️‍♂️", Font = new Font("Segoe UI Emoji", 20f), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false };
-            avatar.Controls.Add(lblAvatarIcon);
+            picAvatar = new PictureBox
+            {
+                Dock = DockStyle.Fill,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = UITheme.PrimaryLight,
+                Visible = false
+            };
+            lblAvatarFallback = new Label
+            {
+                Text = "H",
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold),
+                ForeColor = UITheme.Primary,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter,
+                UseMnemonic = false
+            };
+            avatar.Controls.Add(picAvatar);
+            avatar.Controls.Add(lblAvatarFallback);
 
             FlowLayoutPanel flowAvtText = new FlowLayoutPanel
             {
@@ -109,23 +130,50 @@ namespace QuanLyGym.UI.Forms.Member.Views
             flowAvtText.Controls.Add(lblName);
             flowAvtText.Controls.Add(lblCode);
 
+            Panel pnlBtnWrap = new Panel
+            {
+                Dock = DockStyle.Right,
+                Width = (int)Math.Round(100f * scale),
+                BackColor = Color.Transparent,
+                Padding = new Padding(0, (int)Math.Round(18f * scale), 0, (int)Math.Round(18f * scale))
+            };
+
             Button btnChangeAvt = new Button
             {
-                Text = "📷 Đổi ảnh",
+                Text = "Đổi ảnh",
                 Font = UITheme.FontSmallBold,
-                BackColor = Color.FromArgb(241, 245, 249),
-                ForeColor = UITheme.TextDark,
+                BackColor = UITheme.PrimaryLight,
+                ForeColor = UITheme.Primary,
                 FlatStyle = FlatStyle.Flat,
-                Size = new Size((int)(90 * scale), (int)(30 * scale)),
+                Dock = DockStyle.Fill,
                 Cursor = Cursors.Hand,
-                Dock = DockStyle.Right,
                 UseMnemonic = false
             };
             btnChangeAvt.FlatAppearance.BorderSize = 0;
-            btnChangeAvt.Click += (s, e) => MessageBox.Show("Đã cập nhật ảnh đại diện thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            btnChangeAvt.Click += (s, e) =>
+            {
+                using OpenFileDialog ofd = new OpenFileDialog
+                {
+                    Title = "Chọn ảnh đại diện mới",
+                    Filter = "Ảnh (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp"
+                };
+                if (ofd.ShowDialog(this.FindForm()) != DialogResult.OK) return;
+
+                if (MemberService.Instance.UpdateAvatar(ofd.FileName, out string savedPath, out string msg))
+                {
+                    LoadAvatarImage(savedPath, lblName.Text);
+                    _onAvatarChanged?.Invoke();
+                    MessageBox.Show(msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                else
+                {
+                    MessageBox.Show(msg, "Lỗi cập nhật ảnh", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            };
+            pnlBtnWrap.Controls.Add(btnChangeAvt);
 
             pnlAvatarRow.Controls.Add(flowAvtText);
-            pnlAvatarRow.Controls.Add(btnChangeAvt);
+            pnlAvatarRow.Controls.Add(pnlBtnWrap);
             pnlAvatarRow.Controls.Add(avatar);
 
             // Form inputs using TableLayoutPanel
@@ -302,6 +350,11 @@ namespace QuanLyGym.UI.Forms.Member.Views
                     MessageBox.Show("Mật khẩu xác nhận không trùng khớp.", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
+                if (txtNewPass.Text == txtOldPass.Text)
+                {
+                    MessageBox.Show("Mật khẩu mới không được trùng với mật khẩu hiện tại.", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
 
                 bool ok = MemberService.Instance.ChangePassword(txtOldPass.Text, txtNewPass.Text, out string msg);
                 if (ok)
@@ -352,9 +405,44 @@ namespace QuanLyGym.UI.Forms.Member.Views
                     txtEmail.Text = member.Email ?? "";
                     txtAddress.Text = member.Address ?? "";
                     txtUser.Text = member.Account?.Username ?? "";
+                    LoadAvatarImage(member.Avatar, member.FullName);
                 }
             }
             catch { }
+        }
+
+        private void LoadAvatarImage(string? path, string fullName)
+        {
+            string firstLetter = !string.IsNullOrWhiteSpace(fullName)
+                ? fullName.Trim().Substring(0, 1).ToUpper()
+                : "H";
+            lblAvatarFallback.Text = firstLetter;
+
+            try
+            {
+                var oldImg = picAvatar.Image;
+                if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                {
+                    byte[] bytes = File.ReadAllBytes(path);
+                    using var ms = new MemoryStream(bytes);
+                    using var tmp = Image.FromStream(ms);
+                    picAvatar.Image = new Bitmap(tmp);
+                    picAvatar.Visible = true;
+                    lblAvatarFallback.Visible = false;
+                }
+                else
+                {
+                    picAvatar.Image = null;
+                    picAvatar.Visible = false;
+                    lblAvatarFallback.Visible = true;
+                }
+                oldImg?.Dispose();
+            }
+            catch
+            {
+                picAvatar.Visible = false;
+                lblAvatarFallback.Visible = true;
+            }
         }
     }
 }

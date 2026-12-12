@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
+using QuanLyGym.BLL.Services;
 using QuanLyGym.DAL;
 using QuanLyGym.DAL.Entities;
 
@@ -44,14 +47,20 @@ namespace QuanLyGym.UI.Services
         private static MemberService? _instance;
         public static MemberService Instance => _instance ??= new MemberService();
 
-        public int CurrentMemberId { get; set; } = 1; // Default demo member
+        public int CurrentMemberId { get; set; } = 0;
 
         /// <summary>
         /// Gán CurrentMemberId theo tài khoản đang đăng nhập (AccountID -> MemberID).
-        /// Trả về false nếu tài khoản chưa có hồ sơ hội viên.
+        /// Trả về false nếu tài khoản chưa có hồ sơ hội viên (KHÔNG fallback sang MemberID = 1).
         /// </summary>
         public bool LoadCurrentMemberByAccount(int accountId)
         {
+            if (accountId <= 0)
+            {
+                CurrentMemberId = 0;
+                return false;
+            }
+
             try
             {
                 using var db = new AppDbContext();
@@ -60,18 +69,19 @@ namespace QuanLyGym.UI.Services
                     .Select(m => (int?)m.MemberID)
                     .FirstOrDefault();
 
-                CurrentMemberId = memberId ?? 1;
+                CurrentMemberId = memberId ?? 0;
                 return memberId.HasValue;
             }
             catch
             {
-                CurrentMemberId = 1;
+                CurrentMemberId = 0;
                 return false;
             }
         }
 
         public Member? GetCurrentMember()
         {
+            if (CurrentMemberId <= 0) return null;
             try
             {
                 using var db = new AppDbContext();
@@ -88,6 +98,7 @@ namespace QuanLyGym.UI.Services
 
         public Membership? GetActiveMembership()
         {
+            if (CurrentMemberId <= 0) return null;
             try
             {
                 EnsurePackageBenefitsUpdated();
@@ -349,11 +360,13 @@ namespace QuanLyGym.UI.Services
 
         public bool SaveCheckIn(int? ptId, string note, string? imagePath)
         {
+            if (CurrentMemberId <= 0) return false;
             try
             {
                 using var db = new AppDbContext();
                 var curMember = db.Members.Find(CurrentMemberId);
-                int branchId = curMember?.BranchID ?? 1;
+                if (curMember == null) return false;
+                int branchId = curMember.BranchID ?? 1;
 
                 var checkIn = new CheckIn
                 {
@@ -387,19 +400,164 @@ namespace QuanLyGym.UI.Services
 
         public bool BookSchedule(DateTime date, TimeSpan start, TimeSpan end, string type, int ptId, int branchId, string note)
         {
+            return BookSchedule(date, start, end, type, ptId, branchId, note, out _);
+        }
+
+        public bool BookSchedule(DateTime date, TimeSpan start, TimeSpan end, string type, int ptId, int branchId, string note, out string message)
+        {
             try
             {
+                if (CurrentMemberId <= 0)
+                {
+                    message = "Không tìm thấy hồ sơ hội viên đang đăng nhập.";
+                    return false;
+                }
+
+                // 1. Chặn ngày / khung giờ trong quá khứ
+                DateTime targetDate = date.Date;
+                if (targetDate < DateTime.Today)
+                {
+                    message = "Không thể đặt lịch tập cho ngày trong quá khứ.";
+                    return false;
+                }
+                if (start >= end)
+                {
+                    message = "Khung giờ tập không hợp lệ (giờ kết thúc phải sau giờ bắt đầu).";
+                    return false;
+                }
+                if (targetDate == DateTime.Today && start <= DateTime.Now.TimeOfDay)
+                {
+                    message = "Khung giờ này đã qua trong ngày hôm nay. Vui lòng chọn khung giờ muộn hơn hoặc ngày khác.";
+                    return false;
+                }
+
                 using var db = new AppDbContext();
-                // Tìm phòng mặc định cho chi nhánh
-                var room = db.Rooms.FirstOrDefault(r => r.BranchID == branchId) ?? db.Rooms.FirstOrDefault();
-                int roomId = room?.RoomID ?? 1;
+
+                // 2. Kiểm tra gói tập Active còn hạn & số buổi PT còn lại
+                var activeMemberships = db.Memberships
+                    .Include(m => m.Package)
+                    .Where(m => m.MemberID == CurrentMemberId && m.Status == "Active")
+                    .OrderByDescending(m => m.EndDate)
+                    .ThenByDescending(m => m.MembershipID)
+                    .ToList();
+
+                if (activeMemberships.Count == 0)
+                {
+                    message = "Bạn chưa có gói tập đang hoạt động (Active) để đặt lịch PT.";
+                    return false;
+                }
+
+                var validMemberships = activeMemberships.Where(m => m.EndDate.Date >= DateTime.Today).ToList();
+                if (validMemberships.Count == 0)
+                {
+                    var latestExpired = activeMemberships.First();
+                    message = $"Gói tập của bạn đã hết hạn từ ngày {latestExpired.EndDate:dd/MM/yyyy}. Vui lòng gia hạn gói tập trước khi đặt lịch.";
+                    return false;
+                }
+
+                var ptMemberships = validMemberships
+                    .Where(m => m.Package != null && m.Package.IsPTPackage && m.Package.TotalPTSessions > 0)
+                    .ToList();
+
+                if (ptMemberships.Count == 0)
+                {
+                    message = "Gói tập hiện tại của bạn không bao gồm buổi tập kèm PT 1-1.";
+                    return false;
+                }
+
+                // Chọn gói PT còn hạn bao trùm được ngày tập (ưu tiên gói còn buổi)
+                var activeMembership = ptMemberships
+                    .Where(m => m.EndDate.Date >= targetDate)
+                    .OrderByDescending(m => (m.Package!.TotalPTSessions - m.UsedPTSessions) > 0)
+                    .ThenByDescending(m => m.EndDate)
+                    .FirstOrDefault();
+
+                if (activeMembership == null)
+                {
+                    var maxEnd = ptMemberships.Max(m => m.EndDate.Date);
+                    message = $"Ngày tập ({targetDate:dd/MM/yyyy}) vượt quá hạn sử dụng gói PT ({maxEnd:dd/MM/yyyy}).";
+                    return false;
+                }
+
+                int totalSessions = activeMembership.Package!.TotalPTSessions;
+                int usedSessions = activeMembership.UsedPTSessions;
+                if (usedSessions >= totalSessions)
+                {
+                    message = $"Bạn đã sử dụng hết số buổi PT 1-1 của gói ({usedSessions}/{totalSessions} buổi).";
+                    return false;
+                }
+
+                int upcomingBooked = db.Schedules.Count(s =>
+                    s.MemberID == CurrentMemberId &&
+                    s.TrainingDate >= DateTime.Today &&
+                    (s.Status == "Pending" || s.Status == "Confirmed"));
+
+                if (usedSessions + upcomingBooked >= totalSessions)
+                {
+                    message = $"Số buổi đã dùng ({usedSessions}) cộng với các buổi sắp tới đã đặt ({upcomingBooked}) đã đạt giới hạn {totalSessions} buổi của gói.";
+                    return false;
+                }
+
+                // 3. Kiểm tra trùng lịch của chính hội viên (chồng chéo khung giờ)
+                bool memberConflict = db.Schedules.Any(s =>
+                    s.MemberID == CurrentMemberId &&
+                    s.TrainingDate.Date == targetDate &&
+                    s.Status != "Cancelled" &&
+                    start < s.EndTime && end > s.StartTime);
+
+                if (memberConflict)
+                {
+                    message = $"Bạn đã có lịch tập khác bị trùng khung giờ {start:hh\\:mm} - {end:hh\\:mm} ngày {targetDate:dd/MM/yyyy}.";
+                    return false;
+                }
+
+                // 4. Kiểm tra PT tồn tại & có bận ca đó không (Schedules + Classes)
+                var pt = db.PTs.FirstOrDefault(p => p.PTID == ptId && p.Status);
+                if (pt == null)
+                {
+                    message = "Huấn luyện viên đã chọn hiện không khả dụng.";
+                    return false;
+                }
+
+                bool ptScheduleConflict = db.Schedules.Any(s =>
+                    s.PTID == ptId &&
+                    s.TrainingDate.Date == targetDate &&
+                    s.Status != "Cancelled" &&
+                    start < s.EndTime && end > s.StartTime);
+
+                if (ptScheduleConflict)
+                {
+                    message = $"HLV {pt.FullName} đã có lịch dạy khác trong khung giờ {start:hh\\:mm} - {end:hh\\:mm} ngày {targetDate:dd/MM/yyyy}. Vui lòng chọn giờ hoặc HLV khác.";
+                    return false;
+                }
+
+                var ptClasses = db.Classes
+                    .Where(c => c.PTID == ptId && c.Status && start < c.EndTime && end > c.StartTime)
+                    .ToList();
+                if (ptClasses.Any(c => IsDayInClassSchedule(targetDate.DayOfWeek, c.DayOfWeek)))
+                {
+                    message = $"HLV {pt.FullName} có lịch đứng lớp tập nhóm vào khung giờ {start:hh\\:mm} - {end:hh\\:mm} ngày {targetDate:dd/MM/yyyy}. Vui lòng chọn khung giờ khác.";
+                    return false;
+                }
+
+                // 5. Chỉ lọc phòng thuộc đúng branchId và đang hoạt động (KHÔNG fallback sang chi nhánh khác)
+                var room = db.Rooms
+                    .Where(r => r.BranchID == branchId && r.Status)
+                    .OrderBy(r => r.RoomID)
+                    .FirstOrDefault();
+
+                if (room == null)
+                {
+                    message = "Chi nhánh đã chọn hiện không có phòng tập nào đang hoạt động. Vui lòng chọn chi nhánh khác.";
+                    return false;
+                }
 
                 var schedule = new Schedule
                 {
                     MemberID = CurrentMemberId,
                     PTID = ptId,
-                    RoomID = roomId,
-                    TrainingDate = date,
+                    RoomID = room.RoomID,
+                    TrainingDate = targetDate,
                     StartTime = start,
                     EndTime = end,
                     TrainingType = type,
@@ -409,29 +567,71 @@ namespace QuanLyGym.UI.Services
                 };
                 db.Schedules.Add(schedule);
                 db.SaveChanges();
+                message = "Gửi yêu cầu đặt lịch hẹn thành công!";
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                message = "Không thể lưu lịch tập vào cơ sở dữ liệu: " + ex.Message;
                 return false;
             }
+        }
+
+        private static bool IsDayInClassSchedule(DayOfWeek day, string? dayOfWeekText)
+        {
+            if (string.IsNullOrWhiteSpace(dayOfWeekText)) return false;
+            string normalized = dayOfWeekText.ToLowerInvariant();
+            return day switch
+            {
+                DayOfWeek.Monday => normalized.Contains("2"),
+                DayOfWeek.Tuesday => normalized.Contains("3"),
+                DayOfWeek.Wednesday => normalized.Contains("4"),
+                DayOfWeek.Thursday => normalized.Contains("5"),
+                DayOfWeek.Friday => normalized.Contains("6"),
+                DayOfWeek.Saturday => normalized.Contains("7"),
+                DayOfWeek.Sunday => normalized.Contains("cn") || normalized.Contains("chủ nhật") || normalized.Contains("chu nhat"),
+                _ => false
+            };
         }
 
         public bool CancelSchedule(int scheduleId, out string message)
         {
             try
             {
+                if (CurrentMemberId <= 0)
+                {
+                    message = "Không tìm thấy hồ sơ hội viên đang đăng nhập.";
+                    return false;
+                }
+
                 using var db = new AppDbContext();
                 var sched = db.Schedules.FirstOrDefault(s => s.ScheduleID == scheduleId && s.MemberID == CurrentMemberId);
-                if (sched != null)
+                if (sched == null)
                 {
-                    sched.Status = "Cancelled";
-                    db.SaveChanges();
-                    message = "Đã hủy lịch tập thành công!";
-                    return true;
+                    message = "Không tìm thấy lịch tập cần hủy.";
+                    return false;
                 }
-                message = "Không tìm thấy lịch tập cần hủy.";
-                return false;
+                if (sched.Status == "Cancelled")
+                {
+                    message = "Lịch tập này đã được hủy trước đó.";
+                    return false;
+                }
+                if (sched.Status == "Completed")
+                {
+                    message = "Không thể hủy buổi tập đã hoàn thành.";
+                    return false;
+                }
+                if (sched.TrainingDate.Date < DateTime.Today ||
+                    (sched.TrainingDate.Date == DateTime.Today && sched.StartTime <= DateTime.Now.TimeOfDay))
+                {
+                    message = "Không thể hủy buổi tập đã diễn ra trong quá khứ.";
+                    return false;
+                }
+
+                sched.Status = "Cancelled";
+                db.SaveChanges();
+                message = "Đã hủy lịch tập thành công!";
+                return true;
             }
             catch (Exception ex)
             {
@@ -442,6 +642,7 @@ namespace QuanLyGym.UI.Services
 
         public bool SaveProgress(decimal weight, decimal height, decimal bodyFat, decimal muscle, decimal chest, decimal waist, decimal hip, decimal arm, decimal thigh, string note, int ptId = 1)
         {
+            if (CurrentMemberId <= 0) return false;
             try
             {
                 using var db = new AppDbContext();
@@ -498,20 +699,98 @@ namespace QuanLyGym.UI.Services
             }
         }
 
+        public bool UpdateAvatar(string sourceFilePath, out string savedPath, out string message)
+        {
+            savedPath = string.Empty;
+            try
+            {
+                if (CurrentMemberId <= 0)
+                {
+                    message = "Không tìm thấy hồ sơ hội viên đang đăng nhập.";
+                    return false;
+                }
+                if (string.IsNullOrWhiteSpace(sourceFilePath) || !File.Exists(sourceFilePath))
+                {
+                    message = "Tệp ảnh không tồn tại.";
+                    return false;
+                }
+
+                var fileInfo = new FileInfo(sourceFilePath);
+                if (fileInfo.Length > 5 * 1024 * 1024)
+                {
+                    message = "Kích thước ảnh tối đa là 5 MB. Vui lòng chọn ảnh nhỏ hơn.";
+                    return false;
+                }
+
+                string ext = Path.GetExtension(sourceFilePath).ToLowerInvariant();
+                if (ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".bmp")
+                {
+                    message = "Định dạng ảnh không hợp lệ. Vui lòng chọn tệp JPG, PNG hoặc BMP.";
+                    return false;
+                }
+
+                // Kiểm tra tệp ảnh hợp lệ thực sự
+                using (var fs = new FileStream(sourceFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var img = Image.FromStream(fs))
+                {
+                    if (img.Width <= 0 || img.Height <= 0)
+                    {
+                        message = "Tệp ảnh không hợp lệ.";
+                        return false;
+                    }
+                }
+
+                string avatarDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "QuanLyGym", "Avatars");
+                Directory.CreateDirectory(avatarDir);
+
+                string destFileName = $"member_{CurrentMemberId}_{DateTime.Now:yyyyMMddHHmmss}{ext}";
+                string destPath = Path.Combine(avatarDir, destFileName);
+                File.Copy(sourceFilePath, destPath, overwrite: true);
+
+                using var db = new AppDbContext();
+                var member = db.Members.Find(CurrentMemberId);
+                if (member == null)
+                {
+                    message = "Không tìm thấy hồ sơ hội viên trong cơ sở dữ liệu.";
+                    return false;
+                }
+
+                member.Avatar = destPath;
+                db.SaveChanges();
+
+                savedPath = destPath;
+                message = "Đã cập nhật ảnh đại diện thành công!";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                message = "Không thể lưu ảnh đại diện: " + ex.Message;
+                return false;
+            }
+        }
+
+        public string? GetCurrentAvatarPath()
+        {
+            var member = GetCurrentMember();
+            if (member == null || string.IsNullOrWhiteSpace(member.Avatar))
+                return null;
+            return File.Exists(member.Avatar) ? member.Avatar : null;
+        }
+
         public bool ChangePassword(string oldPass, string newPass, out string message)
         {
             try
             {
-                using var db = new AppDbContext();
-                var member = db.Members.Include(m => m.Account).FirstOrDefault(m => m.MemberID == CurrentMemberId);
-                if (member?.Account == null)
+                if (CurrentMemberId <= 0)
                 {
-                    message = "Không tìm thấy tài khoản người dùng.";
+                    message = "Không tìm thấy tài khoản người dùng đang đăng nhập.";
                     return false;
                 }
-                if (member.Account.PasswordHash != oldPass)
+                if (string.IsNullOrEmpty(oldPass))
                 {
-                    message = "Mật khẩu hiện tại không đúng!";
+                    message = "Vui lòng nhập mật khẩu hiện tại.";
                     return false;
                 }
                 if (string.IsNullOrWhiteSpace(newPass) || newPass.Length < 6)
@@ -519,7 +798,32 @@ namespace QuanLyGym.UI.Services
                     message = "Mật khẩu mới phải có ít nhất 6 ký tự!";
                     return false;
                 }
-                member.Account.PasswordHash = newPass;
+
+                using var db = new AppDbContext();
+                var member = db.Members.Include(m => m.Account).FirstOrDefault(m => m.MemberID == CurrentMemberId);
+                if (member?.Account == null)
+                {
+                    message = "Không tìm thấy tài khoản người dùng.";
+                    return false;
+                }
+
+                string stored = member.Account.PasswordHash ?? string.Empty;
+                bool isOldValid = PasswordHasher.IsHashed(stored)
+                    ? PasswordHasher.Verify(oldPass, stored)
+                    : string.Equals(stored, oldPass, StringComparison.Ordinal);
+
+                if (!isOldValid)
+                {
+                    message = "Mật khẩu hiện tại không đúng!";
+                    return false;
+                }
+                if (string.Equals(oldPass, newPass, StringComparison.Ordinal))
+                {
+                    message = "Mật khẩu mới không được trùng với mật khẩu hiện tại!";
+                    return false;
+                }
+
+                member.Account.PasswordHash = PasswordHasher.Hash(newPass);
                 db.SaveChanges();
                 message = "Đổi mật khẩu thành công!";
                 return true;
@@ -608,24 +912,40 @@ namespace QuanLyGym.UI.Services
                 }
 
                 var p2 = db.Packages.Find(2);
-                if (p2 != null && (!p2.Benefits.Contains("Huấn luyện viên") || !p2.Benefits.Contains("Luyện tập tự do")))
+                if (p2 != null)
                 {
-                    p2.Benefits = "12 buổi tập 1-1 với Huấn luyện viên, Thiết lập lộ trình cá nhân hóa, Kiểm tra chỉ số InBody hàng tháng, Luyện tập tự do toàn hệ thống Titan Fitness, Miễn phí tủ đồ Smart Locker & nước uống";
-                    modified = true;
+                    if (p2.IsPTPackage && p2.TotalPTSessions > 0)
+                    {
+                        string expected = $"{p2.TotalPTSessions} buổi tập 1-1 với Huấn luyện viên, Thiết lập lộ trình cá nhân hóa, Kiểm tra chỉ số InBody hàng tháng, Luyện tập tự do toàn hệ thống Titan Fitness, Miễn phí tủ đồ Smart Locker & nước uống";
+                        if (p2.Benefits != expected) { p2.Benefits = expected; modified = true; }
+                    }
+                    else
+                    {
+                        string expected = "Tập luyện không giới hạn khung giờ trong 3 tháng toàn hệ thống, Sử dụng đầy đủ hệ thống máy tạ & Cardio cao cấp, Kiểm tra chỉ số InBody hàng tháng, Trang bị Smart Locker cá nhân & phòng tắm nóng lạnh, Miễn phí nước uống & khăn tập tại quầy";
+                        string expectedDesc = "Gói tập tự do tiêu chuẩn 3 tháng tiết kiệm chi phí, phù hợp hội viên duy trì thói quen luyện tập đều đặn.";
+                        if (p2.Benefits != expected || p2.Description.Contains("cùng HLV"))
+                        {
+                            p2.Benefits = expected;
+                            p2.Description = expectedDesc;
+                            modified = true;
+                        }
+                    }
                 }
 
                 var p3 = db.Packages.Find(3);
-                if (p3 != null && (!p3.Benefits.Contains("Huấn luyện viên") || !p3.Benefits.Contains("Luyện tập tự do")))
+                if (p3 != null)
                 {
-                    p3.Benefits = "24 buổi tập 1-1 với Huấn luyện viên, Tư vấn dinh dưỡng chuyên sâu, Đo InBody định kỳ & theo sát vóc dáng, Sử dụng phòng xông hơi Sauna & Smart Locker riêng, Luyện tập tự do toàn hệ thống Titan Fitness, Miễn phí nước uống mỗi buổi tập";
-                    modified = true;
+                    int sessions = p3.TotalPTSessions > 0 ? p3.TotalPTSessions : 24;
+                    string expected = $"{sessions} buổi tập 1-1 với Huấn luyện viên, Tư vấn dinh dưỡng chuyên sâu, Đo InBody định kỳ & theo sát vóc dáng, Sử dụng phòng xông hơi Sauna & Smart Locker riêng, Luyện tập tự do toàn hệ thống Titan Fitness, Miễn phí nước uống mỗi buổi tập";
+                    if (p3.Benefits != expected) { p3.Benefits = expected; modified = true; }
                 }
 
                 var p4 = db.Packages.Find(4);
-                if (p4 != null && (!p4.Benefits.Contains("Bác sĩ dinh dưỡng") || !p4.Benefits.Contains("Luyện tập tự do")))
+                if (p4 != null)
                 {
-                    p4.Benefits = "36 buổi tập 1-1 cùng Huấn luyện viên cao cấp, Bác sĩ dinh dưỡng & HLV theo sát 24/7, Full dịch vụ Sauna VIP & VIP Locker riêng biệt, Miễn phí khăn tập & nước uống mỗi buổi, Luyện tập tự do toàn hệ thống Titan Fitness, Cam kết cải thiện thể hình bằng văn bản";
-                    modified = true;
+                    int sessions = p4.TotalPTSessions > 0 ? p4.TotalPTSessions : 48;
+                    string expected = $"{sessions} buổi tập 1-1 cùng Huấn luyện viên cao cấp, Bác sĩ dinh dưỡng & HLV theo sát 24/7, Full dịch vụ Sauna VIP & VIP Locker riêng biệt, Miễn phí khăn tập & nước uống mỗi buổi, Luyện tập tự do toàn hệ thống Titan Fitness, Cam kết cải thiện thể hình bằng văn bản";
+                    if (p4.Benefits != expected) { p4.Benefits = expected; modified = true; }
                 }
 
                 if (modified)
@@ -759,6 +1079,12 @@ namespace QuanLyGym.UI.Services
         {
             try
             {
+                if (CurrentMemberId <= 0)
+                {
+                    message = "Không tìm thấy hồ sơ hội viên đang đăng nhập.";
+                    return false;
+                }
+
                 using var db = new AppDbContext();
                 var pkg = db.Packages.Find(packageId);
                 if (pkg == null)
@@ -768,7 +1094,12 @@ namespace QuanLyGym.UI.Services
                 }
 
                 var member = db.Members.Find(CurrentMemberId);
-                int branchId = member?.BranchID ?? 1;
+                if (member == null)
+                {
+                    message = "Không tìm thấy hồ sơ hội viên trong cơ sở dữ liệu.";
+                    return false;
+                }
+                int branchId = member.BranchID ?? 1;
 
                 var newMembership = new Membership
                 {
@@ -826,7 +1157,7 @@ namespace QuanLyGym.UI.Services
 
                 var classIds = classes.Select(c => c.ClassID).ToList();
                 var activeEnrollments = db.ClassEnrollments
-                    .Where(e => classIds.Contains(e.ClassID) && e.AttendanceStatus != "Cancelled")
+                    .Where(e => classIds.Contains(e.ClassID) && e.AttendanceStatus == "Registered")
                     .ToList();
 
                 var result = new List<GroupClassViewItem>(classes.Count);
@@ -894,7 +1225,32 @@ namespace QuanLyGym.UI.Services
         {
             try
             {
+                if (CurrentMemberId <= 0)
+                {
+                    message = "Không tìm thấy hồ sơ hội viên đang đăng nhập.";
+                    return false;
+                }
+
                 using var db = new AppDbContext();
+
+                // Kiểm tra gói tập Active còn hạn
+                var activeMemberships = db.Memberships
+                    .Where(m => m.MemberID == CurrentMemberId && m.Status == "Active")
+                    .OrderByDescending(m => m.EndDate)
+                    .ToList();
+
+                if (activeMemberships.Count == 0)
+                {
+                    message = "Bạn cần có gói tập đang hoạt động (Active) để đăng ký lớp tập nhóm.";
+                    return false;
+                }
+                if (!activeMemberships.Any(m => m.EndDate.Date >= DateTime.Today))
+                {
+                    var latestExpired = activeMemberships.First();
+                    message = $"Gói tập của bạn đã hết hạn từ ngày {latestExpired.EndDate:dd/MM/yyyy}. Vui lòng gia hạn trước khi đăng ký lớp tập nhóm.";
+                    return false;
+                }
+
                 var cls = db.Classes
                     .Include(c => c.Branch)
                     .FirstOrDefault(c => c.ClassID == classId && c.Status);
@@ -905,19 +1261,19 @@ namespace QuanLyGym.UI.Services
                     return false;
                 }
 
-                bool alreadyEnrolled = db.ClassEnrollments.Any(e =>
+                bool alreadyRegistered = db.ClassEnrollments.Any(e =>
                     e.ClassID == classId &&
                     e.MemberID == CurrentMemberId &&
-                    e.AttendanceStatus != "Cancelled");
+                    e.AttendanceStatus == "Registered");
 
-                if (alreadyEnrolled)
+                if (alreadyRegistered)
                 {
                     message = $"Bạn đã đăng ký tham gia \"{cls.ClassName}\" trước đó rồi.";
                     return false;
                 }
 
                 int currentMembers = db.ClassEnrollments
-                    .Where(e => e.ClassID == classId && e.AttendanceStatus != "Cancelled")
+                    .Where(e => e.ClassID == classId && e.AttendanceStatus == "Registered")
                     .Select(e => e.MemberID)
                     .Distinct()
                     .Count();
@@ -938,7 +1294,7 @@ namespace QuanLyGym.UI.Services
                     ClassID = classId,
                     MemberID = CurrentMemberId,
                     EnrollmentDate = DateTime.Now,
-                    AttendanceStatus = "Attended",
+                    AttendanceStatus = "Registered",
                     Note = cleanNote
                 });
                 db.SaveChanges();
@@ -973,6 +1329,11 @@ namespace QuanLyGym.UI.Services
                     message = "Lượt đăng ký này đã được hủy trước đó.";
                     return false;
                 }
+                if (enroll.AttendanceStatus != "Registered")
+                {
+                    message = "Chỉ có thể hủy các lớp đang ở trạng thái Đã đăng ký (chưa điểm danh).";
+                    return false;
+                }
 
                 enroll.AttendanceStatus = "Cancelled";
                 if (string.IsNullOrWhiteSpace(enroll.Note) || !enroll.Note.Contains("hủy", StringComparison.OrdinalIgnoreCase))
@@ -992,21 +1353,109 @@ namespace QuanLyGym.UI.Services
         }
 
         // =========================================================================
+        // THÔNG BÁO (NOTIFICATIONS)
+        // =========================================================================
+
+        public List<Notification> GetMyNotifications()
+        {
+            try
+            {
+                int accountId = GetCurrentAccountId();
+                if (accountId <= 0) return new List<Notification>();
+
+                int? branchId = GetCurrentMember()?.BranchID;
+
+                using var db = new AppDbContext();
+                return db.Notifications
+                    .Include(n => n.Branch)
+                    .Where(n =>
+                        n.AccountID == accountId ||
+                        (n.AccountID == null && (n.BranchID == null || (branchId.HasValue && n.BranchID == branchId.Value))))
+                    .OrderByDescending(n => n.CreatedAt)
+                    .ThenByDescending(n => n.NotificationID)
+                    .ToList();
+            }
+            catch
+            {
+                return new List<Notification>();
+            }
+        }
+
+        public int GetUnreadNotificationCount()
+        {
+            return GetMyNotifications().Count(n => !n.IsRead);
+        }
+
+        public bool MarkNotificationAsRead(int notificationId)
+        {
+            try
+            {
+                int accountId = GetCurrentAccountId();
+                if (accountId <= 0) return false;
+
+                int? branchId = GetCurrentMember()?.BranchID;
+                using var db = new AppDbContext();
+                var noti = db.Notifications.FirstOrDefault(n =>
+                    n.NotificationID == notificationId &&
+                    (n.AccountID == accountId ||
+                     (n.AccountID == null && (n.BranchID == null || (branchId.HasValue && n.BranchID == branchId.Value)))));
+
+                if (noti == null || noti.IsRead) return false;
+                noti.IsRead = true;
+                db.SaveChanges();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public int MarkAllNotificationsAsRead()
+        {
+            try
+            {
+                int accountId = GetCurrentAccountId();
+                if (accountId <= 0) return 0;
+
+                int? branchId = GetCurrentMember()?.BranchID;
+                using var db = new AppDbContext();
+                var unread = db.Notifications
+                    .Where(n => !n.IsRead &&
+                        (n.AccountID == accountId ||
+                         (n.AccountID == null && (n.BranchID == null || (branchId.HasValue && n.BranchID == branchId.Value)))))
+                    .ToList();
+
+                if (unread.Count == 0) return 0;
+                foreach (var n in unread) n.IsRead = true;
+                db.SaveChanges();
+                return unread.Count;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        // =========================================================================
         // BÁO HỎNG THIẾT BỊ & PHẢN ÁNH DỊCH VỤ (INCIDENTS)
         // =========================================================================
 
         public int GetCurrentAccountId()
         {
-            try
+            if (CurrentMemberId > 0)
             {
-                using var db = new AppDbContext();
-                var member = db.Members.FirstOrDefault(m => m.MemberID == CurrentMemberId);
-                if (member != null && member.AccountID > 0)
-                    return member.AccountID;
+                try
+                {
+                    using var db = new AppDbContext();
+                    var member = db.Members.FirstOrDefault(m => m.MemberID == CurrentMemberId);
+                    if (member != null && member.AccountID > 0)
+                        return member.AccountID;
+                }
+                catch { }
             }
-            catch { }
 
-            return QuanLyGym.UI.Helpers.UserSession.AccountID > 0 ? QuanLyGym.UI.Helpers.UserSession.AccountID : 7;
+            return QuanLyGym.UI.Helpers.UserSession.AccountID > 0 ? QuanLyGym.UI.Helpers.UserSession.AccountID : 0;
         }
 
         public List<Room> GetRoomsByBranch(int? branchId = null)
@@ -1087,6 +1536,13 @@ namespace QuanLyGym.UI.Services
         {
             try
             {
+                int accountId = GetCurrentAccountId();
+                if (CurrentMemberId <= 0 || accountId <= 0)
+                {
+                    message = "Không tìm thấy tài khoản hội viên đang đăng nhập.";
+                    return false;
+                }
+
                 string cleanDesc = (description ?? string.Empty).Trim();
                 if (string.IsNullOrWhiteSpace(cleanDesc))
                 {
@@ -1104,7 +1560,6 @@ namespace QuanLyGym.UI.Services
                 }
 
                 int resolvedBranchId = branchId > 0 ? branchId : (eq.Room?.BranchID ?? 1);
-                int accountId = GetCurrentAccountId();
 
                 db.Incidents.Add(new Incident
                 {
@@ -1136,6 +1591,13 @@ namespace QuanLyGym.UI.Services
         {
             try
             {
+                int accountId = GetCurrentAccountId();
+                if (CurrentMemberId <= 0 || accountId <= 0)
+                {
+                    message = "Không tìm thấy tài khoản hội viên đang đăng nhập.";
+                    return false;
+                }
+
                 string cleanDesc = (description ?? string.Empty).Trim();
                 if (string.IsNullOrWhiteSpace(cleanDesc))
                 {
@@ -1148,7 +1610,6 @@ namespace QuanLyGym.UI.Services
                 if (cleanTopic.Length > 100) cleanTopic = cleanTopic.Substring(0, 100);
 
                 int? cleanRating = (rating.HasValue && rating.Value >= 1 && rating.Value <= 5) ? rating.Value : null;
-                int accountId = GetCurrentAccountId();
 
                 using var db = new AppDbContext();
                 var branch = db.Branches.Find(branchId);
