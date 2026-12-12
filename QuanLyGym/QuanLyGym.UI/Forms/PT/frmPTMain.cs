@@ -12,16 +12,35 @@ namespace QuanLyGym.UI.Forms.PT
 {
     public partial class frmPTMain : Form
     {
+        private const int TabSchedule = 0;
+        private const int TabClasses = 1;
+        private const int TabRequests = 2;
+        private const int TabMembers = 3;
+        private const int TabPhysical = 4;
+        private const int TabIncident = 5;
+        private const int TabProfile = 6;
+
+        private static readonly Color SidebarMenuHoverBg = Color.FromArgb(26, 31, 44);      // #1A1F2C
+        private static readonly Color SidebarMenuDownBg = Color.FromArgb(32, 39, 56);
+        private static readonly Color SidebarMenuActiveBg = Color.FromArgb(34, 45, 22);     // #222D16
+        private static readonly Color SidebarMenuActiveHoverBg = Color.FromArgb(42, 56, 28);
+        private static readonly Color SidebarMenuActiveDownBg = Color.FromArgb(48, 64, 32);
+
+        private readonly Font _sidebarMenuFont = new Font("Segoe UI", 10f, FontStyle.Regular);
+        private readonly Font _sidebarMenuActiveFont = new Font("Segoe UI Semibold", 10f, FontStyle.Regular);
+
         private readonly PTProfileService _profileService = new PTProfileService();
         private readonly PTBookingApprovalService _bookingService = new PTBookingApprovalService();
 
         private ucLichTap? _viewLichTap;
+        private ucLopPhuTrach? _viewLopPhuTrach;
         private ucYeuCauDatLich? _viewYeuCauDatLich;
         private ucHoiVien? _viewHoiVien;
         private ucTheoDoiTheChat? _viewTheoDoiTheChat;
+        private ucBaoCaoSuCo? _viewBaoCaoSuCo;
         private ucThongTinCaNhan? _viewThongTinCaNhan;
 
-        private int _currentTabIndex = 0; // 0: Lịch, 1: Yêu cầu đặt lịch, 2: Nhật ký HV, 3: InBody, 4: Thông tin cá nhân
+        private int _currentTabIndex = TabSchedule;
         private int _currentPTId = 1;
         private int _pendingBookingCount = 0;
         private PTProfileDto _currentPTProfile = new PTProfileDto();
@@ -54,7 +73,7 @@ namespace QuanLyGym.UI.Forms.PT
             RefreshSidebarState();
             SetupSidebar();
             InitViews();
-            SwitchTab(0);
+            SwitchTab(TabSchedule);
 
             PTPortalSync.DataChanged += OnSharedDataChanged;
             this.FormClosed += (s, e) =>
@@ -62,6 +81,8 @@ namespace QuanLyGym.UI.Forms.PT
                 PTPortalSync.DataChanged -= OnSharedDataChanged;
                 _sidebarAvatarImage?.Dispose();
                 _sidebarToolTip.Dispose();
+                _sidebarMenuFont.Dispose();
+                _sidebarMenuActiveFont.Dispose();
             };
         }
 
@@ -83,13 +104,15 @@ namespace QuanLyGym.UI.Forms.PT
 
             _sidebarAvatarImage?.Dispose();
             _sidebarAvatarImage = null;
-            if (!string.IsNullOrWhiteSpace(_currentPTProfile.AvatarPath) && File.Exists(_currentPTProfile.AvatarPath))
+            string? resolvedAvatar = PTProfileService.ResolveAvatarFullPath(_currentPTProfile.AvatarPath);
+            if (!string.IsNullOrWhiteSpace(resolvedAvatar) && File.Exists(resolvedAvatar))
             {
                 try
                 {
-                    byte[] bytes = File.ReadAllBytes(_currentPTProfile.AvatarPath);
+                    byte[] bytes = File.ReadAllBytes(resolvedAvatar);
                     using var ms = new MemoryStream(bytes);
-                    _sidebarAvatarImage = Image.FromStream(ms);
+                    using var temp = Image.FromStream(ms);
+                    _sidebarAvatarImage = new Bitmap(temp);
                 }
                 catch
                 {
@@ -111,15 +134,32 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void SetupSidebar()
         {
-            pnlSidebar.Paint += PnlSidebar_Paint;
             pnlBrand.Paint += PnlBrand_Paint;
             pnlPTProfile.Paint += PnlPTProfile_Paint;
             pnlTopHeader.Paint += PnlTopHeader_Paint;
 
+            pnlMenuContainer.AutoScroll = false;
+            pnlMenuContainer.HorizontalScroll.Maximum = 0;
+            pnlMenuContainer.HorizontalScroll.Enabled = false;
+            pnlMenuContainer.HorizontalScroll.Visible = false;
+            pnlMenuContainer.AutoScroll = true;
+            pnlMenuContainer.Resize += (s, e) => LayoutSidebarMenuButtons();
+
+            Button[] menuButtons = GetSidebarMenuButtons();
+            foreach (var btn in menuButtons)
+            {
+                btn.UseCompatibleTextRendering = false;
+                btn.UseMnemonic = false;
+                btn.UseVisualStyleBackColor = false;
+                btn.FlatStyle = FlatStyle.Flat;
+                btn.Font = _sidebarMenuFont;
+            }
+            LayoutSidebarMenuButtons();
+
             // Cho phép bấm trực tiếp vào thẻ PT ở cuối sidebar để mở trang Thông Tin Cá Nhân
             pnlPTProfile.MouseEnter += (s, e) => { _isProfileHovered = true; pnlPTProfile.Invalidate(); };
             pnlPTProfile.MouseLeave += (s, e) => { _isProfileHovered = false; pnlPTProfile.Invalidate(); };
-            pnlPTProfile.Click += (s, e) => SwitchTab(4);
+            pnlPTProfile.Click += (s, e) => SwitchTab(TabProfile);
 
             // Vẽ badge số lượng yêu cầu chờ duyệt trên nút menu Yêu Cầu Đặt Lịch
             btnMenuRequests.Paint += (s, pe) =>
@@ -131,9 +171,9 @@ namespace QuanLyGym.UI.Forms.PT
                 int badgeW = badgeText.Length > 2 ? 28 : 22;
                 Rectangle badgeRect = new Rectangle(btnMenuRequests.Width - badgeW - 10, (btnMenuRequests.Height - 20) / 2, badgeW, 20);
 
-                Color bgBadge = _currentTabIndex == 1 ? PTUITheme.PrimaryLime : Color.FromArgb(245, 158, 11);
-                PTUITheme.DrawBadge(pe.Graphics, badgeText, badgeRect, bgBadge, Color.Black,
-                    new Font("Segoe UI", 8f, FontStyle.Bold), 10);
+                Color bgBadge = _currentTabIndex == TabRequests ? PTUITheme.PrimaryLime : Color.FromArgb(245, 158, 11);
+                using var badgeFont = new Font("Segoe UI", 8f, FontStyle.Bold);
+                PTUITheme.DrawBadge(pe.Graphics, badgeText, badgeRect, bgBadge, Color.Black, badgeFont, 10);
             };
 
             // Nút Chuông Thông Báo
@@ -177,42 +217,72 @@ namespace QuanLyGym.UI.Forms.PT
             };
         }
 
-        private static string GetInitials(string name)
+        private Button[] GetSidebarMenuButtons() => new[]
         {
-            var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) return "PT";
-            if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper();
-            return (parts[^2][0].ToString() + parts[^1][0]).ToUpper();
+            btnMenuSchedule,
+            btnMenuClasses,
+            btnMenuRequests,
+            btnMenuMembers,
+            btnMenuPhysical,
+            btnMenuIncident,
+            btnMenuProfile
+        };
+
+        private void LayoutSidebarMenuButtons()
+        {
+            if (pnlMenuContainer == null) return;
+
+            var buttons = GetSidebarMenuButtons();
+            const int btnHeight = 40;
+            const int gap = 5;
+            const int topStart = 2;
+            int totalH = topStart + buttons.Length * btnHeight + (buttons.Length - 1) * gap + 6;
+            bool needsVScroll = totalH > pnlMenuContainer.ClientSize.Height;
+            int padX = 14;
+            int btnWidth = Math.Max(160, pnlMenuContainer.ClientSize.Width - padX * 2 - (needsVScroll ? 4 : 0));
+
+            int y = topStart + pnlMenuContainer.AutoScrollPosition.Y;
+            pnlMenuContainer.SuspendLayout();
+            foreach (var btn in buttons)
+            {
+                btn.Bounds = new Rectangle(padX, y, btnWidth, btnHeight);
+                y += btnHeight + gap;
+            }
+            pnlMenuContainer.ResumeLayout(false);
         }
 
         private void InitViews()
         {
             _viewLichTap = new ucLichTap(_currentPTId) { Dock = DockStyle.Fill };
+            _viewLopPhuTrach = new ucLopPhuTrach(_currentPTId) { Dock = DockStyle.Fill };
             _viewYeuCauDatLich = new ucYeuCauDatLich(_currentPTId) { Dock = DockStyle.Fill };
             _viewHoiVien = new ucHoiVien(_currentPTId) { Dock = DockStyle.Fill };
             _viewTheoDoiTheChat = new ucTheoDoiTheChat(_currentPTId) { Dock = DockStyle.Fill };
+            _viewBaoCaoSuCo = new ucBaoCaoSuCo(_currentPTId) { Dock = DockStyle.Fill };
             _viewThongTinCaNhan = new ucThongTinCaNhan(_currentPTId) { Dock = DockStyle.Fill };
 
-            _viewYeuCauDatLich.OnViewScheduleRequested += () => SwitchTab(0);
+            _viewYeuCauDatLich.OnViewScheduleRequested += () => SwitchTab(TabSchedule);
 
             _viewHoiVien.OnViewMemberHistoryByIdRequested += (memberId) =>
             {
-                SwitchTab(3);
+                SwitchTab(TabPhysical);
                 _viewTheoDoiTheChat?.SelectMemberById(memberId);
             };
 
             _viewHoiVien.OnViewMemberHistoryRequested += (memberName) =>
             {
-                SwitchTab(3);
+                SwitchTab(TabPhysical);
                 _viewTheoDoiTheChat?.SelectMemberByName(memberName);
             };
 
             _viewThongTinCaNhan.OnProfileSaved += RefreshSidebarState;
 
             pnlMainContainer.Controls.Add(_viewLichTap);
+            pnlMainContainer.Controls.Add(_viewLopPhuTrach);
             pnlMainContainer.Controls.Add(_viewYeuCauDatLich);
             pnlMainContainer.Controls.Add(_viewHoiVien);
             pnlMainContainer.Controls.Add(_viewTheoDoiTheChat);
+            pnlMainContainer.Controls.Add(_viewBaoCaoSuCo);
             pnlMainContainer.Controls.Add(_viewThongTinCaNhan);
         }
 
@@ -221,40 +291,54 @@ namespace QuanLyGym.UI.Forms.PT
             _currentTabIndex = tabIndex;
 
             _viewLichTap?.Hide();
+            _viewLopPhuTrach?.Hide();
             _viewYeuCauDatLich?.Hide();
             _viewHoiVien?.Hide();
             _viewTheoDoiTheChat?.Hide();
+            _viewBaoCaoSuCo?.Hide();
             _viewThongTinCaNhan?.Hide();
 
             UpdateButtonStyles();
 
             switch (tabIndex)
             {
-                case 0:
+                case TabSchedule:
                     lblHeaderTitle.Text = "LỊCH LÀM VIỆC & BUỔI TẬP 1-1";
                     _viewLichTap?.RefreshData();
                     _viewLichTap?.Show();
                     _viewLichTap?.BringToFront();
                     break;
-                case 1:
+                case TabClasses:
+                    lblHeaderTitle.Text = "LỚP HỌC NHÓM PHỤ TRÁCH & ĐIỂM DANH";
+                    _viewLopPhuTrach?.RefreshData();
+                    _viewLopPhuTrach?.Show();
+                    _viewLopPhuTrach?.BringToFront();
+                    break;
+                case TabRequests:
                     lblHeaderTitle.Text = "YÊU CẦU ĐẶT LỊCH TỪ HỌC VIÊN";
                     _viewYeuCauDatLich?.RefreshView();
                     _viewYeuCauDatLich?.Show();
                     _viewYeuCauDatLich?.BringToFront();
                     break;
-                case 2:
+                case TabMembers:
                     lblHeaderTitle.Text = "NHẬT KÝ HỘI VIÊN ĐÃ DẠY";
                     _viewHoiVien?.RefreshData();
                     _viewHoiVien?.Show();
                     _viewHoiVien?.BringToFront();
                     break;
-                case 3:
+                case TabPhysical:
                     lblHeaderTitle.Text = "TRA CỨU CHỈ SỐ INBODY HỘI VIÊN";
                     _viewTheoDoiTheChat?.RefreshData(keepCurrentDetail: false);
                     _viewTheoDoiTheChat?.Show();
                     _viewTheoDoiTheChat?.BringToFront();
                     break;
-                case 4:
+                case TabIncident:
+                    lblHeaderTitle.Text = "BÁO HỎNG THIẾT BỊ & PHẢN ÁNH DỊCH VỤ";
+                    _viewBaoCaoSuCo?.RefreshData();
+                    _viewBaoCaoSuCo?.Show();
+                    _viewBaoCaoSuCo?.BringToFront();
+                    break;
+                case TabProfile:
                     lblHeaderTitle.Text = "THÔNG TIN CÁ NHÂN HUẤN LUYỆN VIÊN";
                     _viewThongTinCaNhan?.LoadProfileData();
                     _viewThongTinCaNhan?.Show();
@@ -268,29 +352,38 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void UpdateButtonStyles()
         {
-            SetMenuButtonStyle(btnMenuSchedule, _currentTabIndex == 0);
-            SetMenuButtonStyle(btnMenuRequests, _currentTabIndex == 1);
-            SetMenuButtonStyle(btnMenuMembers, _currentTabIndex == 2);
-            SetMenuButtonStyle(btnMenuPhysical, _currentTabIndex == 3);
-            SetMenuButtonStyle(btnMenuProfile, _currentTabIndex == 4);
+            SetMenuButtonStyle(btnMenuSchedule, _currentTabIndex == TabSchedule);
+            SetMenuButtonStyle(btnMenuClasses, _currentTabIndex == TabClasses);
+            SetMenuButtonStyle(btnMenuRequests, _currentTabIndex == TabRequests);
+            SetMenuButtonStyle(btnMenuMembers, _currentTabIndex == TabMembers);
+            SetMenuButtonStyle(btnMenuPhysical, _currentTabIndex == TabPhysical);
+            SetMenuButtonStyle(btnMenuIncident, _currentTabIndex == TabIncident);
+            SetMenuButtonStyle(btnMenuProfile, _currentTabIndex == TabProfile);
         }
 
         private void SetMenuButtonStyle(Button btn, bool isActive)
         {
+            btn.UseCompatibleTextRendering = false;
+            btn.UseVisualStyleBackColor = false;
+
             if (isActive)
             {
-                btn.BackColor = Color.FromArgb(34, 45, 22);
+                btn.BackColor = SidebarMenuActiveBg;
                 btn.ForeColor = PTUITheme.PrimaryLime;
                 btn.FlatAppearance.BorderSize = 1;
                 btn.FlatAppearance.BorderColor = PTUITheme.PrimaryLime;
-                btn.Font = PTUITheme.FontBold;
+                btn.FlatAppearance.MouseOverBackColor = SidebarMenuActiveHoverBg;
+                btn.FlatAppearance.MouseDownBackColor = SidebarMenuActiveDownBg;
+                btn.Font = _sidebarMenuActiveFont;
             }
             else
             {
-                btn.BackColor = Color.Transparent;
+                btn.BackColor = PTUITheme.BgSidebar;
                 btn.ForeColor = PTUITheme.TextMuted;
                 btn.FlatAppearance.BorderSize = 0;
-                btn.Font = PTUITheme.FontRegular;
+                btn.FlatAppearance.MouseOverBackColor = SidebarMenuHoverBg;
+                btn.FlatAppearance.MouseDownBackColor = SidebarMenuDownBg;
+                btn.Font = _sidebarMenuFont;
             }
         }
 
@@ -338,7 +431,7 @@ namespace QuanLyGym.UI.Forms.PT
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
             Rectangle r = pnlPTProfile.ClientRectangle;
-            bool isActiveProfile = _currentTabIndex == 4;
+            bool isActiveProfile = _currentTabIndex == TabProfile;
 
             using (Pen topLine = new Pen(Color.FromArgb(32, 38, 50), 1f))
             {
@@ -411,15 +504,6 @@ namespace QuanLyGym.UI.Forms.PT
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
 
-        private void PnlSidebar_Paint(object? sender, PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            using (Pen borderPen = new Pen(PTUITheme.CardBorder, 1))
-            {
-                g.DrawLine(borderPen, pnlSidebar.Width - 1, 0, pnlSidebar.Width - 1, pnlSidebar.Height);
-            }
-        }
-
         private void PnlTopHeader_Paint(object? sender, PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -431,27 +515,37 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void btnMenuSchedule_Click(object sender, EventArgs e)
         {
-            SwitchTab(0);
+            SwitchTab(TabSchedule);
+        }
+
+        private void btnMenuClasses_Click(object sender, EventArgs e)
+        {
+            SwitchTab(TabClasses);
         }
 
         private void btnMenuRequests_Click(object sender, EventArgs e)
         {
-            SwitchTab(1);
+            SwitchTab(TabRequests);
         }
 
         private void btnMenuMembers_Click(object sender, EventArgs e)
         {
-            SwitchTab(2);
+            SwitchTab(TabMembers);
         }
 
         private void btnMenuPhysical_Click(object sender, EventArgs e)
         {
-            SwitchTab(3);
+            SwitchTab(TabPhysical);
+        }
+
+        private void btnMenuIncident_Click(object sender, EventArgs e)
+        {
+            SwitchTab(TabIncident);
         }
 
         private void btnMenuProfile_Click(object sender, EventArgs e)
         {
-            SwitchTab(4);
+            SwitchTab(TabProfile);
         }
 
         private void btnNotificationBell_Click(object sender, EventArgs e)

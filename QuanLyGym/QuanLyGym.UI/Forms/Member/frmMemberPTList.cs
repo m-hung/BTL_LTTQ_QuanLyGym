@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using QuanLyGym.BLL.Services.PT;
 using QuanLyGym.DAL.Entities;
 using PTEntity = QuanLyGym.DAL.Entities.PT;
 using QuanLyGym.UI.Helpers;
@@ -13,8 +16,13 @@ namespace QuanLyGym.UI.Forms.Member
 {
     public class frmMemberPTList : Form
     {
+        private static readonly Font InfoIconFont = new Font("Segoe UI Emoji", 8.5f);
+        private static readonly Font AvatarEmojiFont = new Font("Segoe UI Emoji", 20f);
+        private static readonly Font CardNameFont = new Font("Segoe UI", 11.5f, FontStyle.Bold);
         private Action<string>? _navigateCallback;
         private List<PTEntity> _allPTs = new List<PTEntity>();
+        private readonly List<Image> _loadedAvatarImages = new List<Image>();
+        private readonly ToolTip _bioToolTip = new ToolTip();
         private FlowLayoutPanel pnlList = null!;
         private TextBox txtSearch = null!;
         private ComboBox cboBranch = null!;
@@ -24,7 +32,21 @@ namespace QuanLyGym.UI.Forms.Member
         {
             _navigateCallback = navigateCallback;
             InitializeComponent();
+            this.FormClosed += (s, e) =>
+            {
+                DisposeLoadedAvatars();
+                _bioToolTip.Dispose();
+            };
             LoadData();
+        }
+
+        private void DisposeLoadedAvatars()
+        {
+            foreach (var img in _loadedAvatarImages)
+            {
+                try { img.Dispose(); } catch { }
+            }
+            _loadedAvatarImages.Clear();
         }
 
         private void InitializeComponent()
@@ -224,7 +246,13 @@ namespace QuanLyGym.UI.Forms.Member
         {
             float scale = Math.Max(1.0f, (float)this.DeviceDpi / 96f);
             pnlList.SuspendLayout();
+            var oldControls = pnlList.Controls.Cast<Control>().ToList();
             pnlList.Controls.Clear();
+            foreach (var ctrl in oldControls)
+            {
+                ctrl.Dispose();
+            }
+            DisposeLoadedAvatars();
 
             string search = txtSearch.Text.Trim().ToLower();
             string selectedBranch = cboBranch.SelectedItem?.ToString() ?? "Tất cả chi nhánh";
@@ -234,6 +262,7 @@ namespace QuanLyGym.UI.Forms.Member
                 bool matchSearch = string.IsNullOrEmpty(search) ||
                     p.FullName.ToLower().Contains(search) ||
                     p.Specialization.ToLower().Contains(search) ||
+                    (!string.IsNullOrWhiteSpace(p.Bio) && p.Bio.ToLower().Contains(search)) ||
                     (p.Branch != null && p.Branch.BranchName.ToLower().Contains(search));
 
                 bool matchBranch = selectedBranch == "Tất cả chi nhánh" ||
@@ -272,7 +301,7 @@ namespace QuanLyGym.UI.Forms.Member
 
         private RoundedPanel CreatePTCard(PTEntity pt, int width, float scale)
         {
-            int cardH = (int)Math.Round(185f * scale);
+            int cardH = (int)Math.Round(210f * scale);
 
             RoundedPanel card = new RoundedPanel
             {
@@ -285,8 +314,8 @@ namespace QuanLyGym.UI.Forms.Member
                 Padding = new Padding((int)(12 * scale), (int)(10 * scale), (int)(12 * scale), (int)(10 * scale))
             };
 
-            // Avatar tròn bên trái đặt gọn gàng ở góc trên
-            int avatarSize = (int)Math.Round(48f * scale);
+            // Avatar bên trái: ưu tiên ảnh đại diện thật từ SQL Server (MemoryStream), fallback emoji mặc định
+            int avatarSize = (int)Math.Round(54f * scale);
             Panel pnlAvatarCol = new Panel
             {
                 Dock = DockStyle.Left,
@@ -299,15 +328,58 @@ namespace QuanLyGym.UI.Forms.Member
                 Location = new Point(0, (int)(4 * scale)),
                 BackColor = pt.Gender == "Nữ" ? Color.FromArgb(254, 242, 242) : UITheme.PrimaryLight
             };
-            Label lblAvatar = new Label
+
+            Image? avatarImg = TryLoadAvatarImage(pt.AvatarPath);
+            if (avatarImg != null)
             {
-                Text = pt.Gender == "Nữ" ? "👩‍🏫" : "👨‍🏫",
-                Font = new Font("Segoe UI Emoji", 20f),
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleCenter,
-                UseMnemonic = false
-            };
-            pnlAvatar.Controls.Add(lblAvatar);
+                _loadedAvatarImages.Add(avatarImg);
+                Image capturedImg = avatarImg;
+                pnlAvatar.BackColor = Color.Transparent;
+                pnlAvatar.Paint += (s, e) =>
+                {
+                    Graphics g = e.Graphics;
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+
+                    Rectangle r = new Rectangle(0, 0, pnlAvatar.Width - 1, pnlAvatar.Height - 1);
+                    using GraphicsPath clipPath = CreateRoundedRectPath(r, 10);
+                    g.SetClip(clipPath);
+
+                    float imgRatio = (float)capturedImg.Width / capturedImg.Height;
+                    float boxRatio = (float)r.Width / r.Height;
+                    Rectangle srcRect;
+                    if (imgRatio > boxRatio)
+                    {
+                        int srcW = (int)(capturedImg.Height * boxRatio);
+                        int srcX = (capturedImg.Width - srcW) / 2;
+                        srcRect = new Rectangle(srcX, 0, srcW, capturedImg.Height);
+                    }
+                    else
+                    {
+                        int srcH = (int)(capturedImg.Width / boxRatio);
+                        int srcY = (capturedImg.Height - srcH) / 2;
+                        srcRect = new Rectangle(0, srcY, capturedImg.Width, srcH);
+                    }
+
+                    g.DrawImage(capturedImg, r, srcRect, GraphicsUnit.Pixel);
+                    g.ResetClip();
+
+                    using Pen borderPen = new Pen(UITheme.Border, 1f);
+                    g.DrawPath(borderPen, clipPath);
+                };
+            }
+            else
+            {
+                Label lblAvatar = new Label
+                {
+                    Text = pt.Gender == "Nữ" ? "👩‍🏫" : "👨‍🏫",
+                    Font = AvatarEmojiFont,
+                    Dock = DockStyle.Fill,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    UseMnemonic = false
+                };
+                pnlAvatar.Controls.Add(lblAvatar);
+            }
             pnlAvatarCol.Controls.Add(pnlAvatar);
 
             // Container thông tin
@@ -374,65 +446,223 @@ namespace QuanLyGym.UI.Forms.Member
             Label lblName = new Label
             {
                 Text = $"HLV. {pt.FullName}",
-                Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
+                Font = CardNameFont,
                 ForeColor = UITheme.Primary,
                 Dock = DockStyle.Top,
                 Height = (int)(24 * scale),
                 UseMnemonic = false
             };
 
-            Label lblBranch = new Label
-            {
-                Text = $"🏢 Chi nhánh: {pt.Branch?.BranchName ?? "Chi nhánh Titan"}",
-                Font = UITheme.FontSmallBold,
-                ForeColor = Color.FromArgb(76, 29, 149), // Violet
-                Dock = DockStyle.Top,
-                Height = (int)(19 * scale),
-                UseMnemonic = false
-            };
+            Panel rowBranch = CreateInfoRow(
+                "🏢",
+                $"Chi nhánh: {pt.Branch?.BranchName ?? "Chi nhánh Titan"}",
+                UITheme.FontSmallBold,
+                Color.FromArgb(76, 29, 149), // Violet
+                (int)(19 * scale),
+                scale);
 
-            Label lblSpec = new Label
-            {
-                Text = $"🎯 Chuyên môn: {pt.Specialization}",
-                Font = UITheme.FontSmall,
-                ForeColor = UITheme.TextDark,
-                Dock = DockStyle.Top,
-                Height = (int)(19 * scale),
-                UseMnemonic = false
-            };
+            Panel rowSpec = CreateInfoRow(
+                "🎯",
+                $"Chuyên môn: {pt.Specialization}",
+                UITheme.FontSmall,
+                UITheme.TextDark,
+                (int)(19 * scale),
+                scale,
+                autoEllipsis: true);
 
-            Label lblExpPhone = new Label
-            {
-                Text = $"⭐ {pt.Experience} năm kinh nghiệm  |  📞 Hotline: {pt.Phone}",
-                Font = UITheme.FontSmallBold,
-                ForeColor = Color.FromArgb(217, 119, 6), // Amber
-                Dock = DockStyle.Top,
-                Height = (int)(19 * scale),
-                UseMnemonic = false
-            };
+            Panel rowExpPhone = CreateInfoRow(
+                "⭐",
+                $"{pt.Experience} năm kinh nghiệm  |  Hotline: {pt.Phone}",
+                UITheme.FontSmallBold,
+                Color.FromArgb(217, 119, 6), // Amber
+                (int)(19 * scale),
+                scale,
+                autoEllipsis: true);
 
-            Label lblEmail = new Label
-            {
-                Text = $"✉️ Email: {pt.Email}",
-                Font = UITheme.FontSmall,
-                ForeColor = UITheme.TextMuted,
-                Dock = DockStyle.Top,
-                Height = (int)(18 * scale),
-                UseMnemonic = false
-            };
+            Panel rowEmail = CreateInfoRow(
+                "✉️",
+                $"Email: {pt.Email}",
+                UITheme.FontSmall,
+                UITheme.TextMuted,
+                (int)(18 * scale),
+                scale,
+                autoEllipsis: true);
+
+            string bioText = (pt.Bio ?? string.Empty).Trim();
+            string? wrappedBioTooltip = string.IsNullOrWhiteSpace(bioText) ? null : WrapTooltipText(bioText, 68);
+            Panel rowBio = CreateInfoRow(
+                string.IsNullOrWhiteSpace(bioText) ? "" : "📝",
+                bioText,
+                UITheme.FontSmall,
+                UITheme.TextRegular,
+                (int)(28 * scale),
+                scale,
+                autoEllipsis: true,
+                tooltipText: wrappedBioTooltip,
+                alignTop: true);
 
             pnlInfo.Controls.Add(pnlActions);
             // Thêm các control Dock.Top theo thứ tự ngược lại để lblName nằm ở trên cùng
-            pnlInfo.Controls.Add(lblEmail);
-            pnlInfo.Controls.Add(lblExpPhone);
-            pnlInfo.Controls.Add(lblSpec);
-            pnlInfo.Controls.Add(lblBranch);
+            pnlInfo.Controls.Add(rowBio);
+            pnlInfo.Controls.Add(rowEmail);
+            pnlInfo.Controls.Add(rowExpPhone);
+            pnlInfo.Controls.Add(rowSpec);
+            pnlInfo.Controls.Add(rowBranch);
             pnlInfo.Controls.Add(lblName);
 
             card.Controls.Add(pnlInfo);
             card.Controls.Add(pnlAvatarCol);
 
             return card;
+        }
+
+        private Panel CreateInfoRow(
+            string icon,
+            string text,
+            Font font,
+            Color foreColor,
+            int height,
+            float scale,
+            bool autoEllipsis = false,
+            string? tooltipText = null,
+            bool alignTop = false)
+        {
+            Panel row = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = height,
+                BackColor = Color.Transparent
+            };
+
+            Label lblIcon = new Label
+            {
+                Text = icon,
+                Font = InfoIconFont,
+                ForeColor = foreColor,
+                Dock = DockStyle.Left,
+                Width = (int)Math.Round(22f * scale),
+                TextAlign = alignTop ? ContentAlignment.TopLeft : ContentAlignment.MiddleLeft,
+                UseMnemonic = false
+            };
+
+            Label lblText = new Label
+            {
+                Text = text,
+                Font = font,
+                ForeColor = foreColor,
+                Dock = DockStyle.Fill,
+                TextAlign = alignTop ? ContentAlignment.TopLeft : ContentAlignment.MiddleLeft,
+                AutoEllipsis = autoEllipsis,
+                UseMnemonic = false
+            };
+
+            if (!string.IsNullOrWhiteSpace(tooltipText))
+            {
+                _bioToolTip.SetToolTip(row, tooltipText);
+                _bioToolTip.SetToolTip(lblIcon, tooltipText);
+                _bioToolTip.SetToolTip(lblText, tooltipText);
+            }
+
+            row.Controls.Add(lblText);
+            row.Controls.Add(lblIcon);
+            return row;
+        }
+
+        private static string WrapTooltipText(string text, int maxLineLength = 68)
+        {
+            if (string.IsNullOrWhiteSpace(text) || maxLineLength <= 0)
+                return string.Empty;
+
+            var paragraphs = text.Replace("\r\n", "\n").Split('\n');
+            var lines = new List<string>();
+
+            foreach (var rawPara in paragraphs)
+            {
+                string para = rawPara.Trim();
+                if (para.Length == 0)
+                {
+                    lines.Add(string.Empty);
+                    continue;
+                }
+
+                var words = para.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var currentLine = new System.Text.StringBuilder();
+
+                foreach (var word in words)
+                {
+                    if (word.Length > maxLineLength)
+                    {
+                        if (currentLine.Length > 0)
+                        {
+                            lines.Add(currentLine.ToString());
+                            currentLine.Clear();
+                        }
+
+                        for (int i = 0; i < word.Length; i += maxLineLength)
+                        {
+                            lines.Add(word.Substring(i, Math.Min(maxLineLength, word.Length - i)));
+                        }
+                        continue;
+                    }
+
+                    if (currentLine.Length == 0)
+                    {
+                        currentLine.Append(word);
+                    }
+                    else if (currentLine.Length + 1 + word.Length <= maxLineLength)
+                    {
+                        currentLine.Append(' ').Append(word);
+                    }
+                    else
+                    {
+                        lines.Add(currentLine.ToString());
+                        currentLine.Clear();
+                        currentLine.Append(word);
+                    }
+                }
+
+                if (currentLine.Length > 0)
+                {
+                    lines.Add(currentLine.ToString());
+                }
+            }
+
+            return string.Join(Environment.NewLine, lines);
+        }
+
+        private static Image? TryLoadAvatarImage(string? storedPath)
+        {
+            string? resolvedPath = PTProfileService.ResolveAvatarFullPath(storedPath);
+            if (string.IsNullOrWhiteSpace(resolvedPath) || !File.Exists(resolvedPath))
+                return null;
+
+            try
+            {
+                byte[] bytes = File.ReadAllBytes(resolvedPath);
+                using var ms = new MemoryStream(bytes);
+                using var temp = Image.FromStream(ms);
+                return new Bitmap(temp);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static GraphicsPath CreateRoundedRectPath(Rectangle rect, int radius)
+        {
+            var path = new GraphicsPath();
+            int diameter = Math.Min(radius * 2, Math.Min(rect.Width, rect.Height));
+            var arc = new Rectangle(rect.X, rect.Y, diameter, diameter);
+            path.AddArc(arc, 180, 90);
+            arc.X = rect.Right - diameter;
+            path.AddArc(arc, 270, 90);
+            arc.Y = rect.Bottom - diameter;
+            path.AddArc(arc, 0, 90);
+            arc.X = rect.Left;
+            path.AddArc(arc, 90, 90);
+            path.CloseFigure();
+            return path;
         }
     }
 }

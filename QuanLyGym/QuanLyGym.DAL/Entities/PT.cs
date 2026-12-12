@@ -31,6 +31,13 @@ namespace QuanLyGym.DAL.Entities
         public string Specialization { get; set; } = string.Empty;
 
         public int Experience { get; set; }
+
+        [StringLength(1000)]
+        public string? Bio { get; set; }
+
+        [StringLength(500)]
+        public string? AvatarPath { get; set; }
+
         public bool Status { get; set; } = true;
 
         public int? BranchID { get; set; }

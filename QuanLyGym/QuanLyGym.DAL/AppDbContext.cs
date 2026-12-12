@@ -24,6 +24,7 @@ namespace QuanLyGym.DAL
         public DbSet<PasswordReset> PasswordResets { get; set; }
         public DbSet<Class> Classes { get; set; }
         public DbSet<ClassEnrollment> ClassEnrollments { get; set; }
+        public DbSet<ClassSessionAttendance> ClassSessionAttendances { get; set; }
         public DbSet<Notification> Notifications { get; set; }
 
         private static string? _resolvedConnectionString;
@@ -128,6 +129,16 @@ namespace QuanLyGym.DAL
             modelBuilder.Entity<Class>().HasOne(c => c.Room).WithMany().HasForeignKey(c => c.RoomID).OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<ClassEnrollment>().HasOne(e => e.Class).WithMany().HasForeignKey(e => e.ClassID).OnDelete(DeleteBehavior.Cascade);
             modelBuilder.Entity<ClassEnrollment>().HasOne(e => e.Member).WithMany().HasForeignKey(e => e.MemberID).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<ClassSessionAttendance>(entity =>
+            {
+                entity.ToTable(t => t.HasCheckConstraint(
+                    "CK_ClassSessionAttendances_Status",
+                    "[AttendanceStatus] IN (N'Attended', N'Absent', N'Excused')"));
+                entity.HasOne(a => a.Class).WithMany().HasForeignKey(a => a.ClassID).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne(a => a.Member).WithMany().HasForeignKey(a => a.MemberID).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(a => a.MarkedByPT).WithMany().HasForeignKey(a => a.MarkedByPTID).OnDelete(DeleteBehavior.SetNull);
+                entity.HasIndex(a => new { a.ClassID, a.MemberID, a.SessionDate }).IsUnique();
+            });
             modelBuilder.Entity<Notification>().HasOne(n => n.Account).WithMany().HasForeignKey(n => n.AccountID).OnDelete(DeleteBehavior.Cascade);
             modelBuilder.Entity<Notification>().HasOne(n => n.Branch).WithMany().HasForeignKey(n => n.BranchID).OnDelete(DeleteBehavior.SetNull);
 
