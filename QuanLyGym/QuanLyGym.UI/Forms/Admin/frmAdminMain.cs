@@ -26,8 +26,12 @@ namespace QuanLyGym.UI.Forms.Admin
 
         private readonly Button _btnPlans = new();
         private AdminTrainingPlans? _plans;
+        private readonly Button _btnNavIncident = new();
+        private ucAdminIncident? _ucIncident;
         private readonly Button _btnNavQrCheckIn = new();
         private ucAdminQrCheckIn? _ucQrCheckIn;
+        private int _pendingIncidentCount;
+        private int _clockPollCounter;
         private Button? _activeNav;
         private ToolTip? _chartToolTip;
         private string _activeToolTipText = "";
@@ -87,6 +91,9 @@ namespace QuanLyGym.UI.Forms.Admin
                 btnNotification.ForeColor = MutedColor;
                 btnNotification.BackColor = Color.Transparent;
             };
+            btnNotification.Paint += BtnNotification_Paint;
+            btnNotification.Click += BtnNotification_Click;
+            RefreshNotificationBadge();
 
             // Hiệu ứng hover cho nút Xuất báo cáo
             btnExportReport.MouseEnter += (s, ev) =>
@@ -409,6 +416,24 @@ namespace QuanLyGym.UI.Forms.Admin
             }
             else if (_plans != null) _plans.Visible = false;
 
+            if (btn == _btnNavIncident)
+            {
+                if (_ucIncident == null)
+                {
+                    _ucIncident = new ucAdminIncident { Dock = DockStyle.Fill };
+                    _ucIncident.OnIncidentsChanged += RefreshNotificationBadge;
+                    Controls.Add(_ucIncident);
+                    _ucIncident.BringToFront();
+                }
+                _ucIncident.Visible = true;
+                _ucIncident.ReloadFromDatabase();
+                RefreshNotificationBadge();
+            }
+            else if (_ucIncident != null)
+            {
+                _ucIncident.Visible = false;
+            }
+
             if (btn == _btnNavQrCheckIn)
             {
                 if (_ucQrCheckIn == null)
@@ -425,6 +450,149 @@ namespace QuanLyGym.UI.Forms.Admin
             }
         }
 
+        public void OpenIncidentPage(int? incidentId = null)
+        {
+            SetActiveNav(_btnNavIncident);
+            ShowPage(_btnNavIncident);
+            if (incidentId.HasValue && incidentId.Value > 0)
+                _ucIncident?.SelectIncidentById(incidentId.Value);
+            else
+                _ucIncident?.FilterPendingNew();
+        }
+
+        public void RefreshNotificationBadge()
+        {
+            try
+            {
+                _pendingIncidentCount = IncidentService.Instance.GetNewIncidentCount();
+                btnNotification.Invalidate();
+            }
+            catch
+            {
+                _pendingIncidentCount = 0;
+            }
+        }
+
+        private void BtnNotification_Paint(object? sender, PaintEventArgs e)
+        {
+            if (_pendingIncidentCount <= 0) return;
+
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            string badgeText = _pendingIncidentCount > 99 ? "99+" : _pendingIncidentCount.ToString();
+            int diameter = badgeText.Length > 2 ? 22 : 18;
+            int x = btnNotification.Width - diameter - 3;
+            int y = 5;
+            var rect = new Rectangle(x, y, diameter, 18);
+
+            using var bgBrush = new SolidBrush(Color.FromArgb(239, 68, 68));
+            using var borderPen = new Pen(HeaderColor, 1.5f);
+            e.Graphics.FillEllipse(bgBrush, rect);
+            e.Graphics.DrawEllipse(borderPen, rect);
+
+            using var textBrush = new SolidBrush(Color.White);
+            using var font = new Font("Segoe UI", 7.2F, FontStyle.Bold);
+            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            e.Graphics.DrawString(badgeText, font, textBrush, rect, sf);
+        }
+
+        private void BtnNotification_Click(object? sender, EventArgs e)
+        {
+            RefreshNotificationBadge();
+            var pending = IncidentService.Instance.GetPendingNewIncidents(6);
+
+            var menu = new ContextMenuStrip
+            {
+                BackColor = CardColor,
+                ForeColor = Color.FromArgb(244, 244, 245),
+                ShowImageMargin = false,
+                Font = new Font("Segoe UI", 9F),
+                Renderer = new DarkMenuRenderer()
+            };
+
+            if (_pendingIncidentCount == 0)
+            {
+                var emptyItem = new ToolStripMenuItem("✅ Không có sự cố / phản hồi mới chờ tiếp nhận")
+                {
+                    Enabled = false,
+                    ForeColor = Color.FromArgb(74, 222, 128)
+                };
+                menu.Items.Add(emptyItem);
+                menu.Items.Add(new ToolStripSeparator());
+                var openAll = new ToolStripMenuItem("📋 Mở trang Quản lý Sự cố & Phản hồi →");
+                openAll.Click += (_, _) =>
+                {
+                    SetActiveNav(_btnNavIncident);
+                    ShowPage(_btnNavIncident);
+                };
+                menu.Items.Add(openAll);
+            }
+            else
+            {
+                var header = new ToolStripMenuItem($"🔔 {_pendingIncidentCount} sự cố / phản hồi mới chờ tiếp nhận")
+                {
+                    Enabled = false,
+                    ForeColor = Orange,
+                    Font = new Font("Segoe UI", 9F, FontStyle.Bold)
+                };
+                menu.Items.Add(header);
+                menu.Items.Add(new ToolStripSeparator());
+
+                foreach (var inc in pending)
+                {
+                    string icon = inc.IsEquipment ? "🔧" : "⭐";
+                    string label = $"{icon} {inc.CodeDisplay} • {inc.TargetDisplay} ({inc.ReporterUsername})";
+                    if (label.Length > 68) label = label.Substring(0, 65) + "...";
+
+                    int targetId = inc.IncidentID;
+                    var item = new ToolStripMenuItem(label) { ForeColor = Color.White };
+                    item.Click += (_, _) => OpenIncidentPage(targetId);
+                    menu.Items.Add(item);
+                }
+
+                menu.Items.Add(new ToolStripSeparator());
+                var viewPending = new ToolStripMenuItem("📋 Xem tất cả ca Chờ tiếp nhận (New) →")
+                {
+                    ForeColor = Color.FromArgb(6, 182, 212),
+                    Font = new Font("Segoe UI", 9F, FontStyle.Bold)
+                };
+                viewPending.Click += (_, _) => OpenIncidentPage(null);
+                menu.Items.Add(viewPending);
+            }
+
+            menu.Show(btnNotification, new Point(-260, btnNotification.Height));
+        }
+
+        private sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
+        {
+            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+            {
+                using var b = new SolidBrush(CardColor);
+                e.Graphics.FillRectangle(b, e.AffectedBounds);
+            }
+
+            protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+            {
+                using var p = new Pen(BorderColor);
+                e.Graphics.DrawRectangle(p, 0, 0, e.AffectedBounds.Width - 1, e.AffectedBounds.Height - 1);
+            }
+
+            protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+            {
+                if (e.Item.Selected && e.Item.Enabled)
+                {
+                    using var b = new SolidBrush(Color.FromArgb(39, 39, 46));
+                    e.Graphics.FillRectangle(b, new Rectangle(Point.Empty, e.Item.Size));
+                }
+            }
+
+            protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+            {
+                int y = e.Item.Height / 2;
+                using var p = new Pen(BorderColor);
+                e.Graphics.DrawLine(p, 8, y, e.Item.Width - 8, y);
+            }
+        }
+
         public void OpenClassAttendance(int classId)
         {
             SetActiveNav(btnNavClassAttendance);
@@ -435,6 +603,11 @@ namespace QuanLyGym.UI.Forms.Admin
         private void tmrClock_Tick(object sender, EventArgs e)
         {
             lblDateTime.Text = DateTime.Now.ToString("dd/MM/yyyy — HH:mm");
+            if (++_clockPollCounter >= 15)
+            {
+                _clockPollCounter = 0;
+                RefreshNotificationBadge();
+            }
         }
 
         private void btnNav_Click(object? sender, EventArgs e)
@@ -467,6 +640,11 @@ namespace QuanLyGym.UI.Forms.Admin
             ConfigureNavButton(btnNavPackage, "btnNavPackage", "📦  Gói tập");
             ConfigureNavButton(btnNavPTSchedule, "btnNavPTSchedule", "📅  Lịch hẹn PT");
             ConfigureNavButton(btnNavAccount, "btnNavAccount", "🔑  Tài khoản");
+
+            ConfigureNavButton(_btnNavIncident, "btnNavIncident", "🚨  Sự cố & Phản hồi");
+            _btnNavIncident.Click += btnNav_Click;
+            flpNav.Controls.Add(_btnNavIncident);
+            flpNav.Controls.SetChildIndex(_btnNavIncident, flpNav.Controls.IndexOf(btnNavMaintenance) + 1);
 
             ConfigureNavButton(_btnPlans, "btnTrainingPlans", "▤  Giáo án");
             _btnPlans.Click += btnNav_Click;

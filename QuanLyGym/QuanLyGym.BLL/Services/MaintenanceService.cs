@@ -427,6 +427,7 @@ namespace QuanLyGym.BLL.Services
                     result.Add(new EquipmentLookupItem
                     {
                         EquipmentID = eq.EquipmentID,
+                        BranchID = eq.Room?.BranchID,
                         EquipmentCode = !string.IsNullOrWhiteSpace(eq.EquipmentCode) ? eq.EquipmentCode : $"TB-{eq.EquipmentID:D4}",
                         EquipmentName = eq.EquipmentName,
                         Location = $"{branch} • {room}",

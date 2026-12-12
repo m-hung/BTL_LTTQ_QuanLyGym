@@ -66,6 +66,12 @@ namespace QuanLyGym.UI
                 return;
             }
 
+            if (args != null && args.Length > 0 && args[0] == "--test-incident")
+            {
+                RunAdminNavTest("btnNavIncident", "incident_management_view.png");
+                return;
+            }
+
             while (true)
             {
                 if (!ShowLogin())

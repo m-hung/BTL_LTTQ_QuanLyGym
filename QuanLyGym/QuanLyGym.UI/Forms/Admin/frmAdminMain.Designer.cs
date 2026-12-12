@@ -922,6 +922,7 @@ namespace QuanLyGym.UI.Forms.Admin
             btn.Margin = new System.Windows.Forms.Padding(0, 0, 0, 5);
             btn.Padding = new System.Windows.Forms.Padding(12, 0, 8, 0);
             btn.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            btn.UseMnemonic = false;
             btn.UseVisualStyleBackColor = false;
             btn.UseCompatibleTextRendering = true;
         }

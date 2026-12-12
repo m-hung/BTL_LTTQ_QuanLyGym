@@ -32,6 +32,7 @@ namespace QuanLyGym.UI.Forms.Admin
         private readonly EquipmentMaintenanceDto? _original;
         public EquipmentMaintenanceDto ResultItem { get; private set; } = new();
 
+        private ComboBox _cboBranch = null!;
         private ComboBox _cboEquipment = null!;
         private DateTimePicker _dtpMaintenanceDate = null!;
         private ComboBox _cboInterval = null!;
@@ -40,6 +41,7 @@ namespace QuanLyGym.UI.Forms.Admin
         private ComboBox _cboStatus = null!;
         private TextBox _txtDescription = null!;
 
+        private List<BranchLookupDto> _branches = new();
         private List<EquipmentLookupItem> _equipments = new();
 
         public frmMaintenanceEdit(EquipmentMaintenanceDto? initial = null)
@@ -75,6 +77,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 };
             }
 
+            _branches = EquipmentService.Instance.GetBranchLookups();
             _equipments = MaintenanceService.Instance.GetEquipmentsForDropdown();
             BuildUI();
             PopulateData();
@@ -158,14 +161,28 @@ namespace QuanLyGym.UI.Forms.Admin
 
             int y = 5;
 
-            // Row 1: Chọn Thiết bị
-            AddLabel(pnlBody, "Chọn thiết bị cần bảo trì (Máy chạy, Giàn tạ, Hệ thống điều hòa) (*):", 0, y);
+            // Row 1: Chi nhánh & Chọn Thiết bị
+            AddLabel(pnlBody, "Chi nhánh:", 0, y);
+            AddLabel(pnlBody, "Thiết bị bảo trì (Máy chạy, Giàn tạ, Điều hòa) (*):", 240, y);
             y += 22;
+
+            _cboBranch = new ComboBox
+            {
+                Location = new Point(0, y),
+                Size = new Size(225, 32),
+                BackColor = ItemBg,
+                ForeColor = TextColor,
+                Font = new Font("Segoe UI", 9.5F),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                FlatStyle = FlatStyle.Flat
+            };
+            _cboBranch.SelectedIndexChanged += (s, e) => RefreshEquipmentDropdown();
+            pnlBody.Controls.Add(_cboBranch);
 
             _cboEquipment = new ComboBox
             {
-                Location = new Point(0, y),
-                Size = new Size(630, 32),
+                Location = new Point(240, y),
+                Size = new Size(390, 32),
                 BackColor = ItemBg,
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9.5F),
@@ -364,27 +381,70 @@ namespace QuanLyGym.UI.Forms.Admin
 
         private void PopulateData()
         {
-            _cboEquipment.Items.Clear();
-            _cboEquipment.DisplayMember = "DisplayText";
-            _cboEquipment.ValueMember = "EquipmentID";
-
-            foreach (var item in _equipments)
+            _cboBranch.Items.Clear();
+            _cboBranch.DisplayMember = "BranchName";
+            _cboBranch.ValueMember = "BranchID";
+            _cboBranch.Items.Add(new BranchLookupDto { BranchID = 0, BranchName = "Tất cả chi nhánh" });
+            foreach (var b in _branches)
             {
-                _cboEquipment.Items.Add(item);
+                _cboBranch.Items.Add(b);
             }
 
-            if (_equipments.Any())
+            int? targetBranchId = ResultItem.BranchID;
+            if (!targetBranchId.HasValue && ResultItem.EquipmentID > 0)
             {
-                var match = _equipments.FirstOrDefault(e => e.EquipmentID == ResultItem.EquipmentID);
-                if (match != null) _cboEquipment.SelectedItem = match;
-                else _cboEquipment.SelectedIndex = 0;
+                targetBranchId = _equipments.FirstOrDefault(e => e.EquipmentID == ResultItem.EquipmentID)?.BranchID;
             }
+
+            if (targetBranchId.HasValue && targetBranchId.Value > 0)
+            {
+                var branchMatch = _branches.FirstOrDefault(b => b.BranchID == targetBranchId.Value);
+                if (branchMatch != null) _cboBranch.SelectedItem = branchMatch;
+                else _cboBranch.SelectedIndex = 0;
+            }
+            else
+            {
+                _cboBranch.SelectedIndex = 0;
+            }
+
+            RefreshEquipmentDropdown(ResultItem.EquipmentID);
 
             _dtpMaintenanceDate.Value = ResultItem.MaintenanceDate > DateTime.MinValue ? ResultItem.MaintenanceDate : DateTime.Now;
             _dtpNextDate.Value = ResultItem.NextMaintenanceDate > DateTime.MinValue ? ResultItem.NextMaintenanceDate : DateTime.Now.AddMonths(6);
             _txtCost.Text = ResultItem.Cost.ToString("N0");
             _cboStatus.SelectedItem = !string.IsNullOrWhiteSpace(ResultItem.Status) ? ResultItem.Status : "Hoàn thành";
             _txtDescription.Text = ResultItem.Description;
+        }
+
+        private void RefreshEquipmentDropdown(int? preferEquipmentId = null)
+        {
+            int selectedBranchId = (_cboBranch.SelectedItem is BranchLookupDto b) ? b.BranchID : 0;
+            int currentEqId = preferEquipmentId ?? (_cboEquipment.SelectedItem is EquipmentLookupItem cur ? cur.EquipmentID : 0);
+
+            _cboEquipment.Items.Clear();
+            _cboEquipment.DisplayMember = "DisplayText";
+            _cboEquipment.ValueMember = "EquipmentID";
+
+            var filtered = selectedBranchId > 0
+                ? _equipments.Where(e => e.BranchID == selectedBranchId).ToList()
+                : _equipments;
+
+            if (!filtered.Any() && selectedBranchId > 0)
+            {
+                filtered = _equipments;
+            }
+
+            foreach (var item in filtered)
+            {
+                _cboEquipment.Items.Add(item);
+            }
+
+            if (_cboEquipment.Items.Count > 0)
+            {
+                var match = filtered.FirstOrDefault(e => e.EquipmentID == currentEqId);
+                if (match != null) _cboEquipment.SelectedItem = match;
+                else _cboEquipment.SelectedIndex = 0;
+            }
         }
 
         private void RecalculateNextDate()
