@@ -18,6 +18,8 @@ namespace QuanLyGym.UI.Forms.Chat
         /// <summary>
         /// Cho phép thiết lập AI Handler từ bên ngoài Form nếu cần kết nối Service/BLL
         /// </summary>
+        internal void UseTrainingPlan(int planId) => ucChatbotControl.UseTrainingPlan(planId);
+
         public void SetCustomAiHandler(Func<string, Task<string>> handler)
         {
             ucChatbotControl.CustomAiHandler = handler;

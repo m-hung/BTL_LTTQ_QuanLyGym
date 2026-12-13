@@ -18,5 +18,8 @@ public class TrainingPlan
     public DateTime StartDate { get; set; } = DateTime.Today;
     public DateTime? EndDate { get; set; }
     public bool Enabled { get; set; } = true;
+    [MaxLength(20)] public string ReviewStatus { get; set; } = "";
+    public DateTime? ReviewedAt { get; set; }
+    [MaxLength(500)] public string ReviewNote { get; set; } = "";
     [Timestamp] public byte[] Version { get; set; } = [];
 }

@@ -13,3 +13,10 @@ BEGIN
     );
     CREATE INDEX IX_TrainingPlans_MemberID ON dbo.TrainingPlans(MemberID);
 END;
+
+IF COL_LENGTH(N'dbo.TrainingPlans', N'ReviewStatus') IS NULL
+    ALTER TABLE dbo.TrainingPlans ADD ReviewStatus nvarchar(20) NOT NULL DEFAULT N'';
+IF COL_LENGTH(N'dbo.TrainingPlans', N'ReviewedAt') IS NULL
+    ALTER TABLE dbo.TrainingPlans ADD ReviewedAt datetime2 NULL;
+IF COL_LENGTH(N'dbo.TrainingPlans', N'ReviewNote') IS NULL
+    ALTER TABLE dbo.TrainingPlans ADD ReviewNote nvarchar(500) NOT NULL DEFAULT N'';
