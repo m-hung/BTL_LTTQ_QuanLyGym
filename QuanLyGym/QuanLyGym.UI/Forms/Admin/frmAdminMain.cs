@@ -1044,14 +1044,15 @@ namespace QuanLyGym.UI.Forms.Admin
                 using (SaveFileDialog sfd = new SaveFileDialog())
                 {
                     sfd.Title = "Xuất báo cáo tổng quan GymFit từ Database";
-                    sfd.Filter = "CSV (Phân cách bằng dấu phẩy) (*.csv)|*.csv|Tập tin văn bản (*.txt)|*.txt";
-                    sfd.FileName = $"BaoCao_TongQuan_GymFit_{DateTime.Now:yyyyMMdd_HHmm}.csv";
+                    sfd.Filter = "Excel có định dạng (*.xls)|*.xls|Trang web HTML (*.html)|*.html";
+                    sfd.DefaultExt = "xls";
+                    sfd.FileName = $"BaoCao_DoanhThu_GymFit_{DateTime.Now:yyyyMMdd_HHmm}.xls";
 
                     if (sfd.ShowDialog() == DialogResult.OK)
                     {
                         int currentYear = DateTime.Now.Year;
-                        string csvContent = RevenueService.Instance.GenerateRevenueReportCsv(currentYear);
-                        File.WriteAllText(sfd.FileName, csvContent, new UTF8Encoding(true));
+                        string excelContent = RevenueService.Instance.GenerateRevenueOnlyExcelHtml(currentYear);
+                        File.WriteAllText(sfd.FileName, excelContent, new UTF8Encoding(true));
 
                         DialogResult dr = MessageBox.Show(
                             $"Xuất báo cáo tổng quan thành công từ Database!\n\nĐường dẫn: {sfd.FileName}\n\nBạn có muốn mở tệp ngay bây giờ không?",

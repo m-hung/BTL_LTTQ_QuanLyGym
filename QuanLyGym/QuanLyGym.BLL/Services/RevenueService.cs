@@ -417,6 +417,78 @@ namespace QuanLyGym.BLL.Services
             return sb.ToString();
         }
 
+        public string GenerateRevenueReportExcelHtml(int year)
+        {
+            string E(string? value) => System.Net.WebUtility.HtmlEncode(value ?? "");
+            var summary = GetRevenueSummary(year);
+            var monthly = GetMonthlyRevenue(year);
+            var branches = GetRevenueByBranch();
+            var expiring = GetExpiringMemberships(15);
+            var packages = GetPackageDistribution();
+            var newMembers = GetNewMembersByBranchAndMonth(year);
+            var sb = new StringBuilder();
+
+            sb.AppendLine("<!DOCTYPE html><html><head><meta charset='utf-8'><style>");
+            sb.AppendLine("body{font-family:Segoe UI,Arial;color:#202124;font-size:10pt}h1{color:#17365D;font-size:20pt;margin:0 0 4px}h2{background:#1F4E78;color:#fff;padding:8px;font-size:12pt;margin:18px 0 0}table{border-collapse:collapse;width:100%;margin-bottom:12px}th{background:#D9EAF7;color:#17365D;font-weight:bold;border:1px solid #9FBAD0;padding:6px;text-align:left}td{border:1px solid #D0D7DE;padding:6px}tr:nth-child(even){background:#F6F9FC}.number{text-align:right}.money{color:#087F23;font-weight:bold;text-align:right}.meta{color:#666;font-style:italic}.kpi td{background:#EEF5FB;font-weight:bold}.total td{background:#E2F0D9;font-weight:bold}</style></head><body>");
+            sb.AppendLine($"<h1>BÁO CÁO TỔNG QUAN HỆ THỐNG GYMFIT</h1><div class='meta'>Năm báo cáo: {year} · Xuất lúc: {DateTime.Now:dd/MM/yyyy HH:mm}</div>");
+            sb.AppendLine("<h2>1. Chỉ số doanh thu và quy mô</h2><table class='kpi'><tr><th>Chỉ số</th><th>Giá trị</th></tr>");
+            sb.AppendLine($"<tr><td>Tổng doanh thu năm {year}</td><td class='money'>{summary.TotalRevenue:N0} VNĐ</td></tr><tr><td>Tổng hội viên</td><td class='number'>{summary.TotalMembers:N0}</td></tr><tr><td>Hội viên đang hoạt động</td><td class='number'>{summary.ActiveMembers:N0}</td></tr><tr><td>Chi nhánh</td><td class='number'>{summary.TotalBranches:N0} ({summary.ActiveBranches} đang mở)</td></tr><tr><td>Nhân sự</td><td class='number'>{summary.TotalStaff:N0}</td></tr></table>");
+
+            sb.AppendLine($"<h2>2. Doanh thu theo tháng năm {year}</h2><table><tr><th>Tháng</th><th>Doanh thu (VNĐ)</th><th>Doanh thu (triệu VNĐ)</th></tr>");
+            foreach (var item in monthly) sb.AppendLine($"<tr><td>{E(item.Label)}</td><td class='money'>{item.Revenue:N0}</td><td class='number'>{item.RevenueInMillions:N2}</td></tr>");
+            sb.AppendLine($"<tr class='total'><td>Tổng cộng</td><td class='money'>{monthly.Sum(x => x.Revenue):N0}</td><td class='number'>{monthly.Sum(x => x.RevenueInMillions):N2}</td></tr></table>");
+
+            sb.AppendLine("<h2>3. Doanh thu theo chi nhánh</h2><table><tr><th>Mã CN</th><th>Chi nhánh</th><th>Hội viên</th><th>Nhân sự</th><th>Doanh thu (VNĐ)</th><th>Doanh thu (triệu VNĐ)</th></tr>");
+            foreach (var item in branches) sb.AppendLine($"<tr><td>CN-{item.BranchId:D2}</td><td>{E(item.BranchName)}</td><td class='number'>{item.MemberCount}</td><td class='number'>{item.StaffCount}</td><td class='money'>{item.Revenue:N0}</td><td class='number'>{item.RevenueInMillions:N2}</td></tr>");
+            sb.AppendLine("</table>");
+
+            sb.AppendLine("<h2>4. Phân bổ gói tập</h2><table><tr><th>Gói tập</th><th>Số hội viên</th><th>Tỷ trọng</th><th>Doanh thu</th></tr>");
+            foreach (var item in packages) sb.AppendLine($"<tr><td>{E(item.PackageName)}</td><td class='number'>{item.MemberCount}</td><td class='number'>{item.Percentage:N1}%</td><td class='money'>{item.Revenue:N0}</td></tr>");
+            sb.AppendLine("</table>");
+
+            sb.AppendLine("<h2>5. Hội viên mới theo chi nhánh và tháng</h2><table><tr><th>Tháng</th><th>Chi nhánh</th><th>Số hội viên mới</th></tr>");
+            foreach (var item in newMembers) sb.AppendLine($"<tr><td>{E(item.Label)}</td><td>{E(item.BranchName)}</td><td class='number'>{item.Count}</td></tr>");
+            sb.AppendLine("</table>");
+
+            sb.AppendLine("<h2>6. Hội viên sắp hết hạn (15 ngày tới)</h2><table><tr><th>Hội viên</th><th>Chi nhánh</th><th>Gói tập</th><th>Ngày hết hạn</th><th>Còn lại</th></tr>");
+            foreach (var item in expiring) sb.AppendLine($"<tr><td>{E(item.MemberName)}</td><td>{E(item.BranchName)}</td><td>{E(item.PackageName)}</td><td>{item.EndDate:dd/MM/yyyy}</td><td class='number'>{item.DaysRemaining} ngày</td></tr>");
+            if (expiring.Count == 0) sb.AppendLine("<tr><td colspan='5'>Không có hội viên sắp hết hạn.</td></tr>");
+            sb.AppendLine("</table></body></html>");
+            return sb.ToString();
+        }
+
+        public string GenerateRevenueOnlyExcelHtml(int year)
+        {
+            string E(string? value) => System.Net.WebUtility.HtmlEncode(value ?? "");
+            var summary = GetRevenueSummary(year);
+            var monthly = GetMonthlyRevenue(year);
+            var branches = GetRevenueByBranch();
+            var packages = GetPackageDistribution();
+            var sb = new StringBuilder();
+            sb.AppendLine("<!DOCTYPE html><html><head><meta charset='utf-8'><style>");
+            sb.AppendLine("body{font-family:Calibri,Arial;color:#1F2937;font-size:11pt;margin:24px auto;width:90%} .company{font-size:11pt;font-weight:bold;color:#17365D}.address{color:#4B5563}.title{text-align:center;color:#0F766E;font-size:22pt;font-weight:bold;padding:18px 0 6px}.period{text-align:center;font-weight:bold;color:#374151;padding-bottom:18px}.cards{width:100%;margin-bottom:20px}.cards td{background:#E2F0D9;border:1px solid #A9D18E;text-align:center;padding:10px;font-weight:bold}.cards .value{font-size:16pt;color:#087F23}.section{background:#1F4E78;color:white;font-size:13pt;font-weight:bold;text-align:center;padding:8px;margin-top:18px}table{border-collapse:collapse;width:100%;margin-bottom:14px}th{background:#D9EAD3;color:#17365D;border:1px solid #9BBB89;padding:8px;text-align:center;font-weight:bold}td{border:1px solid #C9D6C3;padding:7px;text-align:center}tr:nth-child(even){background:#F6FAF4}.number{text-align:center}.money{color:#087F23;font-weight:bold;text-align:center}.total td{background:#FCE4D6;font-weight:bold;color:#C00000}.note{color:#6B7280;font-size:9pt;margin-top:18px;text-align:center}</style></head><body>");
+            sb.AppendLine("<div class='company'>GYMFIT</div><div class='address'>Hệ thống quản lý phòng tập</div>");
+            sb.AppendLine($"<div class='title'>BÁO CÁO TỔNG HỢP DOANH THU</div><div class='period'>KỲ BÁO CÁO: NĂM {year}</div>");
+            sb.AppendLine("<table class='cards'><tr><td>TỔNG DOANH THU</td><td>SỐ THÁNG CÓ DOANH THU</td><td>SỐ CHI NHÁNH</td></tr>");
+            sb.AppendLine($"<tr><td class='value'>{summary.TotalRevenue:N0} VNĐ</td><td class='value'>{monthly.Count(x => x.Revenue > 0)}</td><td class='value'>{branches.Count}</td></tr></table>");
+            sb.AppendLine("<div class='section'>1. DOANH THU THEO THÁNG</div><table><tr><th>Tháng</th><th>Doanh thu (VNĐ)</th><th>Doanh thu (triệu VNĐ)</th></tr>");
+            foreach (var item in monthly) sb.AppendLine($"<tr><td>{E(item.Label)}</td><td class='money'>{item.Revenue:N0}</td><td class='number'>{item.RevenueInMillions:N2}</td></tr>");
+            sb.AppendLine($"<tr class='total'><td>TỔNG CỘNG</td><td class='money'>{monthly.Sum(x => x.Revenue):N0}</td><td class='number'>{monthly.Sum(x => x.RevenueInMillions):N2}</td></tr></table>");
+            sb.AppendLine("<div class='section'>2. DOANH THU THEO CHI NHÁNH</div><table><tr><th>Mã chi nhánh</th><th>Chi nhánh</th><th>Doanh thu (VNĐ)</th><th>Doanh thu (triệu VNĐ)</th></tr>");
+            foreach (var item in branches) sb.AppendLine($"<tr><td>CN-{item.BranchId:D2}</td><td>{E(item.BranchName)}</td><td class='money'>{item.Revenue:N0}</td><td class='number'>{item.RevenueInMillions:N2}</td></tr>");
+            sb.AppendLine($"<tr class='total'><td colspan='2'>TỔNG CỘNG</td><td class='money'>{branches.Sum(x => x.Revenue):N0}</td><td class='number'>{branches.Sum(x => x.RevenueInMillions):N2}</td></tr></table>");
+            sb.AppendLine("<div class='section'>3. DOANH THU THEO GÓI TẬP</div><table><tr><th>Gói tập</th><th>Doanh thu (VNĐ)</th><th>Tỷ trọng doanh thu</th></tr>");
+            decimal packageTotal = packages.Sum(x => x.Revenue);
+            foreach (var item in packages.Where(x => x.Revenue > 0))
+            {
+                double share = packageTotal > 0 ? (double)(item.Revenue / packageTotal * 100m) : 0;
+                sb.AppendLine($"<tr><td>{E(item.PackageName)}</td><td class='money'>{item.Revenue:N0}</td><td class='number'>{share:N1}%</td></tr>");
+            }
+            sb.AppendLine($"<tr class='total'><td>TỔNG CỘNG</td><td class='money'>{packageTotal:N0}</td><td class='number'>100.0%</td></tr></table>");
+            sb.AppendLine("<div class='note'>Báo cáo được tổng hợp trực tiếp từ dữ liệu giao dịch trong cơ sở dữ liệu.</div></body></html>");
+            return sb.ToString();
+        }
+
         /// <summary>
         /// Lấy danh sách lịch đặt tập với PT gần nhất từ Database (bảng Schedules).
         /// </summary>
