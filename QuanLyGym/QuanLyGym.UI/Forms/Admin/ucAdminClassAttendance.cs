@@ -430,7 +430,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 MultiSelect = false,
                 RowHeadersVisible = false,
                 AutoGenerateColumns = false,
-                RowTemplate = { Height = 64 }
+                RowTemplate = { Height = 76 }
             };
 
             _grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
@@ -469,6 +469,7 @@ namespace QuanLyGym.UI.Forms.Admin
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colAttendance", HeaderText = "ĐIỂM DANH (1-CLICK)", Width = 248 });
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colActions", HeaderText = "XÓA", Width = 68 });
 
+            _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "colDetails", HeaderText = "HỒ SƠ", Width = 88 });
             _grid.CellPainting += Grid_CellPainting;
             _grid.CellMouseClick += Grid_CellMouseClick;
             _grid.CellMouseMove += Grid_CellMouseMove;
@@ -559,7 +560,7 @@ namespace QuanLyGym.UI.Forms.Admin
             _grid.Rows.Clear();
             foreach (var item in list)
             {
-                int idx = _grid.Rows.Add(item.RegCode, item.MemberName, item.ClassName, item.PTName, item.EnrollmentDateDisplay, item.StatusDisplay, "", "");
+                int idx = _grid.Rows.Add(item.RegCode, item.MemberName, item.ClassName, item.PTName, item.EnrollmentDateDisplay, item.StatusDisplay, "", "", "");
                 _grid.Rows[idx].Tag = item;
             }
         }
@@ -619,17 +620,20 @@ namespace QuanLyGym.UI.Forms.Admin
 
             if (e.ColumnIndex == _grid.Columns["colClass"].Index)
             {
-                var r1 = new Rectangle(e.CellBounds.X + 8, e.CellBounds.Y + 11, e.CellBounds.Width - 16, 20);
-                var r2 = new Rectangle(e.CellBounds.X + 8, e.CellBounds.Y + 33, e.CellBounds.Width - 16, 18);
+                var r1 = new Rectangle(e.CellBounds.X + 8, e.CellBounds.Y + 7, e.CellBounds.Width - 16, 20);
+                var r2 = new Rectangle(e.CellBounds.X + 8, e.CellBounds.Y + 29, e.CellBounds.Width - 16, 18);
+                var r3 = new Rectangle(e.CellBounds.X + 8, e.CellBounds.Y + 50, e.CellBounds.Width - 16, 18);
 
                 using var fCls = new Font("Segoe UI", 8.8F, FontStyle.Bold);
                 using var fSch = new Font("Segoe UI", 7.8F);
                 using var bCls = new SolidBrush(Blue);
                 using var bSch = new SolidBrush(MutedColor);
+                using var bBranch = new SolidBrush(Cyan);
                 var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
 
                 e.Graphics.DrawString(item.ClassName, fCls, bCls, r1, sf);
                 e.Graphics.DrawString(item.ScheduleDisplay, fSch, bSch, r2, sf);
+                e.Graphics.DrawString($"Chi nhánh: {item.BranchName}", fSch, bBranch, r3, sf);
                 e.Handled = true;
                 return;
             }
@@ -723,6 +727,21 @@ namespace QuanLyGym.UI.Forms.Admin
                 return;
             }
 
+            if (e.ColumnIndex == _grid.Columns["colDetails"].Index)
+            {
+                var rect = GetDetailsRect(e.CellBounds);
+                using (var b = new SolidBrush(Color.FromArgb(25, 45, 70))) e.Graphics.FillRectangle(b, rect);
+                using (var p = new Pen(Blue, 1f)) e.Graphics.DrawRectangle(p, rect);
+                using (var f = new Font("Segoe UI", 7.8F, FontStyle.Bold))
+                using (var b = new SolidBrush(Color.FromArgb(147, 197, 253)))
+                {
+                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    e.Graphics.DrawString("Chi tiết", f, b, rect, sf);
+                }
+                e.Handled = true;
+                return;
+            }
+
             if (e.ColumnIndex == _grid.Columns["colActions"].Index)
             {
                 var delRect = GetDeleteRect(e.CellBounds);
@@ -784,7 +803,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
         private void Grid_CellMouseMove(object? sender, DataGridViewCellMouseEventArgs e)
         {
-            if (e.RowIndex >= 0 && (e.ColumnIndex == _grid.Columns["colAttendance"].Index || e.ColumnIndex == _grid.Columns["colActions"].Index))
+            if (e.RowIndex >= 0 && (e.ColumnIndex == _grid.Columns["colAttendance"].Index || e.ColumnIndex == _grid.Columns["colActions"].Index || e.ColumnIndex == _grid.Columns["colDetails"].Index))
                 _grid.Cursor = Cursors.Hand;
             else
                 _grid.Cursor = Cursors.Default;
@@ -821,6 +840,12 @@ namespace QuanLyGym.UI.Forms.Admin
                     }
                 }
             }
+            else if (e.ColumnIndex == _grid.Columns["colDetails"].Index)
+            {
+                var cellRect = _grid.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, false);
+                var clickPt = new Point(cellRect.X + e.X, cellRect.Y + e.Y);
+                if (GetDetailsRect(cellRect).Contains(clickPt)) ShowMemberDetails(item);
+            }
             else if (e.ColumnIndex == _grid.Columns["colActions"].Index)
             {
                 var cellRect = _grid.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, false);
@@ -848,6 +873,92 @@ namespace QuanLyGym.UI.Forms.Admin
                 }
             }
         }
+
+        private static Rectangle GetDetailsRect(Rectangle cellBounds)
+        {
+            const int width = 68;
+            const int height = 28;
+            return new Rectangle(cellBounds.X + (cellBounds.Width - width) / 2,
+                cellBounds.Y + (cellBounds.Height - height) / 2, width, height);
+        }
+
+        private void ShowMemberDetails(ClassRegistrationDto item)
+        {
+            using var dialog = new Form
+            {
+                Text = "Thông tin hội viên đăng ký lớp",
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                StartPosition = FormStartPosition.CenterParent,
+                ClientSize = new Size(470, 430),
+                BackColor = CardBg,
+                ForeColor = TextColor,
+                MinimizeBox = false,
+                MaximizeBox = false,
+                ShowInTaskbar = false
+            };
+
+            var title = new Label
+            {
+                Text = item.MemberName,
+                Font = new Font("Segoe UI", 14F, FontStyle.Bold),
+                ForeColor = TextColor,
+                Dock = DockStyle.Top,
+                Height = 48,
+                Padding = new Padding(18, 12, 0, 0)
+            };
+            dialog.Controls.Add(title);
+
+            var details = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 10,
+                Padding = new Padding(18, 4, 18, 8),
+                BackColor = CardBg
+            };
+            details.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+            details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            string birthDate = item.MemberDateOfBirth.HasValue && item.MemberDateOfBirth.Value.Year > 1900
+                ? item.MemberDateOfBirth.Value.ToString("dd/MM/yyyy") : "Chưa cập nhật";
+            string[][] rows =
+            {
+                new[] { "Mã hội viên", $"#{item.MemberID}" },
+                new[] { "Số điện thoại", EmptyAsDash(item.MemberPhone) },
+                new[] { "Email", EmptyAsDash(item.MemberEmail) },
+                new[] { "Giới tính", EmptyAsDash(item.MemberGender) },
+                new[] { "Ngày sinh", birthDate },
+                new[] { "Địa chỉ", EmptyAsDash(item.MemberAddress) },
+                new[] { "Chi nhánh hội viên", EmptyAsDash(item.MemberBranchName) },
+                new[] { "Lớp đăng ký", $"{item.ClassName} · {item.EnrollmentDateDisplay}" },
+                new[] { "Chi nhánh lớp", EmptyAsDash(item.BranchName) },
+                new[] { "Phòng tập", EmptyAsDash(item.RoomName) }
+            };
+            for (int i = 0; i < rows.Length; i++)
+            {
+                details.RowStyles.Add(new RowStyle(SizeType.Percent, 10F));
+                details.Controls.Add(new Label { Text = rows[i][0], ForeColor = MutedColor, Font = new Font("Segoe UI", 9F), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, i);
+                details.Controls.Add(new Label { Text = rows[i][1], ForeColor = TextColor, Font = new Font("Segoe UI", 9F), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true }, 1, i);
+            }
+            dialog.Controls.Add(details);
+
+            var close = new Button
+            {
+                Text = "Đóng",
+                DialogResult = DialogResult.Cancel,
+                BackColor = Color.FromArgb(39, 39, 46),
+                ForeColor = TextColor,
+                FlatStyle = FlatStyle.Flat,
+                Size = new Size(88, 34),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
+                Location = new Point(dialog.ClientSize.Width - 106, dialog.ClientSize.Height - 46)
+            };
+            close.FlatAppearance.BorderColor = BorderColor;
+            dialog.Controls.Add(close);
+            dialog.CancelButton = close;
+            dialog.ShowDialog(FindForm());
+        }
+
+        private static string EmptyAsDash(string? value) => string.IsNullOrWhiteSpace(value) ? "Chưa cập nhật" : value;
 
         private void OpenRegisterModal()
         {

@@ -5,6 +5,8 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
+using Microsoft.EntityFrameworkCore;
+using QuanLyGym.DAL;
 
 namespace QuanLyGym.UI.Forms.Admin
 {
@@ -109,8 +111,16 @@ namespace QuanLyGym.UI.Forms.Admin
 
         public ucAdminMember()
         {
-            InitializeData();
+            InitializeDataFromDatabase();
             BuildUI();
+            RefreshDataGrid();
+            RefreshKpis();
+        }
+
+        public void ReloadFromDatabase()
+        {
+            _members.Clear();
+            InitializeDataFromDatabase();
             RefreshDataGrid();
             RefreshKpis();
         }
@@ -118,6 +128,90 @@ namespace QuanLyGym.UI.Forms.Admin
         // =====================================================================
         // KHỞI TẠO DỮ LIỆU BAN ĐẦU
         // =====================================================================
+        private void InitializeDataFromDatabase()
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                List<QuanLyGym.DAL.Entities.Member> members;
+                try
+                {
+                    members = db.Members.AsNoTracking().Include(m => m.Branch).ToList();
+                }
+                catch (Exception memberBranchEx)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[ucAdminMember.InitializeDataFromDatabase] Branch relation unavailable: {memberBranchEx.Message}");
+                    members = db.Members.AsNoTracking().ToList();
+                }
+                var memberships = new List<QuanLyGym.DAL.Entities.Membership>();
+                try
+                {
+                    memberships = db.Memberships.AsNoTracking()
+                        .Include(m => m.Package)
+                        .Include(m => m.Branch)
+                        .ToList()
+                        .OrderByDescending(m => string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                        .ThenByDescending(m => m.RegisterDate)
+                        .ThenByDescending(m => m.EndDate)
+                        .ToList();
+                }
+                catch (Exception membershipEx)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[ucAdminMember.InitializeDataFromDatabase] Membership data unavailable: {membershipEx.Message}");
+                }
+                var checkIns = new Dictionary<int, (int Count, DateTime Last)>();
+                try
+                {
+                    checkIns = db.CheckIns.AsNoTracking()
+                        .GroupBy(c => c.MemberID)
+                        .Select(g => new { MemberID = g.Key, Count = g.Count(), Last = g.Max(c => c.CheckInTime) })
+                        .ToDictionary(x => x.MemberID, x => (x.Count, x.Last));
+                }
+                catch (Exception checkInEx)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[ucAdminMember.InitializeDataFromDatabase] CheckIn data unavailable: {checkInEx.Message}");
+                }
+
+                foreach (var member in members)
+                {
+                    var membership = memberships.FirstOrDefault(m => m.MemberID == member.MemberID);
+                    var branch = membership?.Branch ?? member.Branch;
+                    var packageName = membership?.Package?.PackageName ?? "Chưa đăng ký gói";
+                    var tier = packageName.IndexOf("platinum", StringComparison.OrdinalIgnoreCase) >= 0 ? "Platinum"
+                        : packageName.IndexOf("diamond", StringComparison.OrdinalIgnoreCase) >= 0 ? "VIP Diamond"
+                        : packageName.IndexOf("gold", StringComparison.OrdinalIgnoreCase) >= 0 ? "Gold"
+                        : packageName.IndexOf("silver", StringComparison.OrdinalIgnoreCase) >= 0 ? "Silver" : "Classic";
+                    checkIns.TryGetValue(member.MemberID, out var visit);
+
+                    _members.Add(new MemberItem
+                    {
+                        Id = member.MemberID,
+                        Code = $"HV-{member.MemberID:D3}",
+                        FullName = member.FullName,
+                        Gender = member.Gender,
+                        DateOfBirth = member.DateOfBirth,
+                        Phone = member.Phone,
+                        Email = member.Email,
+                        Address = member.Address,
+                        BranchName = branch?.BranchName ?? "Chưa phân chi nhánh",
+                        Tier = tier,
+                        PackageName = packageName,
+                        RegisterDate = membership?.RegisterDate ?? member.CreatedAt,
+                        StartDate = membership?.StartDate ?? member.CreatedAt,
+                        EndDate = membership?.EndDate ?? DateTime.MinValue,
+                        PaidAmount = membership != null ? (membership.PriceAtPurchase > 0 ? membership.PriceAtPurchase : membership.Price) : 0,
+                        TotalCheckIns = visit.Count,
+                        LastCheckIn = visit.Last == default ? null : visit.Last,
+                        _isSuspended = membership != null && !string.Equals(membership.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ucAdminMember.InitializeDataFromDatabase] Error: {ex.Message}");
+            }
+        }
+
         private void InitializeData()
         {
             // 1. Hội viên VIP Diamond

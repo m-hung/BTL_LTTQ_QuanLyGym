@@ -72,17 +72,7 @@ namespace QuanLyGym.BLL.Services
             catch (Exception ex)
             {
                 Console.WriteLine($"[RevenueService.GetRevenueSummary] Error: {ex.Message}");
-                // Fallback nếu DB lỗi kết nối
-                return new RevenueSummaryDto
-                {
-                    TotalRevenue = 24600000m,
-                    TotalMembers = 10,
-                    ActiveMembers = 10,
-                    TotalBranches = 3,
-                    ActiveBranches = 3,
-                    TotalStaff = 14,
-                    StaffRoleSummary = "5 PT, 3 Thu ngân, 3 Bảo vệ, 3 Tạp vụ"
-                };
+                return new RevenueSummaryDto();
             }
         }
 
@@ -125,28 +115,6 @@ namespace QuanLyGym.BLL.Services
                     }
                 }
 
-                // Nếu trong DB chưa có đủ các tháng hoặc năm khác, giữ dữ liệu tối thiểu
-                if (result.All(r => r.Revenue == 0))
-                {
-                    // Lấy tất cả records không phân biệt năm để luôn có dữ liệu hiển thị trực quan
-                    var allMemberships = db.Memberships
-                        .AsNoTracking()
-                        .Select(m => new
-                        {
-                            Month = m.RegisterDate.Month,
-                            Amount = m.PriceAtPurchase > 0 ? m.PriceAtPurchase : m.Price
-                        })
-                        .ToList();
-
-                    foreach (var group in allMemberships.GroupBy(x => x.Month))
-                    {
-                        var item = result.FirstOrDefault(r => r.Month == group.Key);
-                        if (item != null)
-                        {
-                            item.Revenue = group.Sum(x => x.Amount);
-                        }
-                    }
-                }
             }
             catch (Exception ex)
             {
@@ -189,12 +157,6 @@ namespace QuanLyGym.BLL.Services
                 var list = query
                     .Where(m => m.RegisterDate.Year == targetYear || m.CreatedAt.Year == targetYear)
                     .ToList();
-
-                // Nếu năm chỉ định chưa có dữ liệu, lấy toàn bộ dữ liệu của chi nhánh
-                if (list.Count == 0)
-                {
-                    list = query.ToList();
-                }
 
                 foreach (var group in list.GroupBy(m => m.RegisterDate.Year == targetYear ? m.RegisterDate.Month : (m.CreatedAt.Year == targetYear ? m.CreatedAt.Month : m.RegisterDate.Month)))
                 {
@@ -318,16 +280,6 @@ namespace QuanLyGym.BLL.Services
                     .Select(m => m.CreatedAt.Month)
                     .ToList();
 
-                if (members.Count == 0)
-                {
-                    // Fallback theo ngày đăng ký thẻ membership
-                    members = db.Memberships
-                        .AsNoTracking()
-                        .Where(m => m.RegisterDate.Year == year)
-                        .Select(m => m.RegisterDate.Month)
-                        .ToList();
-                }
-
                 foreach (var group in members.GroupBy(m => m))
                 {
                     var item = result.FirstOrDefault(r => r.Month == group.Key);
@@ -348,6 +300,31 @@ namespace QuanLyGym.BLL.Services
         /// <summary>
         /// Lấy danh sách hội viên sắp hết hạn thẻ tập (trong vòng N ngày tới).
         /// </summary>
+        public List<BranchMonthlyNewMembersDto> GetNewMembersByBranchAndMonth(int year)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var members = db.Members.AsNoTracking().Include(m => m.Branch)
+                    .Where(m => m.CreatedAt.Year == year)
+                    .Select(m => new { Month = m.CreatedAt.Month, BranchName = m.Branch != null ? m.Branch.BranchName : "Chưa phân chi nhánh" })
+                    .ToList();
+                return members.GroupBy(x => new { x.Month, x.BranchName })
+                    .Select(g => new BranchMonthlyNewMembersDto
+                    {
+                        Month = g.Key.Month,
+                        Label = $"T{g.Key.Month}",
+                        BranchName = g.Key.BranchName.Replace("QuanLyGym ", "").Replace("GymFit ", ""),
+                        Count = g.Count()
+                    }).OrderBy(x => x.Month).ThenBy(x => x.BranchName).ToList();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[RevenueService.GetNewMembersByBranchAndMonth] Error: {ex.Message}");
+                return new List<BranchMonthlyNewMembersDto>();
+            }
+        }
+
         public List<ExpiringMembershipDto> GetExpiringMemberships(int withinDays = 30)
         {
             try
@@ -362,7 +339,7 @@ namespace QuanLyGym.BLL.Services
                     .Include(m => m.Member)
                     .Include(m => m.Branch)
                     .Include(m => m.Package)
-                    .Where(m => m.EndDate >= today.AddDays(-15) && m.EndDate <= threshold && m.Status == "Active")
+                .Where(m => m.EndDate >= today && m.EndDate <= threshold && m.Status == "Active")
                     .OrderBy(m => m.EndDate)
                     .Take(15)
                     .Select(m => new ExpiringMembershipDto
@@ -374,27 +351,6 @@ namespace QuanLyGym.BLL.Services
                         DaysRemaining = (int)Math.Max(0, (m.EndDate.Date - today).TotalDays)
                     })
                     .ToList();
-
-                if (list.Count == 0)
-                {
-                    // Lấy các thẻ gần hết hạn nhất trong hệ thống
-                    list = db.Memberships
-                        .AsNoTracking()
-                        .Include(m => m.Member)
-                        .Include(m => m.Branch)
-                        .Include(m => m.Package)
-                        .OrderBy(m => m.EndDate)
-                        .Take(5)
-                        .Select(m => new ExpiringMembershipDto
-                        {
-                            MemberName = m.Member != null ? m.Member.FullName : "Hội viên",
-                            BranchName = m.Branch != null ? m.Branch.BranchName.Replace("QuanLyGym ", "").Replace("GymFit ", "") : "Cơ sở",
-                            PackageName = m.Package != null ? m.Package.PackageName : "Gói tập",
-                            EndDate = m.EndDate,
-                            DaysRemaining = (int)Math.Max(0, (m.EndDate.Date - today).TotalDays)
-                        })
-                        .ToList();
-                }
 
                 return list;
             }
@@ -472,6 +428,9 @@ namespace QuanLyGym.BLL.Services
                 return db.Schedules.AsNoTracking()
                     .Include(s => s.Member)
                     .Include(s => s.PT)
+                    .Include(s => s.Branch)
+                    .Include(s => s.Room)
+                        .ThenInclude(r => r.Branch)
                     .OrderByDescending(s => s.TrainingDate)
                     .ThenByDescending(s => s.StartTime)
                     .Take(count)
@@ -480,6 +439,9 @@ namespace QuanLyGym.BLL.Services
                         ScheduleId = s.ScheduleID,
                         MemberName = s.Member != null ? s.Member.FullName : "Hội viên",
                         PTName = s.PT != null ? s.PT.FullName : "HLV",
+                        BranchName = s.Branch != null
+                            ? s.Branch.BranchName.Replace("QuanLyGym ", "").Replace("GymFit ", "")
+                            : (s.Room != null && s.Room.Branch != null ? s.Room.Branch.BranchName.Replace("QuanLyGym ", "").Replace("GymFit ", "") : "Chưa phân chi nhánh"),
                         TrainingDate = s.TrainingDate,
                         StartTime = s.StartTime,
                         EndTime = s.EndTime,
@@ -502,31 +464,32 @@ namespace QuanLyGym.BLL.Services
             try
             {
                 using var db = new AppDbContext();
-                string[] paymentMethods = { "Tiền mặt", "Chuyển khoản", "VNPay", "Tiền mặt", "VNPay" };
-
                 var list = db.Memberships.AsNoTracking()
                     .Include(m => m.Member)
+                        .ThenInclude(member => member!.Branch)
                     .Include(m => m.Package)
+                    .Include(m => m.Branch)
                     .OrderByDescending(m => m.RegisterDate)
                     .ThenByDescending(m => m.MembershipID)
                     .Take(count)
                     .ToList();
 
                 var result = new List<RecentTransactionDto>();
-                int idx = 0;
                 foreach (var m in list)
                 {
                     result.Add(new RecentTransactionDto
                     {
                         MembershipId = m.MembershipID,
+                        BranchName = m.Branch != null
+                            ? m.Branch.BranchName.Replace("QuanLyGym ", "").Replace("GymFit ", "")
+                            : (m.Member != null && m.Member.Branch != null ? m.Member.Branch.BranchName.Replace("QuanLyGym ", "").Replace("GymFit ", "") : "Chưa phân chi nhánh"),
                         CustomerName = m.Member != null ? m.Member.FullName : "Khách hàng",
                         PackageName = m.Package != null ? m.Package.PackageName : "Gói tập Gym",
                         PurchaseDate = m.RegisterDate != default ? m.RegisterDate : m.CreatedAt,
-                        PaymentMethod = paymentMethods[idx % paymentMethods.Length],
+                        PaymentMethod = "Chưa lưu trong CSDL",
                         Amount = m.PriceAtPurchase > 0 ? m.PriceAtPurchase : m.Price,
                         Status = m.Status == "Active" ? "Hoàn thành" : (m.Status == "Pending" ? "Chờ xác nhận" : "Đã kích hoạt")
                     });
-                    idx++;
                 }
                 return result;
             }
