@@ -22,6 +22,7 @@ namespace QuanLyGym.UI.Forms.PT
         private const int TabProfile = 6;
         private const int TabPlanReview = 7;
         private QuanLyGym.UI.Forms.Chat.TrainingPlansView? planReview;
+        private readonly Button btnMenuPlanReview = new Button();
 
         private static readonly Color SidebarMenuHoverBg = Color.FromArgb(26, 31, 44);      // #1A1F2C
         private static readonly Color SidebarMenuDownBg = Color.FromArgb(32, 39, 56);
@@ -75,17 +76,13 @@ namespace QuanLyGym.UI.Forms.PT
                 }
             };
             pnlTopHeader.Controls.Add(chatButton);
-            var planButton = new Button
-            {
-                Text = "Giáo án chờ duyệt", AutoSize = true, Height = chatButton.Height,
-                Location = new Point(chatButton.Left - 145, chatButton.Top),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right, FlatStyle = FlatStyle.Flat,
-                ForeColor = Color.White, BackColor = chatButton.BackColor
-            };
-            PTUITheme.StyleReviewButton(planButton);
-            planButton.Left = chatButton.Left - planButton.PreferredSize.Width - 12;
-            planButton.Click += (_, _) => SwitchTab(TabPlanReview);
-            pnlTopHeader.Controls.Add(planButton);
+            btnMenuPlanReview.Text = "Giáo Án Chờ Duyệt";
+            btnMenuPlanReview.TextAlign = ContentAlignment.MiddleLeft;
+            btnMenuPlanReview.Padding = new Padding(16, 0, 0, 0);
+            btnMenuPlanReview.FlatAppearance.BorderSize = 0;
+            btnMenuPlanReview.Cursor = Cursors.Hand;
+            btnMenuPlanReview.Click += (_, _) => SwitchTab(TabPlanReview);
+            pnlMenuContainer.Controls.Add(btnMenuPlanReview);
             this.DoubleBuffered = true;
             this.StartPosition = FormStartPosition.CenterScreen;
             this.MinimumSize = new Size(1100, 680);
@@ -206,6 +203,20 @@ namespace QuanLyGym.UI.Forms.PT
                 PTUITheme.DrawBadge(pe.Graphics, badgeText, badgeRect, bgBadge, Color.Black, badgeFont, 10);
             };
 
+            btnMenuPlanReview.Paint += (s, pe) =>
+            {
+                if (unreadReviewCount <= 0) return;
+
+                pe.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                string badgeText = unreadReviewCount > 99 ? "99+" : unreadReviewCount.ToString();
+                int badgeW = badgeText.Length > 2 ? 28 : 22;
+                Rectangle badgeRect = new Rectangle(btnMenuPlanReview.Width - badgeW - 10, (btnMenuPlanReview.Height - 20) / 2, badgeW, 20);
+
+                Color bgBadge = _currentTabIndex == TabPlanReview ? PTUITheme.PrimaryLime : Color.FromArgb(245, 158, 11);
+                using var badgeFont = new Font("Segoe UI", 8f, FontStyle.Bold);
+                PTUITheme.DrawBadge(pe.Graphics, badgeText, badgeRect, bgBadge, Color.Black, badgeFont, 10);
+            };
+
             // Nút Chuông Thông Báo
             btnNotificationBell.MouseEnter += (s, e) => { btnNotificationBell.BackColor = Color.FromArgb(36, 44, 62); btnNotificationBell.Invalidate(); };
             btnNotificationBell.MouseLeave += (s, e) => { btnNotificationBell.BackColor = Color.FromArgb(24, 28, 40); btnNotificationBell.Invalidate(); };
@@ -256,6 +267,7 @@ namespace QuanLyGym.UI.Forms.PT
             btnMenuMembers,
             btnMenuPhysical,
             btnMenuIncident,
+            btnMenuPlanReview,
             btnMenuProfile
         };
 
@@ -375,6 +387,7 @@ namespace QuanLyGym.UI.Forms.PT
                     if (planReview == null)
                     {
                         planReview = new QuanLyGym.UI.Forms.Chat.TrainingPlansView(true, _currentPTId) { Dock = DockStyle.Fill };
+                        planReview.PlanReviewed += async () => await RefreshReviewNotificationCountAsync();
                         pnlMainContainer.Controls.Add(planReview);
                     }
                     planReview.Show();
@@ -401,6 +414,7 @@ namespace QuanLyGym.UI.Forms.PT
             SetMenuButtonStyle(btnMenuMembers, _currentTabIndex == TabMembers);
             SetMenuButtonStyle(btnMenuPhysical, _currentTabIndex == TabPhysical);
             SetMenuButtonStyle(btnMenuIncident, _currentTabIndex == TabIncident);
+            SetMenuButtonStyle(btnMenuPlanReview, _currentTabIndex == TabPlanReview);
             SetMenuButtonStyle(btnMenuProfile, _currentTabIndex == TabProfile);
         }
 
@@ -634,6 +648,7 @@ namespace QuanLyGym.UI.Forms.PT
 
                     unreadReviewCount = await count;
                     btnNotificationBell.Invalidate();
+                    btnMenuPlanReview.Invalidate();
                     queue.Text = $"Mở giáo án chờ duyệt ({unreadReviewCount} chưa đọc)";
                     foreach (var notification in await inbox)
                     {

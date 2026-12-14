@@ -13,6 +13,7 @@ internal sealed class TrainingPlansView : UserControl
 {
     private readonly bool reviewing;
     private readonly TrainingPlanService service;
+    public event Action? PlanReviewed;
     private readonly int memberId;
     private readonly ListBox list = new() { Dock = DockStyle.Fill, DisplayMember = nameof(PlanView.Title) };
     private readonly ComboBox source = new() { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -446,6 +447,7 @@ internal sealed class TrainingPlansView : UserControl
         form.CancelButton = cancel;
         if (form.ShowDialog(this) != DialogResult.OK) return;
         service.Approve(plan, revisedContent, note.Text.Trim());
+        PlanReviewed?.Invoke();
         RefreshPlans();
     });
 

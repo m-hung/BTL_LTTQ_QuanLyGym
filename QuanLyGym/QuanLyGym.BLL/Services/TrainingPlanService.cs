@@ -97,7 +97,11 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
     public List<TrainerOption> Trainers()
     {
         using var db = new AppDbContext();
-        return EligibleTrainers(db).OrderBy(p => p.FullName).Select(p => new TrainerOption(p.PTID, p.FullName, p.AccountID)).ToList();
+        return EligibleTrainers(db)
+            .OrderByDescending(p => p.FullName.Contains("Nam"))
+            .ThenBy(p => p.FullName)
+            .Select(p => new TrainerOption(p.PTID, p.FullName, p.AccountID))
+            .ToList();
     }
 
     public void RequestReview(int id, int ptId)
@@ -150,6 +154,13 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
         plan.ReviewStatus = Approved;
         plan.ReviewedAt = DateTime.Now;
         plan.ReviewNote = note;
+        string expectedContent = $"{plan.Member!.FullName}: {plan.Title}";
+        if (expectedContent.Length > 500) expectedContent = expectedContent[..500];
+        var unreadNotifications = db.Notifications
+            .Where(n => n.AccountID == accountId && n.Title == ReviewNotificationTitle && !n.IsRead && n.Content == expectedContent)
+            .ToList();
+        foreach (var n in unreadNotifications)
+            n.IsRead = true;
         Notify(db, plan.Member!.AccountID, "Đã được PT duyệt", plan.Title + (note.Length == 0 ? "" : "\n" + note));
         db.SaveChanges();
     }

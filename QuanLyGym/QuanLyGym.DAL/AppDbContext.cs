@@ -76,7 +76,7 @@ namespace QuanLyGym.DAL
 
                 foreach (var server in candidateServers)
                 {
-                    string testConnStr = $@"Server={server};Database=QuanLyGymFullDB;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=2;";
+                    string testConnStr = $@"Server={server};Database=master;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=2;";
                     try
                     {
                         using var conn = new Microsoft.Data.SqlClient.SqlConnection(testConnStr);
