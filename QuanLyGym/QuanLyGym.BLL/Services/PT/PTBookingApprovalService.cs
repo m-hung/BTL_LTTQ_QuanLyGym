@@ -183,6 +183,7 @@ namespace QuanLyGym.BLL.Services.PT
 
             if (result.Success)
             {
+                NotifyMemberBookingDecision(scheduleId, true);
                 _store.NotifyChanged();
                 BookingsChanged?.Invoke();
             }
@@ -246,11 +247,46 @@ namespace QuanLyGym.BLL.Services.PT
 
             if (result.Success)
             {
+                NotifyMemberBookingDecision(scheduleId, false, cleanReason);
                 _store.NotifyChanged();
                 BookingsChanged?.Invoke();
             }
 
             return result;
+        }
+
+        private void NotifyMemberBookingDecision(int scheduleId, bool approved, string? reason = null)
+        {
+            try
+            {
+                if (!_store.IsDatabaseAvailable()) return;
+                using var db = _store.CreateDbContext();
+                var schedule = db.Schedules
+                    .Include(s => s.Member)
+                    .Include(s => s.PT)
+                    .AsNoTracking()
+                    .FirstOrDefault(s => s.ScheduleID == scheduleId);
+
+                if (schedule?.Member?.AccountID == null) return;
+
+                string ptName = schedule.PT?.FullName ?? "HLV";
+                string dateText = $"{schedule.TrainingDate:dd/MM/yyyy} ({schedule.StartTime:hh\\:mm} - {schedule.EndTime:hh\\:mm})";
+                string title = approved
+                    ? "Lịch Tập PT Đã Được Duyệt"
+                    : "Lịch Tập PT Đã Bị Từ Chối";
+                string content = approved
+                    ? $"HLV {ptName} đã xác nhận lịch tập của bạn vào {dateText}."
+                    : $"HLV {ptName} đã từ chối lịch tập vào {dateText}. Lý do: {reason}";
+
+                NotificationService.Instance.CreateNotification(
+                    schedule.Member.AccountID,
+                    title,
+                    content,
+                    "Reminder",
+                    "Member",
+                    schedule.Member.BranchID);
+            }
+            catch { }
         }
 
         private List<BookingRequestDto> LoadPendingFromSource(int ptId)

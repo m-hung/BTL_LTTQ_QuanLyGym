@@ -23,6 +23,9 @@ namespace QuanLyGym.DAL.Entities
         [StringLength(50)]
         public string NotificationType { get; set; } = "System"; // System, Reminder, Promotion, Maintenance
 
+        [StringLength(20)]
+        public string? TargetRole { get; set; } = "All"; // All, Member, PT, Admin
+
         public bool IsRead { get; set; } = false;
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;

@@ -69,6 +69,54 @@ namespace QuanLyGym.UI.Forms.Admin
             lblLogo.SizeChanged += (s, ev) => MakeCircular(lblLogo);
             lblAvatar.SizeChanged += (s, ev) => MakeCircular(lblAvatar);
 
+            var btnAdminBell = new Button
+            {
+                Text = "🔔 0",
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                ForeColor = Color.White,
+                BackColor = Color.FromArgb(39, 39, 42),
+                FlatStyle = FlatStyle.Flat,
+                Size = new Size(76, 34),
+                Cursor = Cursors.Hand,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Location = new Point(Math.Max(200, lblUserName.Left - 95), 14)
+            };
+            btnAdminBell.FlatAppearance.BorderColor = Color.FromArgb(63, 63, 70);
+            btnAdminBell.FlatAppearance.BorderSize = 1;
+
+            void refreshAdminBell()
+            {
+                try
+                {
+                    QuanLyGym.BLL.Services.NotificationService.Instance.EnsureAdminMaintenanceReminders();
+                    int unread = QuanLyGym.BLL.Services.NotificationService.Instance.GetUnreadCount(UserSession.AccountID, "Admin", null);
+                    btnAdminBell.Text = unread > 99 ? "🔔 99+" : $"🔔 {unread}";
+                    btnAdminBell.BackColor = unread > 0 ? Color.FromArgb(180, 83, 9) : Color.FromArgb(39, 39, 42);
+                }
+                catch { }
+            }
+
+            btnAdminBell.Click += (s, e) =>
+            {
+                using var center = new QuanLyGym.UI.Forms.Common.frmNotificationsCenter(
+                    UserSession.AccountID,
+                    "Admin",
+                    null,
+                    0,
+                    refreshAdminBell);
+                center.ShowDialog(this);
+                refreshAdminBell();
+            };
+
+            lblUserName.Parent?.Controls.Add(btnAdminBell);
+            btnAdminBell.BringToFront();
+            refreshAdminBell();
+
+            var adminNotiTimer = new System.Windows.Forms.Timer { Interval = 45000 };
+            adminNotiTimer.Tick += (s, e) => refreshAdminBell();
+            adminNotiTimer.Start();
+            this.FormClosed += (s, e) => { adminNotiTimer.Stop(); adminNotiTimer.Dispose(); };
+
             // Hiệu ứng hover cho nút Đăng xuất và Chuông thông báo
             btnLogout.MouseEnter += (s, ev) =>
             {

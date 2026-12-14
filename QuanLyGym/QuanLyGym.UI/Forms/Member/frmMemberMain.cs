@@ -504,11 +504,16 @@ namespace QuanLyGym.UI.Forms.Member
             btnBell.FlatAppearance.BorderSize = 0;
             btnBell.Click += (s, e) =>
             {
-                using var dlg = new frmMemberNotifications(RefreshNotificationBell);
+                using var dlg = new frmMemberNotifications(RefreshNotificationBell, NavigateToTabFromNotification);
                 dlg.ShowDialog(this);
                 RefreshNotificationBell();
             };
             RefreshNotificationBell();
+
+            var notiTimer = new System.Windows.Forms.Timer { Interval = 45000 };
+            notiTimer.Tick += (s, e) => RefreshNotificationBell();
+            notiTimer.Start();
+            this.FormClosed += (s, e) => { notiTimer.Stop(); notiTimer.Dispose(); };
 
             Button btnRefresh = new Button
             {
@@ -688,6 +693,14 @@ namespace QuanLyGym.UI.Forms.Member
             pnlContentContainer.ResumeLayout(true);
             view.PerformLayout();
             view.Invalidate(true);
+        }
+
+        private void NavigateToTabFromNotification(string tabKey)
+        {
+            if (!string.IsNullOrWhiteSpace(tabKey))
+            {
+                NavigateTo(tabKey);
+            }
         }
     }
 }

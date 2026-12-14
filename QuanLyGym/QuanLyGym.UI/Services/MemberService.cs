@@ -567,6 +567,20 @@ namespace QuanLyGym.UI.Services
                 };
                 db.Schedules.Add(schedule);
                 db.SaveChanges();
+                // Thông báo cho PT khi hội viên đặt lịch mới
+                var ptAccId = db.PTs.Where(p => p.PTID == ptId).Select(p => p.AccountID).FirstOrDefault();
+                if (ptAccId > 0)
+                {
+                    string memberName = GetCurrentMember()?.FullName ?? "Hội viên";
+                    QuanLyGym.BLL.Services.NotificationService.Instance.CreateNotification(
+                        ptAccId,
+                        "Yêu Cầu Đặt Lịch PT Mới",
+                        $"{memberName} đã đặt lịch tập vào {date:dd/MM/yyyy} ({start:hh\\:mm} - {end:hh\\:mm}). Vui lòng kiểm tra và xác nhận.",
+                        "Reminder",
+                        "PT",
+                        branchId);
+                }
+
                 message = "Gửi yêu cầu đặt lịch hẹn thành công!";
                 return true;
             }
@@ -630,6 +644,20 @@ namespace QuanLyGym.UI.Services
 
                 sched.Status = "Cancelled";
                 db.SaveChanges();
+
+                var ptAccId = db.PTs.Where(p => p.PTID == sched.PTID).Select(p => p.AccountID).FirstOrDefault();
+                if (ptAccId > 0)
+                {
+                    string memberName = GetCurrentMember()?.FullName ?? "Hội viên";
+                    QuanLyGym.BLL.Services.NotificationService.Instance.CreateNotification(
+                        ptAccId,
+                        "Hội Viên Đã Hủy Lịch Tập",
+                        $"{memberName} đã hủy lịch tập ngày {sched.TrainingDate:dd/MM/yyyy} ({sched.StartTime:hh\\:mm} - {sched.EndTime:hh\\:mm}).",
+                        "Reminder",
+                        "PT",
+                        GetCurrentMember()?.BranchID);
+                }
+
                 message = "Đã hủy lịch tập thành công!";
                 return true;
             }
@@ -1119,6 +1147,18 @@ namespace QuanLyGym.UI.Services
                 db.Memberships.Add(newMembership);
                 db.SaveChanges();
 
+                int accId = GetCurrentAccountId();
+                if (accId > 0)
+                {
+                    QuanLyGym.BLL.Services.NotificationService.Instance.CreateNotification(
+                        accId,
+                        "Gửi Yêu Cầu Gia Hạn / Nâng Cấp Gói Tập",
+                        $"Yêu cầu gói {pkg.PackageName} ({pkg.Price:N0} đ) đã được ghi nhận thành công.",
+                        "System",
+                        "Member",
+                        branchId);
+                }
+
                 message = $"Yêu cầu nâng cấp lên gói {pkg.PackageName} ({pkg.Price:N0} đ) đã được ghi nhận thành công trên hệ thống!\n\nLễ tân và Huấn luyện viên trưởng sẽ liên hệ với bạn trong vòng 15 phút.";
                 return true;
             }
@@ -1356,85 +1396,36 @@ namespace QuanLyGym.UI.Services
         // THÔNG BÁO (NOTIFICATIONS)
         // =========================================================================
 
-        public List<Notification> GetMyNotifications()
+        public List<QuanLyGym.BLL.Services.NotificationViewItem> GetMyNotifications()
         {
-            try
-            {
-                int accountId = GetCurrentAccountId();
-                if (accountId <= 0) return new List<Notification>();
-
-                int? branchId = GetCurrentMember()?.BranchID;
-
-                using var db = new AppDbContext();
-                return db.Notifications
-                    .Include(n => n.Branch)
-                    .Where(n =>
-                        n.AccountID == accountId ||
-                        (n.AccountID == null && (n.BranchID == null || (branchId.HasValue && n.BranchID == branchId.Value))))
-                    .OrderByDescending(n => n.CreatedAt)
-                    .ThenByDescending(n => n.NotificationID)
-                    .ToList();
-            }
-            catch
-            {
-                return new List<Notification>();
-            }
+            int accountId = GetCurrentAccountId();
+            if (accountId <= 0) return new List<QuanLyGym.BLL.Services.NotificationViewItem>();
+            int? branchId = GetCurrentMember()?.BranchID;
+            QuanLyGym.BLL.Services.NotificationService.Instance.EnsureMemberDailyReminders(CurrentMemberId, accountId, branchId);
+            return QuanLyGym.BLL.Services.NotificationService.Instance.GetNotifications(accountId, "Member", branchId);
         }
 
         public int GetUnreadNotificationCount()
         {
-            return GetMyNotifications().Count(n => !n.IsRead);
+            int accountId = GetCurrentAccountId();
+            if (accountId <= 0) return 0;
+            int? branchId = GetCurrentMember()?.BranchID;
+            QuanLyGym.BLL.Services.NotificationService.Instance.EnsureMemberDailyReminders(CurrentMemberId, accountId, branchId);
+            return QuanLyGym.BLL.Services.NotificationService.Instance.GetUnreadCount(accountId, "Member", branchId);
         }
 
         public bool MarkNotificationAsRead(int notificationId)
         {
-            try
-            {
-                int accountId = GetCurrentAccountId();
-                if (accountId <= 0) return false;
-
-                int? branchId = GetCurrentMember()?.BranchID;
-                using var db = new AppDbContext();
-                var noti = db.Notifications.FirstOrDefault(n =>
-                    n.NotificationID == notificationId &&
-                    (n.AccountID == accountId ||
-                     (n.AccountID == null && (n.BranchID == null || (branchId.HasValue && n.BranchID == branchId.Value)))));
-
-                if (noti == null || noti.IsRead) return false;
-                noti.IsRead = true;
-                db.SaveChanges();
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
+            int accountId = GetCurrentAccountId();
+            if (accountId <= 0) return false;
+            return QuanLyGym.BLL.Services.NotificationService.Instance.MarkAsRead(notificationId, accountId, "Member", GetCurrentMember()?.BranchID);
         }
 
         public int MarkAllNotificationsAsRead()
         {
-            try
-            {
-                int accountId = GetCurrentAccountId();
-                if (accountId <= 0) return 0;
-
-                int? branchId = GetCurrentMember()?.BranchID;
-                using var db = new AppDbContext();
-                var unread = db.Notifications
-                    .Where(n => !n.IsRead &&
-                        (n.AccountID == accountId ||
-                         (n.AccountID == null && (n.BranchID == null || (branchId.HasValue && n.BranchID == branchId.Value)))))
-                    .ToList();
-
-                if (unread.Count == 0) return 0;
-                foreach (var n in unread) n.IsRead = true;
-                db.SaveChanges();
-                return unread.Count;
-            }
-            catch
-            {
-                return 0;
-            }
+            int accountId = GetCurrentAccountId();
+            if (accountId <= 0) return 0;
+            return QuanLyGym.BLL.Services.NotificationService.Instance.MarkAllAsRead(accountId, "Member", GetCurrentMember()?.BranchID);
         }
 
         // =========================================================================
@@ -1577,6 +1568,13 @@ namespace QuanLyGym.UI.Services
                 });
                 db.SaveChanges();
 
+                string memberName = GetCurrentMember()?.FullName ?? "Hội viên";
+                QuanLyGym.BLL.Services.NotificationService.Instance.NotifyAdmins(
+                    $"Báo hỏng thiết bị mới: {eq.EquipmentName}",
+                    $"{memberName} vừa báo hỏng thiết bị {eq.EquipmentName} ({eq.EquipmentCode}). Nội dung: {cleanDesc}",
+                    "Maintenance",
+                    branchId);
+
                 message = $"Đã gửi báo hỏng cho thiết bị \"{eq.EquipmentName} ({eq.EquipmentCode})\" thành công!\nBan quản lý chi nhánh sẽ tiếp nhận và kiểm tra sớm nhất.";
                 return true;
             }
@@ -1629,6 +1627,13 @@ namespace QuanLyGym.UI.Services
                     Note = string.Empty
                 });
                 db.SaveChanges();
+
+                string memberName = GetCurrentMember()?.FullName ?? "Hội viên";
+                QuanLyGym.BLL.Services.NotificationService.Instance.NotifyAdmins(
+                    $"Phản ánh dịch vụ mới: {cleanTopic}",
+                    $"{memberName} vừa gửi phản ánh về \"{cleanTopic}\". Nội dung: {cleanDesc}",
+                    "System",
+                    branchId);
 
                 message = $"Đã gửi phản ánh dịch vụ chủ đề \"{cleanTopic}\" tới {branch?.BranchName ?? "chi nhánh"} thành công!\nCảm ơn đóng góp của bạn giúp Titan Gym phục vụ tốt hơn.";
                 return true;

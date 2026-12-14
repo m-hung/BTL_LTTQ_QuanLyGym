@@ -2724,6 +2724,10 @@ namespace QuanLyGym.DAL.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("TargetRole")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -2745,6 +2749,7 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 8, 0, 0, 0, DateTimeKind.Unspecified),
                             IsRead = true,
                             NotificationType = "System",
+                            TargetRole = "All",
                             Title = "Chúc Mừng Năm Mới 2026 - Lịch Hoạt Động Tết"
                         },
                         new
@@ -2756,6 +2761,7 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 9, 30, 0, 0, DateTimeKind.Unspecified),
                             IsRead = true,
                             NotificationType = "Reminder",
+                            TargetRole = "All",
                             Title = "Xác Nhận Kích Hoạt Gói VIP Diamond"
                         },
                         new
@@ -2765,6 +2771,7 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 1, 10, 10, 0, 0, 0, DateTimeKind.Unspecified),
                             IsRead = true,
                             NotificationType = "Promotion",
+                            TargetRole = "All",
                             Title = "Khai Trương Studio GroupX & Lớp Học Nhóm Mới"
                         },
                         new
@@ -2774,6 +2781,7 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 3, 1, 8, 0, 0, 0, DateTimeKind.Unspecified),
                             IsRead = true,
                             NotificationType = "Promotion",
+                            TargetRole = "All",
                             Title = "Ưu Đãi Đặc Biệt Quốc Tế Phụ Nữ 8/3"
                         },
                         new
@@ -2785,6 +2793,7 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 4, 15, 14, 0, 0, 0, DateTimeKind.Unspecified),
                             IsRead = true,
                             NotificationType = "Reminder",
+                            TargetRole = "All",
                             Title = "Nhắc Nhở Đo Lại Chỉ Số Thể Chất InBody Định Kỳ"
                         },
                         new
@@ -2795,6 +2804,7 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 6, 2, 9, 0, 0, 0, DateTimeKind.Unspecified),
                             IsRead = true,
                             NotificationType = "Maintenance",
+                            TargetRole = "All",
                             Title = "Hoàn Tất Bảo Trì & Nâng Cấp Hệ Thống Máy Chạy Bộ"
                         },
                         new
@@ -2804,6 +2814,7 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 7, 1, 8, 30, 0, 0, DateTimeKind.Unspecified),
                             IsRead = true,
                             NotificationType = "System",
+                            TargetRole = "All",
                             Title = "Chào Hè Sôi Động 2026 - Thử Thách Đốt Mỡ 30 Ngày"
                         },
                         new
@@ -2815,6 +2826,7 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 9, 25, 10, 0, 0, 0, DateTimeKind.Unspecified),
                             IsRead = false,
                             NotificationType = "Reminder",
+                            TargetRole = "All",
                             Title = "Thông Báo Sắp Hết Hạn Thẻ Tập"
                         },
                         new
@@ -2824,6 +2836,7 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 11, 20, 8, 0, 0, 0, DateTimeKind.Unspecified),
                             IsRead = false,
                             NotificationType = "Promotion",
+                            TargetRole = "All",
                             Title = "Đại Tiệc Siêu Sale Black Friday Tháng 11/2026"
                         },
                         new
@@ -2835,6 +2848,7 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 11, 27, 8, 0, 0, 0, DateTimeKind.Unspecified),
                             IsRead = false,
                             NotificationType = "Reminder",
+                            TargetRole = "All",
                             Title = "Thông Báo Lịch Đặt Hẹn PT Mới Tháng 12"
                         },
                         new
@@ -2845,8 +2859,36 @@ namespace QuanLyGym.DAL.Migrations
                             CreatedAt = new DateTime(2026, 11, 27, 9, 0, 0, 0, DateTimeKind.Unspecified),
                             IsRead = false,
                             NotificationType = "Maintenance",
+                            TargetRole = "All",
                             Title = "Kế Hoạch Tổng Vệ Sinh & Kiểm Tra An Toàn Cuối Năm"
                         });
+                });
+
+            modelBuilder.Entity("QuanLyGym.DAL.Entities.NotificationRead", b =>
+                {
+                    b.Property<int>("NotificationReadID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("NotificationReadID"));
+
+                    b.Property<int>("AccountID")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NotificationID")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("NotificationReadID");
+
+                    b.HasIndex("AccountID");
+
+                    b.HasIndex("NotificationID", "AccountID")
+                        .IsUnique();
+
+                    b.ToTable("NotificationReads");
                 });
 
             modelBuilder.Entity("QuanLyGym.DAL.Entities.PT", b =>
@@ -5151,6 +5193,25 @@ namespace QuanLyGym.DAL.Migrations
                     b.Navigation("Account");
 
                     b.Navigation("Branch");
+                });
+
+            modelBuilder.Entity("QuanLyGym.DAL.Entities.NotificationRead", b =>
+                {
+                    b.HasOne("QuanLyGym.DAL.Entities.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountID")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyGym.DAL.Entities.Notification", "Notification")
+                        .WithMany()
+                        .HasForeignKey("NotificationID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+
+                    b.Navigation("Notification");
                 });
 
             modelBuilder.Entity("QuanLyGym.DAL.Entities.PT", b =>
