@@ -5,6 +5,9 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
+using Microsoft.EntityFrameworkCore;
+using QuanLyGym.DAL;
+using QuanLyGym.BLL.Services;
 
 namespace QuanLyGym.UI.Forms.Admin
 {
@@ -77,9 +80,51 @@ namespace QuanLyGym.UI.Forms.Admin
         public ucAdminAccount()
         {
             DoubleBuffered = true;
-            InitializeSampleData();
+            InitializeDatabaseData();
             BuildUI();
             RefreshAll();
+        }
+
+        public void ReloadFromDatabase()
+        {
+            _accounts.Clear();
+            InitializeDatabaseData();
+            RefreshAll();
+        }
+
+        private void InitializeDatabaseData()
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var members = db.Members.AsNoTracking().Include(m => m.Branch).ToList();
+                var accounts = db.Accounts.AsNoTracking().ToList();
+                foreach (var account in accounts)
+                {
+                    var member = members.FirstOrDefault(m => m.AccountID == account.AccountID);
+                    string type = account.Role.Equals("Member", StringComparison.OrdinalIgnoreCase) ? "Member"
+                        : account.Role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ? "Admin" : "Staff";
+                    _accounts.Add(new AccountModel
+                    {
+                        Id = account.AccountID,
+                        AccountType = type,
+                        Username = account.Username,
+                        PasswordHash = "••••••••",
+                        FullName = member?.FullName ?? account.Username,
+                        Email = member?.Email ?? account.Email ?? "",
+                        Phone = member?.Phone ?? "",
+                        SubRoleOrTitle = account.Role,
+                        BranchName = member?.Branch?.BranchName ?? "Tất cả chi nhánh",
+                        MemberCode = member != null ? $"HV-{member.MemberID:D3}" : "",
+                        IsActive = account.Status,
+                        CreatedAt = account.CreatedAt
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ucAdminAccount.InitializeDatabaseData] Error: {ex.Message}");
+            }
         }
 
         private void InitializeSampleData()
@@ -1312,6 +1357,20 @@ namespace QuanLyGym.UI.Forms.Admin
             using var dlg = new frmAccountEdit(editModel);
             if (dlg.ShowDialog(this) == DialogResult.OK && dlg.UpdatedAccount != null)
             {
+                try
+                {
+                    using var db = new AppDbContext();
+                    var entity = db.Accounts.Find(acc.Id);
+                    if (entity == null) return;
+                    entity.Email = dlg.UpdatedAccount.Email;
+                    entity.Status = dlg.UpdatedAccount.IsActive;
+                    db.SaveChanges();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Không thể lưu thay đổi tài khoản: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
                 acc.FullName = dlg.UpdatedAccount.FullName;
                 acc.Email = dlg.UpdatedAccount.Email;
                 acc.Phone = dlg.UpdatedAccount.Phone;
@@ -1344,7 +1403,20 @@ namespace QuanLyGym.UI.Forms.Admin
 
             if (MessageBox.Show(msg, $"Xác nhận {action} tài khoản", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
-                acc.IsActive = !acc.IsActive;
+                try
+                {
+                    using var db = new AppDbContext();
+                    var entity = db.Accounts.Find(acc.Id);
+                    if (entity == null) return;
+                    entity.Status = !entity.Status;
+                    db.SaveChanges();
+                    acc.IsActive = entity.Status;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Không thể cập nhật trạng thái: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
                 RefreshKpis();
                 RefreshDataGrid();
                 MessageBox.Show($"Đã {action.ToLower()} thành công tài khoản '{acc.Username}'!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -1360,9 +1432,15 @@ namespace QuanLyGym.UI.Forms.Admin
             if (dlg.ShowDialog(this) == DialogResult.OK && dlg.CreatedAccount != null)
             {
                 var r = dlg.CreatedAccount;
+                int databaseId = SaveAccountToDatabase(r);
+                if (databaseId <= 0)
+                {
+                    MessageBox.Show("Không thể lưu tài khoản vào cơ sở dữ liệu.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
                 var newAcc = new AccountModel
                 {
-                    Id = _accounts.Count > 0 ? _accounts.Max(a => a.Id) + 1 : 1,
+                    Id = databaseId,
                     AccountType = r.AccountType,
                     Username = r.Username,
                     FullName = r.FullName,
@@ -1392,6 +1470,32 @@ namespace QuanLyGym.UI.Forms.Admin
                 }
 
                 MessageBox.Show($"Đã tạo thành công tài khoản '{newAcc.Username}' cho '{newAcc.FullName}' ({newAcc.AccountType})!", "Tạo tài khoản thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
+        private int SaveAccountToDatabase(frmAccountCreate.AccountResult result)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                if (db.Accounts.Any(a => a.Username == result.Username)) return -1;
+                var account = new QuanLyGym.DAL.Entities.Account
+                {
+                    Username = result.Username,
+                    PasswordHash = PasswordHasher.Hash(result.Password),
+                    Email = result.Email,
+                    Role = result.AccountType,
+                    Status = result.IsActive,
+                    CreatedAt = DateTime.Now
+                };
+                db.Accounts.Add(account);
+                db.SaveChanges();
+                return account.AccountID;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ucAdminAccount.SaveAccountToDatabase] Error: {ex.Message}");
+                return -1;
             }
         }
     }

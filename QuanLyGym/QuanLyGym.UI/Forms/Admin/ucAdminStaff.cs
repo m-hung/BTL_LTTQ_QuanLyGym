@@ -7,6 +7,8 @@ using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Microsoft.EntityFrameworkCore;
+using QuanLyGym.DAL;
 
 namespace QuanLyGym.UI.Forms.Admin
 {
@@ -543,7 +545,17 @@ namespace QuanLyGym.UI.Forms.Admin
             Padding = new Padding(13, 10, 13, 15);
 
             BuildUi();
-            LoadSampleData();
+            LoadDatabaseData();
+            UpdateKpis();
+            SelectTab(_activeRole);
+        }
+
+        public void ReloadFromDatabase()
+        {
+            _staff.Clear();
+            LoadDatabaseData();
+            UpdateKpis();
+            SelectTab(_activeRole);
         }
 
         // -----------------------------------------------------------------
@@ -603,6 +615,11 @@ namespace QuanLyGym.UI.Forms.Admin
                 using var dlg = new frmStaffEdit(null);
                 if (dlg.ShowDialog(this) == DialogResult.OK && dlg.CreatedStaff != null)
                 {
+                    if (!PersistStaffToDatabase(dlg.CreatedStaff))
+                    {
+                        MessageBox.Show("Không thể lưu nhân viên vào cơ sở dữ liệu.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    }
                     _staff.Add(dlg.CreatedStaff);
                     UpdateKpis();
                     ClearFilters(false);   // tránh việc nhân viên mới bị bộ lọc cũ che mất
@@ -624,6 +641,40 @@ namespace QuanLyGym.UI.Forms.Admin
             pnl.Controls.Add(_btnAdd);
             pnl.Controls.Add(_lblTitle);
             return pnl;
+        }
+
+        private bool PersistStaffToDatabase(StaffInfo item)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var branch = db.Branches.FirstOrDefault(b => b.BranchName == item.Branch || b.BranchName.Contains(item.Branch));
+                string role = item.Role switch
+                {
+                    StaffRole.PT => "PT",
+                    StaffRole.ThuNgan => "Thu ngân",
+                    StaffRole.BaoVe => "Bảo vệ",
+                    _ => "Tạp vụ"
+                };
+                db.Staffs.Add(new QuanLyGym.DAL.Entities.Staff
+                {
+                    FullName = item.Name,
+                    Role = role,
+                    Phone = item.Phone,
+                    Email = item.Email,
+                    WorkShift = item.Extra,
+                    BaseSalary = item.Salary,
+                    Status = true,
+                    BranchID = branch?.BranchID
+                });
+                db.SaveChanges();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ucAdminStaff.PersistStaffToDatabase] Error: {ex.Message}");
+                return false;
+            }
         }
 
         private Control BuildKpiRow()
@@ -804,6 +855,41 @@ namespace QuanLyGym.UI.Forms.Admin
 
         // -----------------------------------------------------------------
         //  Dữ liệu & hiển thị
+        private void LoadDatabaseData()
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var staff = db.Staffs.AsNoTracking().Include(s => s.Branch).Include(s => s.PT).ToList();
+                foreach (var item in staff)
+                {
+                    StaffRole role = item.Role.Contains("PT", StringComparison.OrdinalIgnoreCase) ? StaffRole.PT
+                        : item.Role.Contains("thu", StringComparison.OrdinalIgnoreCase) ? StaffRole.ThuNgan
+                        : item.Role.Contains("bảo", StringComparison.OrdinalIgnoreCase) || item.Role.Contains("bao", StringComparison.OrdinalIgnoreCase) ? StaffRole.BaoVe
+                        : StaffRole.TapVu;
+                    _staff.Add(new StaffInfo
+                    {
+                        Name = item.FullName,
+                        Role = role,
+                        Phone = item.Phone,
+                        Branch = item.Branch?.BranchName ?? "Chưa phân chi nhánh",
+                        Extra = role == StaffRole.PT ? (item.PT?.Specialization ?? "") : item.WorkShift,
+                        Salary = (long)item.BaseSalary,
+                        Email = item.Email,
+                        Username = item.PT?.Account?.Username ?? "",
+                        AttendanceDays = 0,
+                        StandardDays = 0,
+                        LeaveDays = 0,
+                        OvertimeHours = 0
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ucAdminStaff.LoadDatabaseData] Error: {ex.Message}");
+            }
+        }
+
         // -----------------------------------------------------------------
         /// <summary>Nạp danh sách nhân viên (gọi từ form cha khi đã có dữ liệu thật).</summary>
         public void SetStaff(IEnumerable<StaffInfo> list)
