@@ -50,6 +50,27 @@ namespace QuanLyGym.UI.Forms.Admin
         {
             InitializeComponent();
             InitializeCustomControls();
+            var summaryButton = new Button
+            {
+                Text = "AI Tóm tắt vận hành hôm nay", Dock = DockStyle.Right, Width = 216,
+                FlatStyle = FlatStyle.Flat, BackColor = CardColor, ForeColor = Color.White,
+                Font = btnExportReport.Font, Cursor = Cursors.Hand
+            };
+            summaryButton.FlatAppearance.BorderColor = Orange;
+            summaryButton.Click += async (_, _) =>
+            {
+                var chat = OwnedForms.OfType<QuanLyGym.UI.Forms.Chat.frmChatbot>().FirstOrDefault();
+                if (chat == null)
+                {
+                    chat = new QuanLyGym.UI.Forms.Chat.frmChatbot();
+                    chat.Show(this);
+                }
+                if (chat.WindowState == FormWindowState.Minimized) chat.WindowState = FormWindowState.Normal;
+                chat.Activate();
+                await chat.AskAsync("AI Tóm tắt vận hành hôm nay");
+            };
+            pnlTitleBar.Controls.Add(summaryButton);
+            pnlTitleBar.Controls.SetChildIndex(summaryButton, 0);
         }
 
         private void frmAdminMain_Load(object sender, EventArgs e)

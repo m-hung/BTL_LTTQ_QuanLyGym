@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
 using QuanLyGym.BLL.Services;
 using PlanView = QuanLyGym.BLL.Services.TrainingPlanService.PlanView;
 using TrainerOption = QuanLyGym.BLL.Services.TrainingPlanService.TrainerOption;
@@ -454,6 +455,17 @@ internal sealed class TrainingPlansView : UserControl
     private void Run(Action action, IWin32Window? owner = null)
     {
         try { action(); }
+        catch (DbUpdateConcurrencyException)
+        {
+            MessageBox.Show(owner ?? this, "Giáo án này đã được xử lý hoặc thay đổi ở cửa sổ khác. Danh sách sẽ được làm mới.", "Giáo án",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            try
+            {
+                plans = reviewing ? service.PendingPlans() : service.MemberPlans();
+                ApplyFilters();
+            }
+            catch { }
+        }
         catch (Exception ex) { MessageBox.Show(owner ?? this, ex.GetBaseException().Message, "Giáo án"); }
     }
 

@@ -1183,7 +1183,7 @@ namespace QuanLyGym.UI.Services
 
                 var classIds = classes.Select(c => c.Class.ClassID).ToList();
                 var activeEnrollments = db.ClassEnrollments
-                    .Where(e => classIds.Contains(e.ClassID) && e.AttendanceStatus == "Registered")
+                    .Where(e => classIds.Contains(e.ClassID) && e.AttendanceStatus != "Cancelled")
                     .ToList();
 
                 var result = new List<GroupClassViewItem>(classes.Count);
@@ -1289,7 +1289,7 @@ namespace QuanLyGym.UI.Services
                 bool alreadyRegistered = db.ClassEnrollments.Any(e =>
                     e.ClassID == classId &&
                     e.MemberID == CurrentMemberId &&
-                    e.AttendanceStatus == "Registered");
+                    e.AttendanceStatus != "Cancelled");
 
                 if (alreadyRegistered)
                 {
@@ -1298,7 +1298,7 @@ namespace QuanLyGym.UI.Services
                 }
 
                 int currentMembers = db.ClassEnrollments
-                    .Where(e => e.ClassID == classId && e.AttendanceStatus == "Registered")
+                    .Where(e => e.ClassID == classId && e.AttendanceStatus != "Cancelled")
                     .Select(e => e.MemberID)
                     .Distinct()
                     .Count();

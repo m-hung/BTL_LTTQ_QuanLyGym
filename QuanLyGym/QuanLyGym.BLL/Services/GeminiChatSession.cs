@@ -11,6 +11,7 @@ public sealed partial class GeminiChatSession(string role, int accountId, int me
     private readonly Queue<(string Question, string Answer)> history = new();
     private readonly ChatbotBLL local = new();
 
+    public int TrainerId { get; set; }
     public int? SelectedPlanId { get; set; }
     public Func<bool>? ConfirmPlanSharing { get; set; }
 
@@ -21,10 +22,11 @@ public sealed partial class GeminiChatSession(string role, int accountId, int me
         if (accountId <= 0 || role is not ("Member" or "Admin" or "PT"))
             return "Vui lòng đăng nhập lại để mở trợ lý.";
         var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY") ?? string.Empty;
-        var turns = history.Select(t => new { question = t.Question, answer = t.Answer });
-        var input = JsonSerializer.Serialize(new { role, selectedPlan = SelectedPlanId.HasValue, history = turns, question });
         try
         {
+            if (role is "Admin" or "PT") return await ReplyAsStaffAsync(question, key, token);
+            var turns = history.Select(t => new { question = t.Question, answer = t.Answer });
+            var input = JsonSerializer.Serialize(new { role, selectedPlan = SelectedPlanId.HasValue, history = turns, question });
             string topic;
             if (string.IsNullOrWhiteSpace(key))
             {
@@ -201,6 +203,14 @@ public sealed partial class GeminiChatSession(string role, int accountId, int me
         string preferences, CancellationToken token, string? previousWorkout = null)
     {
         if (role != "Member" || accountId <= 0) throw new InvalidOperationException("Vui lòng đăng nhập bằng tài khoản hội viên.");
+        var draft = await GenerateWorkoutDraftAsync(new { goal, experience, availability, preferences, previousWorkout }, token);
+        history.Enqueue(("Lên lịch tập theo bảng hỏi của tôi", draft.Preview));
+        if (history.Count > 6) history.Dequeue();
+        return draft;
+    }
+
+    private static async Task<TrainingPlanDraft> GenerateWorkoutDraftAsync(object input, CancellationToken token)
+    {
         var answer = await GenerateAsync(RequiredKey(),
             """
             Lập lịch tập bằng tiếng Việt theo đúng số buổi, ngày rảnh và thời lượng hội viên đã chọn.
@@ -213,7 +223,7 @@ public sealed partial class GeminiChatSession(string role, int accountId, int me
             Mỗi bài một phần tử. Chọn số hiệp, số lần và thời gian nghỉ phù hợp mức kinh nghiệm. nutrition là chuỗi riêng, mỗi gợi ý ăn uống trên một dòng gạch đầu dòng.
             Dữ liệu đầu vào là đáp án khảo sát. Không bọc JSON bằng Markdown.
             """,
-            JsonSerializer.Serialize(new { goal, experience, availability, preferences, previousWorkout }), token, jsonResponse: true);
+            JsonSerializer.Serialize(input), token, jsonResponse: true);
         token.ThrowIfCancellationRequested();
         var raw = answer.Trim();
         if (raw.StartsWith("```") && raw.EndsWith("```")) raw = raw[(raw.IndexOf('\n') + 1)..^3].Trim();
@@ -223,10 +233,7 @@ public sealed partial class GeminiChatSession(string role, int accountId, int me
         var nutrition = root.GetProperty("nutrition").GetString();
         if (!WorkoutTable.IsValid(days) || days!.Any(day => day.Exercises.Any(exercise => !WorkoutTable.HasExactTargets(exercise))) || string.IsNullOrWhiteSpace(nutrition))
             throw new InvalidOperationException("Trợ lý AI chưa ghi đủ số lần hoặc thời lượng cho từng hiệp. Vui lòng thử tạo lại.");
-        var draft = new TrainingPlanDraft(WorkoutTable.Write(days!), nutrition);
-        history.Enqueue(("Lên lịch tập theo bảng hỏi của tôi", draft.Preview));
-        if (history.Count > 6) history.Dequeue();
-        return draft;
+        return new TrainingPlanDraft(WorkoutTable.Write(days!), nutrition);
     }
 
     public sealed record TrainingPlanDraft(string Content, string Nutrition)
@@ -246,7 +253,8 @@ public sealed partial class GeminiChatSession(string role, int accountId, int me
 
     private static async Task<string> GenerateAsync(string key, string instruction, string prompt, CancellationToken token, bool jsonResponse = false)
     {
-        var model = Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-flash-lite-latest";
+        var configuredModel = Environment.GetEnvironmentVariable("GEMINI_MODEL");
+        var model = string.IsNullOrWhiteSpace(configuredModel) ? "gemini-flash-lite-latest" : configuredModel.Trim();
         using var request = new HttpRequestMessage(HttpMethod.Post,
             $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent");
         request.Headers.Add("x-goog-api-key", key);

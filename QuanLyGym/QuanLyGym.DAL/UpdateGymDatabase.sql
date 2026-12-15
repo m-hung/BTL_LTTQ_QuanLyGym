@@ -65,10 +65,27 @@ BEGIN
         MemberID INT NOT NULL FOREIGN KEY REFERENCES dbo.Members(MemberID),
         EnrollmentDate DATETIME2(7) NOT NULL,
         AttendanceStatus NVARCHAR(20) NOT NULL DEFAULT 'Attended'
-            CHECK (AttendanceStatus IN ('Attended', 'Absent', 'Cancelled')),
+            CHECK (AttendanceStatus IN ('Registered', 'Attended', 'Absent', 'Cancelled')),
         Note NVARCHAR(255) NULL
     );
     PRINT N'>> Đã tạo bảng ClassEnrollments.';
+END
+ELSE
+BEGIN
+    DECLARE @ckName NVARCHAR(128);
+    SELECT TOP 1 @ckName = cc.name
+    FROM sys.check_constraints cc
+    WHERE cc.parent_object_id = OBJECT_ID('dbo.ClassEnrollments')
+      AND cc.definition LIKE '%AttendanceStatus%'
+      AND cc.definition NOT LIKE '%Registered%';
+    IF @ckName IS NOT NULL
+    BEGIN
+        DECLARE @dropSql NVARCHAR(300) = N'ALTER TABLE dbo.ClassEnrollments DROP CONSTRAINT ' + QUOTENAME(@ckName);
+        EXEC sp_executesql @dropSql;
+        ALTER TABLE dbo.ClassEnrollments ADD CONSTRAINT CK_ClassEnrollments_AttendanceStatus
+            CHECK (AttendanceStatus IN ('Registered', 'Attended', 'Absent', 'Cancelled'));
+        PRINT N'>> Đã cập nhật ràng buộc AttendanceStatus của bảng ClassEnrollments.';
+    END
 END
 GO
 
@@ -86,6 +103,45 @@ BEGIN
         BranchID INT NULL FOREIGN KEY REFERENCES dbo.Branches(BranchID)
     );
     PRINT N'>> Đã tạo bảng Notifications.';
+END
+GO
+
+-- 5b. TẠO BẢNG TrainingPlans (GIÁO ÁN TẬP LUYỆN & LUỒNG PT DUYỆT)
+IF OBJECT_ID('dbo.TrainingPlans', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.TrainingPlans (
+        TrainingPlanId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        MemberID INT NOT NULL FOREIGN KEY REFERENCES dbo.Members(MemberID) ON DELETE CASCADE,
+        PTID INT NULL FOREIGN KEY REFERENCES dbo.PTs(PTID),
+        Title NVARCHAR(200) NOT NULL,
+        Goal NVARCHAR(200) NOT NULL,
+        Source NVARCHAR(20) NOT NULL,
+        IsDeleted BIT NOT NULL DEFAULT 0,
+        Nutrition NVARCHAR(MAX) NOT NULL DEFAULT N'',
+        Content NVARCHAR(MAX) NOT NULL,
+        StartDate DATETIME2(7) NOT NULL,
+        EndDate DATETIME2(7) NULL,
+        Enabled BIT NOT NULL,
+        ReviewStatus NVARCHAR(20) NOT NULL DEFAULT N'',
+        ReviewedAt DATETIME2(7) NULL,
+        ReviewNote NVARCHAR(500) NOT NULL DEFAULT N'',
+        Version ROWVERSION NOT NULL,
+        CHECK (EndDate IS NULL OR EndDate >= StartDate)
+    );
+    CREATE INDEX IX_TrainingPlans_MemberID ON dbo.TrainingPlans(MemberID);
+    CREATE INDEX IX_TrainingPlans_PTID ON dbo.TrainingPlans(PTID);
+    PRINT N'>> Đã tạo bảng TrainingPlans.';
+END
+ELSE
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.TrainingPlans') AND name = N'IX_TrainingPlans_PTID')
+        CREATE INDEX IX_TrainingPlans_PTID ON dbo.TrainingPlans(PTID);
+    IF COL_LENGTH('dbo.TrainingPlans', 'ReviewStatus') IS NULL
+        ALTER TABLE dbo.TrainingPlans ADD ReviewStatus NVARCHAR(20) NOT NULL DEFAULT N'';
+    IF COL_LENGTH('dbo.TrainingPlans', 'ReviewedAt') IS NULL
+        ALTER TABLE dbo.TrainingPlans ADD ReviewedAt DATETIME2(7) NULL;
+    IF COL_LENGTH('dbo.TrainingPlans', 'ReviewNote') IS NULL
+        ALTER TABLE dbo.TrainingPlans ADD ReviewNote NVARCHAR(500) NOT NULL DEFAULT N'';
 END
 GO
 
@@ -112,6 +168,7 @@ GO
 EXEC sp_MSforeachtable "ALTER TABLE ? NOCHECK CONSTRAINT all";
 GO
 
+IF OBJECT_ID('dbo.TrainingPlans', 'U') IS NOT NULL DELETE FROM dbo.TrainingPlans;
 DELETE FROM dbo.ClassEnrollments;
 DELETE FROM dbo.Classes;
 DELETE FROM dbo.Notifications;

@@ -68,7 +68,12 @@ namespace QuanLyGym.UI.Forms.PT
             chatButton.Click += (_, _) =>
             {
                 var chat = OwnedForms.OfType<QuanLyGym.UI.Forms.Chat.frmChatbot>().FirstOrDefault();
-                if (chat == null) new QuanLyGym.UI.Forms.Chat.frmChatbot().Show(this);
+                if (chat == null)
+                {
+                    chat = new QuanLyGym.UI.Forms.Chat.frmChatbot();
+                    chat.UseTrainer(_currentPTId);
+                    chat.Show(this);
+                }
                 else
                 {
                     if (chat.WindowState == FormWindowState.Minimized) chat.WindowState = FormWindowState.Normal;

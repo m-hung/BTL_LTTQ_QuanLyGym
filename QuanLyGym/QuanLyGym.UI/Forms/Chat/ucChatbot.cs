@@ -22,6 +22,10 @@ namespace QuanLyGym.UI.Forms.Chat
         // Service xử lý nghiệp vụ kết nối SQL Server Database & BMI
         private readonly GeminiChatSession _session = new(Helpers.UserSession.Role, Helpers.UserSession.AccountID, Services.MemberService.Instance.CurrentMemberId);
         private readonly CancellationTokenSource _lifetime = new();
+        private readonly Font _textFont = new("Segoe UI", 9.75F, FontStyle.Regular);
+        private readonly Font _boldFont = new("Segoe UI", 9.75F, FontStyle.Bold);
+        private readonly Font _metaFont = new("Segoe UI", 8.5F, FontStyle.Regular);
+        private readonly Font _senderFont = new("Segoe UI", 8.25F, FontStyle.Bold);
 
         /// <summary>
         /// Cho phép tầng ngoài (Form cha hoặc BLL) đăng ký hàm xử lý AI tùy biến (Gemini, OpenAI, Local LLM,...).
@@ -30,6 +34,8 @@ namespace QuanLyGym.UI.Forms.Chat
         [System.ComponentModel.Browsable(false)]
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Func<string, Task<string>>? CustomAiHandler { get; set; }
+
+        internal void UseTrainer(int ptId) => _session.TrainerId = ptId;
 
         internal void UseTrainingPlan(int planId)
         {
@@ -42,7 +48,15 @@ namespace QuanLyGym.UI.Forms.Chat
             _session.ConfirmPlanSharing = () => MessageBox.Show(this,
                 "Gửi nội dung lịch tập đã chọn đến Trợ lý AI trực tuyến để nhận gợi ý?",
                 "Hỏi về giáo án", MessageBoxButtons.YesNo) == DialogResult.Yes;
-            Disposed += (_, _) => { _lifetime.Cancel(); _lifetime.Dispose(); };
+            Disposed += (_, _) =>
+            {
+                _lifetime.Cancel();
+                _lifetime.Dispose();
+                _textFont.Dispose();
+                _boldFont.Dispose();
+                _metaFont.Dispose();
+                _senderFont.Dispose();
+            };
 
             // Bật DoubleBuffered cho container để cuộn mượt mà và chống giật nháy hình (flicker)
             EnableDoubleBuffering(pnlChatContainer);
@@ -50,10 +64,17 @@ namespace QuanLyGym.UI.Forms.Chat
 
         private void ucChatbot_Load(object sender, EventArgs e)
         {
+            lblSubtitle.Text = Helpers.UserSession.Role switch
+            {
+                Helpers.UserSession.ROLE_ADMIN => "|   Tra cứu doanh thu, thiết bị, sự cố & vận hành",
+                Helpers.UserSession.ROLE_PT => "|   Tra cứu lịch dạy, lớp phụ trách & học viên",
+                _ => "|   Tư vấn bài tập, dinh dưỡng & thông tin phòng tập"
+            };
+
             // Định vị subtitle luôn cách nhãn trạng thái 8px, chống đè chữ ở mọi tỷ lệ DPI màn hình
             lblSubtitle.Left = lblStatus.Right + 8;
 
-            // Hiển thị tin nhắn chào mừng ban đầu từ Gym AI
+            // Hiển thị tin nhắn chào mừng ban đầu từ Trợ lý AI
             DisplayInitialGreeting();
 
             // Focus vào ô nhập liệu để người dùng có thể gõ ngay
@@ -77,13 +98,21 @@ namespace QuanLyGym.UI.Forms.Chat
                     "• So sánh các lần đo InBody gần đây", isUser: false);
                 return;
             }
-            string greeting = "Xin chào! 👋 Tôi là Trợ lý AI kết nối hệ thống dữ liệu QuanLyGym.\n" +
-                              "Tôi có thể hỗ trợ bạn:\n" +
-                              "• 📊 Tính chỉ số BMI & tư vấn thể trạng (ví dụ: 'tính bmi cao 1m70 nặng 65kg')\n" +
-                              "• 🏋️ Tra cứu danh sách & thông tin Huấn luyện viên PT trong Database\n" +
-                              "• 💳 Tra cứu bảng giá & chi tiết các gói tập (Packages)\n" +
-                              "• 🏢 Xem địa chỉ chi nhánh, giờ mở cửa & máy tập phòng gym\n\n" +
-                              "Hôm nay bạn cần tôi hỗ trợ điều gì?";
+            string greeting = Helpers.UserSession.Role == Helpers.UserSession.ROLE_ADMIN
+                ? "Trợ lý AI vận hành\n\n" +
+                  "• AI Tóm tắt vận hành hôm nay\n" +
+                  "• Tháng này chi nhánh nào doanh thu cao nhất?\n" +
+                  "• Gói tập nào bán chạy nhất tháng này?\n" +
+                  "• Có bao nhiêu hội viên sắp hết hạn gói trong 7 ngày tới?\n" +
+                  "• Thiết bị nào đang hỏng hoặc sắp đến hạn bảo trì?\n" +
+                  "• Hiện có bao nhiêu sự cố chưa xử lý?\n" +
+                  "• Tải lịch và tỷ lệ hủy lịch của PT tháng này?\n" +
+                  "• Lớp nào ít học viên nhất và khung giờ cao điểm check-in?"
+                : "Trợ lý AI huấn luyện\n\n" +
+                  "• Hôm nay mình dạy những ca nào?\n" +
+                  "• Tuần này mình phụ trách những lớp nào?\n" +
+                  "• Khung giờ trống hôm nay của mình là khi nào?\n" +
+                  "• Học viên [họ tên đầy đủ] còn bao nhiêu buổi PT?";
             AddMessage(greeting, isUser: false);
         }
 
@@ -107,6 +136,13 @@ namespace QuanLyGym.UI.Forms.Chat
         /// <summary>
         /// Luồng xử lý gửi tin nhắn chính (Bất đồng bộ - async/await)
         /// </summary>
+        internal Task AskAsync(string question)
+        {
+            if (!btnSend.Enabled) return Task.CompletedTask;
+            txtMessageInput.Text = question;
+            return ExecuteSendMessageAsync();
+        }
+
         private async Task ExecuteSendMessageAsync()
         {
             string query = txtMessageInput.Text.Trim();
@@ -186,8 +222,8 @@ namespace QuanLyGym.UI.Forms.Chat
             if (containerWidth < 250) containerWidth = 250;
 
             int maxBubbleWidth = (int)(containerWidth * 0.75); // Bong bóng chiếm tối đa 75% chiều rộng
-            Font textFont = new Font("Segoe UI", 9.75F, FontStyle.Regular);
-            Font metaFont = new Font("Segoe UI", 8.5F, FontStyle.Regular);
+            Font textFont = _textFont;
+            Font metaFont = _metaFont;
 
             // Đo kích thước thực tế của đoạn text
             Size proposedSize = new Size(maxBubbleWidth - 28, int.MaxValue);
@@ -226,7 +262,8 @@ namespace QuanLyGym.UI.Forms.Chat
                 // WinForms positions new controls relative to the scrolled viewport.
                 Location = new Point(14, _currentContentHeight + pnlChatContainer.AutoScrollPosition.Y),
                 BackColor = Color.Transparent,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Tag = isUser
             };
 
             // 2. Khung bong bóng tin nhắn (Bubble Panel)
@@ -261,8 +298,8 @@ namespace QuanLyGym.UI.Forms.Chat
             Label lblSender = new Label
             {
                 AutoSize = false,
-                Text = isUser ? "Bạn" : "🤖 Gym AI Assistant",
-                Font = new Font("Segoe UI", 8.25F, FontStyle.Bold),
+                Text = isUser ? "Bạn" : "🤖 Trợ lý AI",
+                Font = _senderFont,
                 ForeColor = isUser ? Color.FromArgb(224, 242, 254) : Color.FromArgb(30, 41, 59),
                 Location = new Point(12, senderTop),
                 Size = new Size(bubbleWidth - 24, senderHeight),
@@ -307,7 +344,6 @@ namespace QuanLyGym.UI.Forms.Chat
                 int measured = textHeight;
                 rich.ContentsResized += (_, e) => measured = e.NewRectangle.Height + 4;
                 _ = rich.Handle;
-                using var bold = new Font(textFont, FontStyle.Bold);
                 var lines = message.Replace("\r\n", "\n").Split('\n');
                 for (int i = 0; i < lines.Length; i++)
                 {
@@ -318,7 +354,7 @@ namespace QuanLyGym.UI.Forms.Chat
                     var parts = line.Split("**");
                     for (int j = 0; j < parts.Length; j++)
                     {
-                        rich.SelectionFont = heading || j % 2 == 1 ? bold : textFont;
+                        rich.SelectionFont = heading || j % 2 == 1 ? _boldFont : textFont;
                         rich.SelectedText = parts[j];
                     }
                     if (i < lines.Length - 1) rich.SelectedText = "\n";
@@ -428,6 +464,11 @@ namespace QuanLyGym.UI.Forms.Chat
                 if (ctrl is Panel row)
                 {
                     row.Width = newWidth;
+                    if (row.Tag is true && row.Controls.Count > 0)
+                    {
+                        Control bubble = row.Controls[0];
+                        bubble.Location = new Point(Math.Max(0, newWidth - bubble.Width), 0);
+                    }
                 }
             }
             pnlChatContainer.ResumeLayout();
