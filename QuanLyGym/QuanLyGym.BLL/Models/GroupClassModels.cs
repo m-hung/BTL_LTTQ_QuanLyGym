@@ -75,6 +75,11 @@ namespace QuanLyGym.BLL.Models
         public int MemberID { get; set; }
         public string MemberName { get; set; } = string.Empty;
         public string MemberPhone { get; set; } = string.Empty;
+        public string MemberEmail { get; set; } = string.Empty;
+        public string MemberGender { get; set; } = string.Empty;
+        public DateTime? MemberDateOfBirth { get; set; }
+        public string MemberAddress { get; set; } = string.Empty;
+        public string MemberBranchName { get; set; } = string.Empty;
 
         public DateTime EnrollmentDate { get; set; } = DateTime.Now;
         public string EnrollmentDateDisplay => EnrollmentDate.ToString("dd/MM/yyyy");

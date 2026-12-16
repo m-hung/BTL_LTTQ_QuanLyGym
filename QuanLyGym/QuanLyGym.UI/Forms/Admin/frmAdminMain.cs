@@ -27,6 +27,8 @@ namespace QuanLyGym.UI.Forms.Admin
         private readonly Button _btnPlans = new();
         private AdminTrainingPlans? _plans;
         private readonly Button _btnNavIncident = new();
+        private readonly Button _btnNavGeneralReport = new();
+        private ucAdminGeneralReport? _ucGeneralReport;
         private ucAdminIncident? _ucIncident;
         private readonly Button _btnNavQrCheckIn = new();
         private ucAdminQrCheckIn? _ucQrCheckIn;
@@ -45,11 +47,35 @@ namespace QuanLyGym.UI.Forms.Admin
         private DataGridView _gridRecentPT = null!;
         private Panel _pnlCardRecentOrders = null!;
         private DataGridView _gridRecentOrders = null!;
+        private Panel _pnlKpiEquipmentIncident = null!;
+        private Label _lblKpiEquipmentIncidentValue = null!;
+        private Label _lblKpiEquipmentIncidentSub = null!;
 
         public frmAdminMain()
         {
             InitializeComponent();
             InitializeCustomControls();
+            var summaryButton = new Button
+            {
+                Text = "AI Tóm tắt vận hành hôm nay", Dock = DockStyle.Right, Width = 216,
+                FlatStyle = FlatStyle.Flat, BackColor = CardColor, ForeColor = Color.White,
+                Font = btnExportReport.Font, Cursor = Cursors.Hand
+            };
+            summaryButton.FlatAppearance.BorderColor = Orange;
+            summaryButton.Click += async (_, _) =>
+            {
+                var chat = OwnedForms.OfType<QuanLyGym.UI.Forms.Chat.frmChatbot>().FirstOrDefault();
+                if (chat == null)
+                {
+                    chat = new QuanLyGym.UI.Forms.Chat.frmChatbot();
+                    chat.Show(this);
+                }
+                if (chat.WindowState == FormWindowState.Minimized) chat.WindowState = FormWindowState.Normal;
+                chat.Activate();
+                await chat.AskAsync("AI Tóm tắt vận hành hôm nay");
+            };
+            pnlTitleBar.Controls.Add(summaryButton);
+            pnlTitleBar.Controls.SetChildIndex(summaryButton, 0);
         }
 
         private void frmAdminMain_Load(object sender, EventArgs e)
@@ -157,7 +183,7 @@ namespace QuanLyGym.UI.Forms.Admin
             InitChartToolTip();
             AttachChartHover(chartRevenue, pt => $"Tháng {pt.AxisLabel}\nDoanh thu: {pt.YValues[0]:N1} triệu VNĐ");
             AttachChartHover(chartBranch, pt => $"Chi nhánh {pt.AxisLabel}\nDoanh thu: {pt.YValues[0]:N1} triệu VNĐ");
-            AttachChartHover(chartNewMember, pt => $"Tháng {pt.AxisLabel}\nHội viên mới: {pt.YValues[0]:N0} người");
+            AttachChartHover(chartNewMember, pt => $"Tháng {pt.AxisLabel}\nHội viên mới: {pt.YValues[0]:N0} người", false);
 
             // Nạp dữ liệu thực tế từ Database
             LoadAllChartsAndData();
@@ -194,10 +220,7 @@ namespace QuanLyGym.UI.Forms.Admin
             UpdateRevenueKpis();
             DrawRevenueChart();
             DrawPackageDistributionChart();
-            DrawBranchChart();
-            DrawNewMemberChart();
             LoadRecentPTSchedules();
-            LoadExpiringMemberships();
             LoadRecentTransactions();
         }
 
@@ -211,10 +234,6 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 int currentYear = DateTime.Now.Year;
                 var summary = RevenueService.Instance.GetRevenueSummary(currentYear);
-                if (summary.TotalRevenue == 0)
-                {
-                    summary = RevenueService.Instance.GetRevenueSummary(null);
-                }
 
                 // 1. Thẻ Tổng doanh thu: Bỏ ghi chú nhỏ, căn giữa số liệu
                 lblKpiRevenueTitle.Text = $"TỔNG DOANH THU ({currentYear})";
@@ -245,10 +264,17 @@ namespace QuanLyGym.UI.Forms.Admin
                 lblKpiStaffSub.Visible = true;
                 lblKpiStaffSub.Text = !string.IsNullOrWhiteSpace(summary.StaffRoleSummary)
                     ? summary.StaffRoleSummary
-                    : "5 PT, 3 Thu ngân, 3 Bảo vệ, 3 Tạp vụ";
+                    : "Chưa có dữ liệu";
                 lblKpiStaffSub.ForeColor = Color.FromArgb(168, 85, 247);
                 lblKpiStaffSub.Font = new Font("Segoe UI", 7.5F, FontStyle.Regular);
                 lblKpiStaffSub.Location = new Point(12, 66);
+
+                var equipmentIncidents = IncidentService.Instance.GetIncidents(new IncidentFilterDto { QuickTab = "Equipment" });
+                var equipmentSummary = IncidentService.Instance.GetSummary(equipmentIncidents);
+                _lblKpiEquipmentIncidentValue.Text = equipmentSummary.EquipmentCount.ToString("N0");
+                _lblKpiEquipmentIncidentSub.Text = equipmentSummary.EquipmentNewCount > 0
+                    ? $"{equipmentSummary.EquipmentNewCount} chờ xử lý"
+                    : "Không có sự cố mới";
             }
             catch (Exception ex)
             {
@@ -263,6 +289,23 @@ namespace QuanLyGym.UI.Forms.Admin
             if (btn == btnNavOverview)
             {
                 LoadAllChartsAndData();
+            }
+
+            // Trang Báo cáo Tổng quan
+            if (btn == _btnNavGeneralReport)
+            {
+                if (_ucGeneralReport == null)
+                {
+                    _ucGeneralReport = new ucAdminGeneralReport { Dock = DockStyle.Fill };
+                    Controls.Add(_ucGeneralReport);
+                }
+                _ucGeneralReport.Visible = true;
+                _ucGeneralReport.BringToFront();
+                _ucGeneralReport.ReloadFromDatabase();
+            }
+            else if (_ucGeneralReport != null)
+            {
+                _ucGeneralReport.Visible = false;
             }
 
             // Trang Chi nhánh
@@ -349,6 +392,7 @@ namespace QuanLyGym.UI.Forms.Admin
                     _ucStaff.BringToFront();
                 }
                 _ucStaff.Visible = true;
+                _ucStaff.ReloadFromDatabase();
             }
             else if (_ucStaff != null)
             {
@@ -365,6 +409,7 @@ namespace QuanLyGym.UI.Forms.Admin
                     _ucMember.BringToFront();
                 }
                 _ucMember.Visible = true;
+                _ucMember.ReloadFromDatabase();
             }
             else if (_ucMember != null)
             {
@@ -449,6 +494,7 @@ namespace QuanLyGym.UI.Forms.Admin
                     _ucAccount.BringToFront();
                 }
                 _ucAccount.Visible = true;
+                _ucAccount.ReloadFromDatabase();
             }
             else if (_ucAccount != null)
             {
@@ -677,6 +723,10 @@ namespace QuanLyGym.UI.Forms.Admin
 
             // Cấu hình các nút điều hướng (Taskbar Dọc)
             ConfigureNavButton(btnNavOverview, "btnNavOverview", "▦  Tổng quan");
+            ConfigureNavButton(_btnNavGeneralReport, "btnNavGeneralReport", "▤  Báo cáo doanh thu");
+            _btnNavGeneralReport.Click += btnNav_Click;
+            flpNav.Controls.Add(_btnNavGeneralReport);
+            flpNav.Controls.SetChildIndex(_btnNavGeneralReport, 1);
             ConfigureNavButton(btnNavBranch, "btnNavBranch", "⌂  Chi nhánh");
             ConfigureNavButton(btnNavRoom, "btnNavRoom", "🏢  Phòng tập");
             ConfigureNavButton(btnNavGroupClass, "btnNavGroupClass", "👥  Lớp học nhóm");
@@ -754,12 +804,19 @@ namespace QuanLyGym.UI.Forms.Admin
             SetupKpiPanel(pnlKpiMember, lblKpiMemberTitle, lblKpiMemberValue, lblKpiMemberSub, "TỔNG HỘI VIÊN", "0", "", Blue);
             SetupKpiPanel(pnlKpiBranch, lblKpiBranchTitle, lblKpiBranchValue, lblKpiBranchSub, "CHI NHÁNH", "0", "", Color.FromArgb(34, 197, 94));
             SetupKpiPanel(pnlKpiStaff, lblKpiStaffTitle, lblKpiStaffValue, lblKpiStaffSub, "NHÂN VIÊN", "0", "Đang tải...", Color.FromArgb(168, 85, 247));
+            _pnlKpiEquipmentIncident = CreateEquipmentIncidentKpi();
+            tblKpi.Controls.Clear();
+            tblKpi.ColumnStyles.Clear();
+            tblKpi.ColumnCount = 5;
+            for (int i = 0; i < 5; i++) tblKpi.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+            tblKpi.Controls.Add(pnlKpiRevenue, 0, 0);
+            tblKpi.Controls.Add(pnlKpiMember, 1, 0);
+            tblKpi.Controls.Add(pnlKpiBranch, 2, 0);
+            tblKpi.Controls.Add(pnlKpiStaff, 3, 0);
+            tblKpi.Controls.Add(_pnlKpiEquipmentIncident, 4, 0);
 
             // Cấu hình các thẻ Card biểu đồ có sẵn
             SetupCard(pnlCardRevenue, lblRevenueTitle, $"DOANH THU CÁC THÁNG ({DateTime.Now.Year})", chartRevenue);
-            SetupCard(pnlCardExpiring, lblExpiringTitle, "HỘI VIÊN SẮP HẾT HẠN (30 NGÀY TỚI)", lvExpiring);
-            SetupCard(pnlCardBranchRevenue, lblBranchTitle, "DOANH THU THEO CHI NHÁNH (TRIỆU Đ)", chartBranch);
-            SetupCard(pnlCardNewMember, lblNewMemberTitle, "HỘI VIÊN MỚI THEO THÁNG", chartNewMember);
 
             // =================================================================
             // KHỞI TẠO CÁC MỤC THỐNG KÊ MỚI THEO YÊU CẦU NGƯỜI DÙNG:
@@ -778,7 +835,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
             // 2. Lịch đặt PT gần nhất
             _gridRecentPT = BuildRecentPTGrid();
-            _pnlCardRecentPT = CreateDashboardCard("📅 LỊCH ĐẶT PT GẦN NHẤT", _gridRecentPT, "Xem tất cả lịch hẹn →", (s, e) =>
+            _pnlCardRecentPT = CreateDashboardCard("📅 LỊCH ĐẶT PT GẦN NHẤT", _gridRecentPT, "Xem tất cả →", (s, e) =>
             {
                 SetActiveNav(btnNavPTSchedule);
                 ShowPage(btnNavPTSchedule);
@@ -786,13 +843,13 @@ namespace QuanLyGym.UI.Forms.Admin
 
             // 3. Đơn đăng ký gói tập / Giao dịch gần nhất
             _gridRecentOrders = BuildRecentOrdersGrid();
-            _pnlCardRecentOrders = CreateDashboardCard("🛍️ ĐƠN ĐĂNG KÝ GÓI TẬP / GIAO DỊCH GẦN NHẤT", _gridRecentOrders, "Quản lý hợp đồng →", (s, e) =>
+            _pnlCardRecentOrders = CreateDashboardCard("💳 THANH TOÁN GÓI TẬP MỚI NHẤT", _gridRecentOrders, "Chi tiết báo cáo →", (s, e) =>
             {
                 SetActiveNav(btnNavMember);
                 ShowPage(btnNavMember);
             });
 
-            // Tổ chức lại bảng bố cục Row 4 (Lịch PT & Hết hạn) và Row 5 (Giao dịch gần nhất)
+            // Bố cục Tổng quan: KPI, doanh thu/gói tập, lịch PT và giao dịch gần nhất.
             _tblRow4 = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -804,18 +861,8 @@ namespace QuanLyGym.UI.Forms.Admin
             _tblRow4.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52F));
             _tblRow4.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48F));
 
-            _tblRow5 = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 1,
-                BackColor = Color.Transparent,
-                Margin = new Padding(0)
-            };
-            _tblRow5.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-
-            // Tái cấu trúc tblRow2: Bên trái là Doanh thu các tháng (60%), Bên phải là Tỷ trọng gói tập (40%)
-            tblRow2.Controls.Remove(pnlCardExpiring);
+            // Hàng biểu đồ chính: doanh thu theo tháng và tỷ trọng gói tập.
+            tblRow2.Controls.Clear();
             tblRow2.ColumnStyles.Clear();
             tblRow2.ColumnCount = 2;
             tblRow2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60F));
@@ -823,18 +870,9 @@ namespace QuanLyGym.UI.Forms.Admin
             tblRow2.Controls.Add(pnlCardRevenue, 0, 0);
             tblRow2.Controls.Add(_pnlCardPackage, 1, 0);
 
-            // tblRow3 giữ nguyên: Doanh thu chi nhánh (50%) & Hội viên mới (50%)
-            tblRow3.ColumnStyles.Clear();
-            tblRow3.ColumnCount = 2;
-            tblRow3.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            tblRow3.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-
-            // tblRow4: Lịch đặt PT (52%) & Hội viên sắp hết hạn (48%)
+            // Hàng danh sách: lịch PT và giao dịch gói tập gần nhất.
             _tblRow4.Controls.Add(_pnlCardRecentPT, 0, 0);
-            _tblRow4.Controls.Add(pnlCardExpiring, 1, 0);
-
-            // tblRow5: Đơn hàng / Giao dịch gần nhất (100% full width)
-            _tblRow5.Controls.Add(_pnlCardRecentOrders, 0, 0);
+            _tblRow4.Controls.Add(_pnlCardRecentOrders, 1, 0);
 
             // Tái cấu trúc tblMain với AutoScroll và các hàng tỷ lệ đẹp
             pnlContent.AutoScroll = true;
@@ -845,21 +883,17 @@ namespace QuanLyGym.UI.Forms.Admin
             tblMain.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             tblMain.Controls.Clear();
             tblMain.RowStyles.Clear();
-            tblMain.RowCount = 6;
+            tblMain.RowCount = 4;
 
             tblMain.RowStyles.Add(new RowStyle(SizeType.Absolute, 46F));  // Row 0: Title bar
             tblMain.RowStyles.Add(new RowStyle(SizeType.Absolute, 105F)); // Row 1: KPI strip
             tblMain.RowStyles.Add(new RowStyle(SizeType.Absolute, 310F)); // Row 2: Doanh thu tháng & Tỷ trọng gói tập
-            tblMain.RowStyles.Add(new RowStyle(SizeType.Absolute, 280F)); // Row 3: Doanh thu chi nhánh & Hội viên mới
-            tblMain.RowStyles.Add(new RowStyle(SizeType.Absolute, 280F)); // Row 4: Lịch đặt PT & Hội viên sắp hết hạn
-            tblMain.RowStyles.Add(new RowStyle(SizeType.Absolute, 260F)); // Row 5: Giao dịch gần nhất
+            tblMain.RowStyles.Add(new RowStyle(SizeType.Absolute, 300F)); // Row 3: Lịch PT & giao dịch
 
             tblMain.Controls.Add(pnlTitleBar, 0, 0);
             tblMain.Controls.Add(tblKpi, 0, 1);
             tblMain.Controls.Add(tblRow2, 0, 2);
-            tblMain.Controls.Add(tblRow3, 0, 3);
-            tblMain.Controls.Add(_tblRow4, 0, 4);
-            tblMain.Controls.Add(_tblRow5, 0, 5);
+            tblMain.Controls.Add(_tblRow4, 0, 3);
 
             pnlTitleBar.Padding = new Padding(4, 4, 8, 4);
 
@@ -892,6 +926,57 @@ namespace QuanLyGym.UI.Forms.Admin
                 ShowPage(btnNavMember);
                 _ucMember?.SetQuickFilter(1);
             };
+        }
+
+        private Panel CreateEquipmentIncidentKpi()
+        {
+            var pnl = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = CardColor,
+                Margin = new Padding(4, 5, 4, 5),
+                Padding = new Padding(14, 12, 14, 10),
+                Cursor = Cursors.Hand
+            };
+            pnl.Paint += (s, e) =>
+            {
+                using var pen = new Pen(Color.FromArgb(239, 68, 68));
+                e.Graphics.DrawRectangle(pen, 0, 0, pnl.Width - 1, pnl.Height - 1);
+            };
+            var title = new Label
+            {
+                Text = "SỰ CỐ THIẾT BỊ",
+                Dock = DockStyle.Top,
+                Height = 22,
+                ForeColor = MutedColor,
+                Font = new Font("Segoe UI", 8F, FontStyle.Bold)
+            };
+            _lblKpiEquipmentIncidentValue = new Label
+            {
+                Text = "0",
+                Dock = DockStyle.Top,
+                Height = 42,
+                ForeColor = Color.FromArgb(239, 68, 68),
+                Font = new Font("Segoe UI", 19F, FontStyle.Bold),
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            _lblKpiEquipmentIncidentSub = new Label
+            {
+                Text = "Đang tải...",
+                Dock = DockStyle.Fill,
+                ForeColor = Color.FromArgb(252, 165, 165),
+                Font = new Font("Segoe UI", 8F),
+                AutoEllipsis = true
+            };
+            pnl.Controls.Add(_lblKpiEquipmentIncidentSub);
+            pnl.Controls.Add(_lblKpiEquipmentIncidentValue);
+            pnl.Controls.Add(title);
+            pnl.Click += (s, e) =>
+            {
+                SetActiveNav(_btnNavIncident);
+                ShowPage(_btnNavIncident);
+            };
+            return pnl;
         }
 
         private Panel CreateDashboardCard(string titleText, Control innerControl, string? actionText = null, EventHandler? onAction = null)
@@ -993,6 +1078,7 @@ namespace QuanLyGym.UI.Forms.Admin
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "DateTime", HeaderText = "NGÀY & GIỜ", Width = 150 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "TRẠNG THÁI", Width = 105 });
 
+            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Branch", HeaderText = "CHI NHÁNH", Width = 110 });
             return grid;
         }
 
@@ -1038,14 +1124,12 @@ namespace QuanLyGym.UI.Forms.Admin
                 Padding = new Padding(8, 0, 0, 0)
             };
 
-            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Code", HeaderText = "MÃ ĐƠN", Width = 105 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Customer", HeaderText = "KHÁCH HÀNG", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
-            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Package", HeaderText = "GÓI TẬP / DỊCH VỤ", Width = 160 });
-            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Date", HeaderText = "NGÀY MUA", Width = 140 });
-            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Payment", HeaderText = "THANH TOÁN", Width = 110 });
-            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Amount", HeaderText = "TỔNG TIỀN", Width = 135 });
-            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "TRẠNG THÁI", Width = 110 });
-
+            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Branch", HeaderText = "CHI NHÁNH", Width = 105 });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Package", HeaderText = "GÓI TẬP", Width = 145 });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Date", HeaderText = "NGÀY MUA", Width = 112 });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Amount", HeaderText = "SỐ TIỀN", Width = 115 });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "TRẠNG THÁI", Width = 95 });
             return grid;
         }
 
@@ -1082,7 +1166,8 @@ namespace QuanLyGym.UI.Forms.Admin
 
             if (btnExportReport != null)
             {
-                btnExportReport.Visible = (btn == btnNavOverview);
+                // Nút xuất báo cáo chỉ hiển thị trong trang Báo cáo doanh thu (trang có nút xuất riêng).
+                btnExportReport.Visible = false;
             }
         }
 
@@ -1093,14 +1178,15 @@ namespace QuanLyGym.UI.Forms.Admin
                 using (SaveFileDialog sfd = new SaveFileDialog())
                 {
                     sfd.Title = "Xuất báo cáo tổng quan GymFit từ Database";
-                    sfd.Filter = "CSV (Phân cách bằng dấu phẩy) (*.csv)|*.csv|Tập tin văn bản (*.txt)|*.txt";
-                    sfd.FileName = $"BaoCao_TongQuan_GymFit_{DateTime.Now:yyyyMMdd_HHmm}.csv";
+                    sfd.Filter = "Excel có định dạng (*.xls)|*.xls|Trang web HTML (*.html)|*.html";
+                    sfd.DefaultExt = "xls";
+                    sfd.FileName = $"BaoCao_DoanhThu_GymFit_{DateTime.Now:yyyyMMdd_HHmm}.xls";
 
                     if (sfd.ShowDialog() == DialogResult.OK)
                     {
                         int currentYear = DateTime.Now.Year;
-                        string csvContent = RevenueService.Instance.GenerateRevenueReportCsv(currentYear);
-                        File.WriteAllText(sfd.FileName, csvContent, new UTF8Encoding(true));
+                        string excelContent = RevenueService.Instance.GenerateRevenueOnlyExcelHtml(currentYear);
+                        File.WriteAllText(sfd.FileName, excelContent, new UTF8Encoding(true));
 
                         DialogResult dr = MessageBox.Show(
                             $"Xuất báo cáo tổng quan thành công từ Database!\n\nĐường dẫn: {sfd.FileName}\n\nBạn có muốn mở tệp ngay bây giờ không?",
@@ -1325,30 +1411,49 @@ namespace QuanLyGym.UI.Forms.Admin
         {
             try
             {
+                lblNewMemberTitle.Text = "HỘI VIÊN MỚI THEO THÁNG & CHI NHÁNH";
                 int currentYear = DateTime.Now.Year;
-                var list = RevenueService.Instance.GetNewMembersByMonth(currentYear);
+                var data = RevenueService.Instance.GetNewMembersByBranchAndMonth(currentYear);
+                chartNewMember.BackColor = CardColor;
+                chartNewMember.Series.Clear();
+                chartNewMember.ChartAreas.Clear();
+                chartNewMember.Legends.Clear();
 
-                var recentList = list.Where(x => x.Month <= DateTime.Now.Month).ToList();
-                if (recentList.Count < 6)
+                var area = CreateArea(Math.Max(5, Math.Ceiling((data.Count > 0 ? data.Max(x => x.Count) : 0) * 1.25 / 5) * 5), 1);
+                area.AxisX.CustomLabels.Clear();
+                area.AxisX.Interval = 1;
+                chartNewMember.ChartAreas.Add(area);
+
+                var legend = new Legend("branches")
                 {
-                    recentList = list.Take(6).ToList();
-                }
-                else if (recentList.Count > 6)
+                    Docking = Docking.Bottom,
+                    Alignment = StringAlignment.Center,
+                    BackColor = Color.Transparent,
+                    ForeColor = MutedColor,
+                    Font = new Font("Segoe UI", 7.5F)
+                };
+                chartNewMember.Legends.Add(legend);
+                chartNewMember.Palette = ChartColorPalette.BrightPastel;
+
+                foreach (var branch in data.GroupBy(x => x.BranchName).OrderBy(g => g.Key))
                 {
-                    recentList = recentList.Skip(recentList.Count - 6).ToList();
-                }
-
-                var labels = recentList.Select(x => x.Label).ToArray();
-                var values = recentList.Select(x => (double)x.Count).ToArray();
-
-                double maxVal = values.Length > 0 ? values.Max() : 0;
-                double maxAxis = Math.Max(10, Math.Ceiling(maxVal * 1.3 / 5) * 5);
-                double interval = Math.Max(1, Math.Round(maxAxis / 4));
-
-                PrepareChart(chartNewMember, SeriesChartType.Column, Blue, labels, values, maxAxis, interval);
-                if (chartNewMember.Series.Count > 0)
-                {
-                    chartNewMember.Series[0]["PointWidth"] = "0.45";
+                    var series = new Series(branch.Key)
+                    {
+                        ChartType = SeriesChartType.Column,
+                        BorderWidth = 1,
+                        ChartArea = area.Name,
+                        Legend = legend.Name,
+                        IsXValueIndexed = true
+                    };
+                    for (int month = 1; month <= 12; month++)
+                    {
+                        int count = branch.FirstOrDefault(x => x.Month == month)?.Count ?? 0;
+                        int point = series.Points.AddY(count);
+                        series.Points[point].AxisLabel = $"T{month}";
+                        series.Points[point].ToolTip = $"{branch.Key}\nTháng {month}: {count} hội viên mới";
+                    }
+                    series["PointWidth"] = "0.7";
+                    chartNewMember.Series.Add(series);
                 }
             }
             catch (Exception ex)
@@ -1370,7 +1475,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 foreach (var item in list)
                 {
                     string timeStr = $"{item.TrainingDate:dd/MM/yyyy}  {item.StartTime:hh\\:mm}-{item.EndTime:hh\\:mm}";
-                    int rowIdx = _gridRecentPT.Rows.Add(item.MemberName, item.PTName, timeStr, item.StatusDisplay);
+                    int rowIdx = _gridRecentPT.Rows.Add(item.MemberName, item.PTName, timeStr, item.StatusDisplay, item.BranchName);
 
                     var row = _gridRecentPT.Rows[rowIdx];
                     row.Cells["Member"].Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
@@ -1410,18 +1515,15 @@ namespace QuanLyGym.UI.Forms.Admin
                 foreach (var item in list)
                 {
                     int rowIdx = _gridRecentOrders.Rows.Add(
-                        item.OrderCode,
                         item.CustomerName,
+                        item.BranchName,
                         item.PackageName,
                         item.PurchaseDate.ToString("dd/MM/yyyy HH:mm"),
-                        item.PaymentMethod,
                         $"+{item.Amount:N0} ₫",
                         item.Status
                     );
 
                     var row = _gridRecentOrders.Rows[rowIdx];
-                    row.Cells["Code"].Style.ForeColor = Color.FromArgb(59, 130, 246);
-                    row.Cells["Code"].Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
                     row.Cells["Customer"].Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
                     row.Cells["Customer"].Style.ForeColor = Color.White;
                     row.Cells["Amount"].Style.ForeColor = Color.FromArgb(34, 197, 94);
@@ -1484,7 +1586,7 @@ namespace QuanLyGym.UI.Forms.Admin
             };
         }
 
-        private void AttachChartHover(Chart chart, Func<DataPoint, string> formatToolTip)
+        private void AttachChartHover(Chart chart, Func<DataPoint, string> formatToolTip, bool highlightPoint = true)
         {
             DataPoint? lastPoint = null;
             Color origColor = Color.Empty;
@@ -1504,7 +1606,8 @@ namespace QuanLyGym.UI.Forms.Admin
 
                     if (pt != lastPoint)
                     {
-                        ResetPoint(lastPoint, origColor, origBorderColor, origBorderWidth, origMarkerSize, origMarkerColor);
+                        if (highlightPoint)
+                            ResetPoint(lastPoint, origColor, origBorderColor, origBorderWidth, origMarkerSize, origMarkerColor);
 
                         lastPoint = pt;
                         origColor = pt.Color != Color.Empty ? pt.Color : (result.Series.Color != Color.Empty ? result.Series.Color : Orange);
@@ -1513,13 +1616,13 @@ namespace QuanLyGym.UI.Forms.Admin
                         origMarkerSize = pt.MarkerSize > 0 ? pt.MarkerSize : (result.Series.MarkerSize > 0 ? result.Series.MarkerSize : 6);
                         origMarkerColor = pt.MarkerColor != Color.Empty ? pt.MarkerColor : result.Series.MarkerColor;
 
-                        if (result.Series.ChartType == SeriesChartType.Column || result.Series.ChartType == SeriesChartType.Bar)
+                        if (highlightPoint && (result.Series.ChartType == SeriesChartType.Column || result.Series.ChartType == SeriesChartType.Bar))
                         {
                             pt.Color = ControlPaint.Light(origColor, 0.35f);
                             pt.BorderColor = Color.White;
                             pt.BorderWidth = 2;
                         }
-                        else
+                        else if (highlightPoint)
                         {
                             pt.MarkerStyle = MarkerStyle.Circle;
                             pt.MarkerSize = origMarkerSize + 4;
@@ -1574,7 +1677,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 {
                     if (lastPoint != null)
                     {
-                        ResetPoint(lastPoint, origColor, origBorderColor, origBorderWidth, origMarkerSize, origMarkerColor);
+                        if (highlightPoint)
+                            ResetPoint(lastPoint, origColor, origBorderColor, origBorderWidth, origMarkerSize, origMarkerColor);
                         lastPoint = null;
                         chart.Cursor = Cursors.Default;
                         _chartToolTip?.Hide(chart);
@@ -1589,7 +1693,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 {
                     if (lastPoint != null)
                     {
-                        ResetPoint(lastPoint, origColor, origBorderColor, origBorderWidth, origMarkerSize, origMarkerColor);
+                        if (highlightPoint)
+                            ResetPoint(lastPoint, origColor, origBorderColor, origBorderWidth, origMarkerSize, origMarkerColor);
                         lastPoint = null;
                         chart.Cursor = Cursors.Default;
                         _chartToolTip?.Hide(chart);
@@ -1618,13 +1723,20 @@ namespace QuanLyGym.UI.Forms.Admin
             try
             {
                 lvExpiring.Items.Clear();
-                var list = RevenueService.Instance.GetExpiringMemberships(30);
+                lvExpiring.HeaderStyle = ColumnHeaderStyle.Nonclickable;
+                lvExpiring.ShowItemToolTips = true;
+                lvExpiring.Columns.Clear();
+                lvExpiring.Columns.Add("HỘI VIÊN", 185);
+                lvExpiring.Columns.Add("CHI NHÁNH", 125);
+                lvExpiring.Columns.Add("GÓI TẬP", 185);
+                lvExpiring.Columns.Add("NGÀY HẾT HẠN", 110);
+                lvExpiring.Columns.Add("CÒN LẠI", 85);
+                var list = RevenueService.Instance.GetExpiringMemberships(15);
 
                 if (list.Count == 0)
                 {
-                    ListViewItem empty = new ListViewItem("Không có hội viên sắp hết hạn (30 ngày tới)");
-                    empty.SubItems.Add("");
-                    empty.SubItems.Add("");
+                    ListViewItem empty = new ListViewItem("Không có hội viên sắp hết hạn (15 ngày tới)");
+                    while (empty.SubItems.Count < lvExpiring.Columns.Count) empty.SubItems.Add("");
                     empty.ForeColor = MutedColor;
                     lvExpiring.Items.Add(empty);
                     return;
@@ -1646,7 +1758,7 @@ namespace QuanLyGym.UI.Forms.Admin
                         remainColor = Color.FromArgb(234, 179, 8); // Vàng
                     }
 
-                    AddExpiring(item.MemberName, item.BranchName, $"{item.DaysRemaining} ngày", remainColor);
+                    AddExpiring(item.MemberName, item.BranchName, item.PackageName, item.EndDate.ToString("dd/MM/yyyy"), $"{item.DaysRemaining} ngày", remainColor);
                 }
             }
             catch (Exception ex)
@@ -1655,14 +1767,19 @@ namespace QuanLyGym.UI.Forms.Admin
             }
         }
 
-        private void AddExpiring(string name, string branch, string remain, Color remainColor)
+        private void AddExpiring(string name, string branch, string package, string endDate, string remain, Color remainColor)
         {
             ListViewItem item = new ListViewItem(name);
             item.SubItems.Add(branch);
+            item.SubItems.Add(package);
+            item.SubItems.Add(endDate);
             item.SubItems.Add(remain);
             item.SubItems[1].ForeColor = MutedColor;
-            item.SubItems[2].ForeColor = remainColor;
+            item.SubItems[2].ForeColor = Color.FromArgb(244, 244, 245);
+            item.SubItems[3].ForeColor = MutedColor;
+            item.SubItems[4].ForeColor = remainColor;
             item.UseItemStyleForSubItems = false;
+            item.ToolTipText = $"{name}\nChi nhánh: {branch}\nGói tập: {package}\nNgày hết hạn: {endDate}\nCòn lại: {remain}";
             lvExpiring.Items.Add(item);
         }
 

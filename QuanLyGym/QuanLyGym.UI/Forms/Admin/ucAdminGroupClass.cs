@@ -31,6 +31,7 @@ namespace QuanLyGym.UI.Forms.Admin
         private TextBox _txtSearch = null!;
         private ComboBox _cboPT = null!;
         private ComboBox _cboRoom = null!;
+        private ComboBox _cboBranch = null!;
         private ComboBox _cboStatus = null!;
 
         private DataGridView _grid = null!;
@@ -298,6 +299,10 @@ namespace QuanLyGym.UI.Forms.Admin
             _cboRoom.SelectedIndexChanged += (s, e) => { if (!_suppressFilterEvents) ApplyFilter(); };
             flp.Controls.Add(_cboRoom);
 
+            _cboBranch = CreateFilterCombo(220);
+            _cboBranch.SelectedIndexChanged += (s, e) => { if (!_suppressFilterEvents) ApplyFilter(); };
+            flp.Controls.Add(_cboBranch);
+
             _cboStatus = CreateFilterCombo(165);
             _cboStatus.Items.AddRange(new object[] { "-- Trạng thái --", "Mở ĐK", "Đã đầy", "Đã đóng" });
             _cboStatus.SelectedIndex = 0;
@@ -466,6 +471,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 int prevPT = _cboPT.SelectedIndex > 0 && _cboPT.SelectedIndex - 1 < _pts.Count ? _pts[_cboPT.SelectedIndex - 1].PTID : 0;
                 int prevRoom = _cboRoom.SelectedIndex > 0 && _cboRoom.SelectedIndex - 1 < _rooms.Count ? _rooms[_cboRoom.SelectedIndex - 1].RoomID : 0;
+                int prevBranch = _cboBranch.SelectedIndex > 0 ? _rooms.Where(r => r.BranchID.HasValue).Select(r => new { r.BranchID, r.BranchName }).Distinct().ToList().ElementAtOrDefault(_cboBranch.SelectedIndex - 1)?.BranchID ?? 0 : 0;
 
                 _pts = GroupClassService.Instance.GetPTLookups();
                 _cboPT.Items.Clear();
@@ -488,6 +494,17 @@ namespace QuanLyGym.UI.Forms.Admin
                     if (_rooms[i].RoomID == prevRoom) rmSel = i + 1;
                 }
                 _cboRoom.SelectedIndex = rmSel;
+
+                var branches = _rooms.Where(r => r.BranchID.HasValue).GroupBy(r => r.BranchID).Select(g => g.First()).OrderBy(r => r.BranchName).ToList();
+                _cboBranch.Items.Clear();
+                _cboBranch.Items.Add("-- Tất cả chi nhánh --");
+                int branchSel = 0;
+                for (int i = 0; i < branches.Count; i++)
+                {
+                    _cboBranch.Items.Add(branches[i].BranchName);
+                    if (branches[i].BranchID == prevBranch) branchSel = i + 1;
+                }
+                _cboBranch.SelectedIndex = branchSel;
             }
             finally
             {
@@ -515,6 +532,9 @@ namespace QuanLyGym.UI.Forms.Admin
                 RoomID = _cboRoom.SelectedIndex > 0 && _cboRoom.SelectedIndex - 1 < _rooms.Count
                     ? _rooms[_cboRoom.SelectedIndex - 1].RoomID
                     : null,
+                BranchID = _cboBranch.SelectedIndex > 0
+                    ? _rooms.Where(r => r.BranchID.HasValue).GroupBy(r => r.BranchID).Select(g => g.First()).OrderBy(r => r.BranchName).ElementAtOrDefault(_cboBranch.SelectedIndex - 1)?.BranchID
+                    : null,
                 Status = _cboStatus.SelectedIndex > 0 ? (_cboStatus.SelectedItem?.ToString() ?? "Tất cả") : "Tất cả"
             };
 
@@ -535,6 +555,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 _txtSearch.Text = "";
                 _cboPT.SelectedIndex = 0;
                 _cboRoom.SelectedIndex = 0;
+                _cboBranch.SelectedIndex = 0;
                 _cboStatus.SelectedIndex = 0;
             }
             finally

@@ -43,6 +43,7 @@ namespace QuanLyGym.UI.Forms.PT
         private Panel pnlDetailHost = null!;
         private TableLayoutPanel tlpBottomCards = null!;
 
+        private FlowLayoutPanel assistantBar = null!;
         private Button btnBackToList = null!;
         private ListBox lstSearchSuggestions = null!;
         private readonly ToolTip _headerToolTip = new ToolTip();
@@ -172,6 +173,17 @@ namespace QuanLyGym.UI.Forms.PT
             // Thứ tự Add cho Dock.Top trong WinForms: add từ dưới lên trên
             pnlDetailHost.Controls.Add(pnlBottomRow);
             pnlDetailHost.Controls.Add(pnlChart);
+            assistantBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 4, 0, 4) };
+            var assistantButton = new Button { Text = "AI Tóm tắt & Đề xuất", AutoSize = true };
+            PTUITheme.StyleReviewButton(assistantButton, primary: true);
+            assistantButton.Click += (_, _) =>
+            {
+                if (_currentProfile == null) return;
+                using var assistant = new TrainerAssistantForm(_ptId, _currentProfile.MemberID);
+                assistant.ShowDialog(this);
+            };
+            assistantBar.Controls.Add(assistantButton);
+            pnlDetailHost.Controls.Add(assistantBar);
             pnlDetailHost.Controls.Add(pnlMemberBanner);
 
             // 3. Ô nhập Khối lượng cơ (MuscleMass) & Ghi chú trong pnlMeasurementsCard
@@ -709,7 +721,7 @@ namespace QuanLyGym.UI.Forms.PT
         {
             if (!_isDetailMode || pnlDetailHost == null || pnlChart == null || pnlBottomRow == null) return;
 
-            int availH = pnlDetailHost.ClientSize.Height - pnlMemberBanner.Height;
+            int availH = pnlDetailHost.ClientSize.Height - (assistantBar?.Height ?? 0) - pnlMemberBanner.Height;
             int bottomH = Math.Max(274, availH - 220);
             int chartH = Math.Clamp(availH - 274, 175, 240);
 

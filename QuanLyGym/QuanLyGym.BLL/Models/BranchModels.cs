@@ -91,6 +91,14 @@ namespace QuanLyGym.BLL.Models
         public int Count { get; set; }
     }
 
+    public class BranchMonthlyNewMembersDto
+    {
+        public int Month { get; set; }
+        public string Label { get; set; } = string.Empty;
+        public string BranchName { get; set; } = string.Empty;
+        public int Count { get; set; }
+    }
+
     public class BranchMonthlyRevenueDetailDto
     {
         public int Month { get; set; }
@@ -107,6 +115,7 @@ namespace QuanLyGym.BLL.Models
         public int ScheduleId { get; set; }
         public string MemberName { get; set; } = string.Empty;
         public string PTName { get; set; } = string.Empty;
+        public string BranchName { get; set; } = string.Empty;
         public DateTime TrainingDate { get; set; }
         public TimeSpan StartTime { get; set; }
         public TimeSpan EndTime { get; set; }
@@ -127,9 +136,10 @@ namespace QuanLyGym.BLL.Models
         public int MembershipId { get; set; }
         public string OrderCode => $"#OD-{MembershipId:D4}";
         public string CustomerName { get; set; } = string.Empty;
+        public string BranchName { get; set; } = string.Empty;
         public string PackageName { get; set; } = string.Empty;
         public DateTime PurchaseDate { get; set; }
-        public string PaymentMethod { get; set; } = "Tiền mặt";
+        public string PaymentMethod { get; set; } = "Chưa lưu trong CSDL";
         public decimal Amount { get; set; }
         public string Status { get; set; } = "Hoàn thành";
     }

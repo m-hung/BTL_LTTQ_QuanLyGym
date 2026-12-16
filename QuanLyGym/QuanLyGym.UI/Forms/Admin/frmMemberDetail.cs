@@ -4,6 +4,8 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Microsoft.EntityFrameworkCore;
+using QuanLyGym.DAL;
 
 namespace QuanLyGym.UI.Forms.Admin
 {
@@ -602,11 +604,32 @@ namespace QuanLyGym.UI.Forms.Admin
             lv.Columns.Add("Chi nhánh", 140);
             lv.Columns.Add("Thời lượng", 80);
 
-            // 4 check-in mẫu
-            lv.Items.Add(new ListViewItem(new[] { DateTime.Today.AddDays(-1).ToString("dd/MM HH:mm"), "Quận 1", "75 phút" }));
-            lv.Items.Add(new ListViewItem(new[] { DateTime.Today.AddDays(-3).ToString("dd/MM HH:mm"), "Quận 1", "90 phút" }));
-            lv.Items.Add(new ListViewItem(new[] { DateTime.Today.AddDays(-5).ToString("dd/MM HH:mm"), "Quận 1", "60 phút" }));
-            lv.Items.Add(new ListViewItem(new[] { DateTime.Today.AddDays(-8).ToString("dd/MM HH:mm"), "Bình Thạnh", "80 phút" }));
+            try
+            {
+                using var db = new AppDbContext();
+                var checkIns = db.CheckIns.AsNoTracking()
+                    .Include(c => c.Branch)
+                    .Where(c => c.MemberID == _member.Id)
+                    .OrderByDescending(c => c.CheckInTime)
+                    .Take(10)
+                    .ToList();
+                foreach (var checkIn in checkIns)
+                {
+                    lv.Items.Add(new ListViewItem(new[]
+                    {
+                        checkIn.CheckInTime.ToString("dd/MM HH:mm"),
+                        checkIn.Branch?.BranchName ?? _member.BranchName,
+                        "-"
+                    }));
+                }
+                if (checkIns.Count == 0)
+                    lv.Items.Add(new ListViewItem(new[] { "Chưa có dữ liệu", "-", "-" }));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[frmMemberDetail] Check-in load error: {ex.Message}");
+                lv.Items.Add(new ListViewItem(new[] { "Không tải được dữ liệu", "-", "-" }));
+            }
 
             pnlCheckIn.Controls.Add(lv);
 

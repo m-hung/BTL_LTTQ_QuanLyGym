@@ -39,6 +39,59 @@ namespace QuanLyGym.UI.Forms.PT
         public static readonly Font FontStatNumber = new Font("Segoe UI", 22f, FontStyle.Bold);
         public static readonly Font FontStatUnit = new Font("Segoe UI", 12f, FontStyle.Bold);
 
+        public static void StyleReviewButton(Button button, bool primary = false)
+        {
+            button.FlatStyle = FlatStyle.Flat;
+            button.UseVisualStyleBackColor = false;
+            button.BackColor = primary ? PrimaryLime : InputBg;
+            button.ForeColor = primary ? BgDark : TextWhite;
+            button.FlatAppearance.BorderColor = primary ? PrimaryLime : InputBorder;
+            button.FlatAppearance.MouseOverBackColor = primary ? LimeHover : CardHover;
+            button.Font = FontBold;
+            button.Padding = new Padding(10, 4, 10, 4);
+            button.Cursor = Cursors.Hand;
+        }
+
+        public static void StyleReviewTabs(TabControl tabs)
+        {
+            tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
+            tabs.Font = FontBold;
+            tabs.Padding = new Point(14, 6);
+            tabs.DrawItem += (_, e) =>
+            {
+                bool selected = e.Index == tabs.SelectedIndex;
+                using var background = new SolidBrush(selected ? CardHover : InputBg);
+                e.Graphics.FillRectangle(background, e.Bounds);
+                TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text, tabs.Font, e.Bounds,
+                    selected ? PrimaryLime : TextMuted,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                if (selected)
+                {
+                    using var accent = new Pen(PrimaryLime, 2);
+                    e.Graphics.DrawLine(accent, e.Bounds.Left, e.Bounds.Bottom - 2, e.Bounds.Right, e.Bounds.Bottom - 2);
+                }
+            };
+        }
+
+        public static void StyleReviewGrid(DataGridView grid)
+        {
+            grid.BackgroundColor = CardBg;
+            grid.GridColor = CardBorder;
+            grid.EnableHeadersVisualStyles = false;
+            grid.ColumnHeadersDefaultCellStyle.BackColor = InputBg;
+            grid.ColumnHeadersDefaultCellStyle.ForeColor = TextWhite;
+            grid.ColumnHeadersDefaultCellStyle.Font = FontSmallBold;
+            grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 5, 6, 5);
+            grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            grid.DefaultCellStyle.BackColor = CardBg;
+            grid.DefaultCellStyle.ForeColor = TextWhite;
+            grid.DefaultCellStyle.SelectionBackColor = LimeDark;
+            grid.DefaultCellStyle.SelectionForeColor = PrimaryLime;
+            grid.DefaultCellStyle.Font = FontRegular;
+            grid.DefaultCellStyle.Padding = new Padding(6, 4, 6, 4);
+            grid.AlternatingRowsDefaultCellStyle.BackColor = InputBg;
+        }
+
         public static void StyleDarkComboBox(ComboBox cbo)
         {
             cbo.FlatStyle = FlatStyle.Flat;

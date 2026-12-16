@@ -45,7 +45,7 @@ BEGIN
         MemberID INT NOT NULL FOREIGN KEY REFERENCES dbo.Members(MemberID),
         EnrollmentDate DATETIME2(7) NOT NULL,
         AttendanceStatus NVARCHAR(20) NOT NULL DEFAULT 'Attended'
-            CHECK (AttendanceStatus IN ('Attended', 'Absent', 'Cancelled')),
+            CHECK (AttendanceStatus IN ('Registered', 'Attended', 'Absent', 'Cancelled')),
         Note NVARCHAR(255) NULL
     );
 END";
@@ -483,6 +483,7 @@ END";
             using var db = new AppDbContext();
             var query = db.ClassEnrollments
                 .Include(e => e.Member)
+                    .ThenInclude(m => m!.Branch)
                 .Include(e => e.Class)
                     .ThenInclude(c => c!.PT)
                 .Include(e => e.Class)
@@ -534,6 +535,11 @@ END";
                     MemberID = e.MemberID,
                     MemberName = e.Member != null ? e.Member.FullName : "Hội viên",
                     MemberPhone = e.Member != null ? e.Member.Phone : "",
+                    MemberEmail = e.Member != null ? e.Member.Email : "",
+                    MemberGender = e.Member != null ? e.Member.Gender : "",
+                    MemberDateOfBirth = e.Member != null ? e.Member.DateOfBirth : null,
+                    MemberAddress = e.Member != null ? e.Member.Address : "",
+                    MemberBranchName = e.Member != null && e.Member.Branch != null ? e.Member.Branch.BranchName : "",
                     EnrollmentDate = e.EnrollmentDate,
                     AttendanceStatus = e.AttendanceStatus,
                     Note = e.Note
@@ -660,6 +666,7 @@ END";
 
             var classes = db.Classes
                 .Include(c => c.Room)
+                .Include(c => c.Branch)
                 .AsNoTracking()
                 .OrderBy(c => c.ClassName)
                 .ToList();

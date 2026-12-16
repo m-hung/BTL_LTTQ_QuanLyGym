@@ -153,19 +153,43 @@ namespace QuanLyGym.UI.Services
         /// <summary>
         /// Lấy lịch tập sắp tới với HLV (Bảng Schedules dành riêng cho tập cùng PT).
         /// </summary>
+        private static List<Schedule> ReadScheduleDetails(IQueryable<Schedule> query)
+        {
+            var rows = query.AsNoTracking().Include(s => s.Room).Include(s => s.Branch)
+                .Select(s => new
+                {
+                    Schedule = s,
+                    Trainer = s.PT == null ? null : new PT { PTID = s.PTID, FullName = s.PT.FullName, Branch = s.PT.Branch }
+                }).ToList();
+
+            foreach (var row in rows)
+                row.Schedule.PT = row.Trainer;
+            return rows.Select(row => row.Schedule).ToList();
+        }
+
+        private static List<CheckIn> ReadCheckInDetails(IQueryable<CheckIn> query)
+        {
+            var rows = query.AsNoTracking().Include(c => c.Branch)
+                .Select(c => new { CheckIn = c, TrainerName = c.PT == null ? null : c.PT.FullName })
+                .ToList();
+
+            foreach (var row in rows)
+            {
+                if (row.TrainerName != null)
+                    row.CheckIn.PT = new PT { PTID = row.CheckIn.PTID.GetValueOrDefault(), FullName = row.TrainerName };
+            }
+            return rows.Select(row => row.CheckIn).ToList();
+        }
+
         public List<Schedule> GetUpcomingSchedules()
         {
             try
             {
                 using var db = new AppDbContext();
-                return db.Schedules
-                    .Include(s => s.PT)
-                    .Include(s => s.Room)
-                    .Include(s => s.Branch)
+                return ReadScheduleDetails(db.Schedules
                     .Where(s => s.MemberID == CurrentMemberId && s.Status != "Cancelled")
                     .OrderBy(s => s.TrainingDate)
-                    .ThenBy(s => s.StartTime)
-                    .ToList();
+                    .ThenBy(s => s.StartTime));
             }
             catch
             {
@@ -181,14 +205,10 @@ namespace QuanLyGym.UI.Services
             try
             {
                 using var db = new AppDbContext();
-                return db.Schedules
-                    .Include(s => s.PT)
-                    .Include(s => s.Room)
-                    .Include(s => s.Branch)
+                return ReadScheduleDetails(db.Schedules
                     .Where(s => s.MemberID == CurrentMemberId)
                     .OrderByDescending(s => s.TrainingDate)
-                    .ThenByDescending(s => s.StartTime)
-                    .ToList();
+                    .ThenByDescending(s => s.StartTime));
             }
             catch
             {
@@ -204,14 +224,11 @@ namespace QuanLyGym.UI.Services
             try
             {
                 using var db = new AppDbContext();
-                return db.Schedules
-                    .Include(s => s.PT)
-                    .Include(s => s.Room)
-                    .Include(s => s.Branch)
+                return ReadScheduleDetails(db.Schedules
                     .Where(s => s.MemberID == CurrentMemberId && s.TrainingDate >= DateTime.Today && s.Status != "Cancelled")
                     .OrderBy(s => s.TrainingDate)
                     .ThenBy(s => s.StartTime)
-                    .FirstOrDefault();
+                    .Take(1)).FirstOrDefault();
             }
             catch
             {
@@ -227,12 +244,9 @@ namespace QuanLyGym.UI.Services
             try
             {
                 using var db = new AppDbContext();
-                return db.CheckIns
-                    .Include(c => c.PT)
-                    .Include(c => c.Branch)
+                return ReadCheckInDetails(db.CheckIns
                     .Where(c => c.MemberID == CurrentMemberId)
-                    .OrderByDescending(c => c.CheckInTime)
-                    .ToList();
+                    .OrderByDescending(c => c.CheckInTime));
             }
             catch
             {
@@ -248,12 +262,10 @@ namespace QuanLyGym.UI.Services
             try
             {
                 using var db = new AppDbContext();
-                return db.CheckIns
-                    .Include(c => c.Branch)
-                    .Include(c => c.PT)
+                return ReadCheckInDetails(db.CheckIns
                     .Where(c => c.MemberID == CurrentMemberId)
                     .OrderByDescending(c => c.CheckInTime)
-                    .FirstOrDefault();
+                    .Take(1)).FirstOrDefault();
             }
             catch
             {
@@ -269,12 +281,9 @@ namespace QuanLyGym.UI.Services
             try
             {
                 using var db = new AppDbContext();
-                return db.CheckIns
-                    .Include(c => c.Branch)
-                    .Include(c => c.PT)
+                return ReadCheckInDetails(db.CheckIns
                     .Where(c => c.MemberID == CurrentMemberId && c.CheckInTime.Year == year && c.CheckInTime.Month == month)
-                    .OrderByDescending(c => c.CheckInTime)
-                    .ToList();
+                    .OrderByDescending(c => c.CheckInTime));
             }
             catch
             {
@@ -328,7 +337,7 @@ namespace QuanLyGym.UI.Services
             {
                 using var db = new AppDbContext();
                 return db.Progresses
-                    .Include(p => p.PT)
+                    .AsNoTracking()
                     .Where(p => p.MemberID == CurrentMemberId)
                     .OrderByDescending(p => p.RecordDate)
                     .ThenByDescending(p => p.ProgressID)
@@ -345,12 +354,20 @@ namespace QuanLyGym.UI.Services
             try
             {
                 using var db = new AppDbContext();
-                return db.Progresses
-                    .Include(p => p.PT)
+                var rows = db.Progresses
+                    .AsNoTracking()
                     .Where(p => p.MemberID == CurrentMemberId)
                     .OrderByDescending(p => p.RecordDate)
                     .ThenByDescending(p => p.ProgressID)
+                    .Select(p => new { Measurement = p, TrainerName = p.PT == null ? null : p.PT.FullName })
                     .ToList();
+
+                foreach (var row in rows)
+                {
+                    if (row.TrainerName != null)
+                        row.Measurement.PT = new PT { PTID = row.Measurement.PTID, FullName = row.TrainerName };
+                }
+                return rows.Select(row => row.Measurement).ToList();
             }
             catch
             {
@@ -512,8 +529,8 @@ namespace QuanLyGym.UI.Services
                 }
 
                 // 4. Kiểm tra PT tồn tại & có bận ca đó không (Schedules + Classes)
-                var pt = db.PTs.FirstOrDefault(p => p.PTID == ptId && p.Status);
-                if (pt == null)
+                var trainerName = db.PTs.Where(p => p.PTID == ptId && p.Status).Select(p => p.FullName).FirstOrDefault();
+                if (trainerName == null)
                 {
                     message = "Huấn luyện viên đã chọn hiện không khả dụng.";
                     return false;
@@ -527,7 +544,7 @@ namespace QuanLyGym.UI.Services
 
                 if (ptScheduleConflict)
                 {
-                    message = $"HLV {pt.FullName} đã có lịch dạy khác trong khung giờ {start:hh\\:mm} - {end:hh\\:mm} ngày {targetDate:dd/MM/yyyy}. Vui lòng chọn giờ hoặc HLV khác.";
+                    message = $"HLV {trainerName} đã có lịch dạy khác trong khung giờ {start:hh\\:mm} - {end:hh\\:mm} ngày {targetDate:dd/MM/yyyy}. Vui lòng chọn giờ hoặc HLV khác.";
                     return false;
                 }
 
@@ -536,7 +553,7 @@ namespace QuanLyGym.UI.Services
                     .ToList();
                 if (ptClasses.Any(c => IsDayInClassSchedule(targetDate.DayOfWeek, c.DayOfWeek)))
                 {
-                    message = $"HLV {pt.FullName} có lịch đứng lớp tập nhóm vào khung giờ {start:hh\\:mm} - {end:hh\\:mm} ngày {targetDate:dd/MM/yyyy}. Vui lòng chọn khung giờ khác.";
+                    message = $"HLV {trainerName} có lịch đứng lớp tập nhóm vào khung giờ {start:hh\\:mm} - {end:hh\\:mm} ngày {targetDate:dd/MM/yyyy}. Vui lòng chọn khung giờ khác.";
                     return false;
                 }
 
@@ -890,15 +907,24 @@ namespace QuanLyGym.UI.Services
             try
             {
                 using var db = new AppDbContext();
-                var list = db.PTs
-                    .Include(p => p.Branch)
-                    .Where(p => p.Status)
-                    .OrderBy(p => p.BranchID)
-                    .ThenBy(p => p.FullName)
-                    .ToList();
-
-                if (list != null && list.Count > 0)
-                    return list;
+                var active = db.PTs.AsNoTracking().Where(p => p.Status)
+                    .OrderBy(p => p.BranchID).ThenBy(p => p.FullName);
+                try
+                {
+                    return active.Include(p => p.Branch).ToList();
+                }
+                catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 207 &&
+                    (ex.Message.Contains("AvatarPath", StringComparison.OrdinalIgnoreCase) ||
+                     ex.Message.Contains("Bio", StringComparison.OrdinalIgnoreCase)))
+                {
+                    return active.Select(p => new PT
+                    {
+                        PTID = p.PTID, AccountID = p.AccountID, FullName = p.FullName, Gender = p.Gender,
+                        DateOfBirth = p.DateOfBirth, Phone = p.Phone, Email = p.Email,
+                        Specialization = p.Specialization, Experience = p.Experience, Status = p.Status,
+                        BranchID = p.BranchID, Branch = p.Branch
+                    }).ToList();
+                }
             }
             catch
             {
@@ -1181,7 +1207,6 @@ namespace QuanLyGym.UI.Services
                 var query = db.Classes
                     .Include(c => c.Branch)
                     .Include(c => c.Room)
-                    .Include(c => c.PT)
                     .Where(c => c.Status);
 
                 if (branchId.HasValue && branchId.Value > 0)
@@ -1193,16 +1218,18 @@ namespace QuanLyGym.UI.Services
                     .OrderBy(c => c.BranchID)
                     .ThenBy(c => c.StartTime)
                     .ThenBy(c => c.ClassName)
+                    .Select(c => new { Class = c, TrainerName = c.PT == null ? null : c.PT.FullName })
                     .ToList();
 
-                var classIds = classes.Select(c => c.ClassID).ToList();
+                var classIds = classes.Select(c => c.Class.ClassID).ToList();
                 var activeEnrollments = db.ClassEnrollments
-                    .Where(e => classIds.Contains(e.ClassID) && e.AttendanceStatus == "Registered")
+                    .Where(e => classIds.Contains(e.ClassID) && e.AttendanceStatus != "Cancelled")
                     .ToList();
 
                 var result = new List<GroupClassViewItem>(classes.Count);
-                foreach (var c in classes)
+                foreach (var row in classes)
                 {
+                    var c = row.Class;
                     var classEnrolls = activeEnrollments.Where(e => e.ClassID == c.ClassID).ToList();
                     int enrolledDistinctMembers = classEnrolls.Select(e => e.MemberID).Distinct().Count();
                     var myEnroll = classEnrolls
@@ -1218,7 +1245,7 @@ namespace QuanLyGym.UI.Services
                         BranchID = c.BranchID,
                         BranchName = c.Branch?.BranchName ?? "Chi nhánh",
                         RoomName = c.Room?.RoomName ?? "Phòng tập",
-                        PTName = c.PT?.FullName ?? "Chưa phân công",
+                        PTName = row.TrainerName ?? "Chưa phân công",
                         DayOfWeek = c.DayOfWeek,
                         StartTime = c.StartTime,
                         EndTime = c.EndTime,
@@ -1248,8 +1275,6 @@ namespace QuanLyGym.UI.Services
                         .ThenInclude(c => c.Branch)
                     .Include(e => e.Class!)
                         .ThenInclude(c => c.Room)
-                    .Include(e => e.Class!)
-                        .ThenInclude(c => c.PT)
                     .Where(e => e.MemberID == CurrentMemberId)
                     .OrderByDescending(e => e.EnrollmentDate)
                     .ThenByDescending(e => e.EnrollmentID)
@@ -1304,7 +1329,7 @@ namespace QuanLyGym.UI.Services
                 bool alreadyRegistered = db.ClassEnrollments.Any(e =>
                     e.ClassID == classId &&
                     e.MemberID == CurrentMemberId &&
-                    e.AttendanceStatus == "Registered");
+                    e.AttendanceStatus != "Cancelled");
 
                 if (alreadyRegistered)
                 {
@@ -1313,7 +1338,7 @@ namespace QuanLyGym.UI.Services
                 }
 
                 int currentMembers = db.ClassEnrollments
-                    .Where(e => e.ClassID == classId && e.AttendanceStatus == "Registered")
+                    .Where(e => e.ClassID == classId && e.AttendanceStatus != "Cancelled")
                     .Select(e => e.MemberID)
                     .Distinct()
                     .Count();

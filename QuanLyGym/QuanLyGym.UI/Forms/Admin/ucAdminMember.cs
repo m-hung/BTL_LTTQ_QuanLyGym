@@ -5,6 +5,8 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
+using Microsoft.EntityFrameworkCore;
+using QuanLyGym.DAL;
 
 namespace QuanLyGym.UI.Forms.Admin
 {
@@ -109,8 +111,16 @@ namespace QuanLyGym.UI.Forms.Admin
 
         public ucAdminMember()
         {
-            InitializeData();
+            InitializeDataFromDatabase();
             BuildUI();
+            RefreshDataGrid();
+            RefreshKpis();
+        }
+
+        public void ReloadFromDatabase()
+        {
+            _members.Clear();
+            InitializeDataFromDatabase();
             RefreshDataGrid();
             RefreshKpis();
         }
@@ -118,6 +128,90 @@ namespace QuanLyGym.UI.Forms.Admin
         // =====================================================================
         // KHỞI TẠO DỮ LIỆU BAN ĐẦU
         // =====================================================================
+        private void InitializeDataFromDatabase()
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                List<QuanLyGym.DAL.Entities.Member> members;
+                try
+                {
+                    members = db.Members.AsNoTracking().Include(m => m.Branch).ToList();
+                }
+                catch (Exception memberBranchEx)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[ucAdminMember.InitializeDataFromDatabase] Branch relation unavailable: {memberBranchEx.Message}");
+                    members = db.Members.AsNoTracking().ToList();
+                }
+                var memberships = new List<QuanLyGym.DAL.Entities.Membership>();
+                try
+                {
+                    memberships = db.Memberships.AsNoTracking()
+                        .Include(m => m.Package)
+                        .Include(m => m.Branch)
+                        .ToList()
+                        .OrderByDescending(m => string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                        .ThenByDescending(m => m.RegisterDate)
+                        .ThenByDescending(m => m.EndDate)
+                        .ToList();
+                }
+                catch (Exception membershipEx)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[ucAdminMember.InitializeDataFromDatabase] Membership data unavailable: {membershipEx.Message}");
+                }
+                var checkIns = new Dictionary<int, (int Count, DateTime Last)>();
+                try
+                {
+                    checkIns = db.CheckIns.AsNoTracking()
+                        .GroupBy(c => c.MemberID)
+                        .Select(g => new { MemberID = g.Key, Count = g.Count(), Last = g.Max(c => c.CheckInTime) })
+                        .ToDictionary(x => x.MemberID, x => (x.Count, x.Last));
+                }
+                catch (Exception checkInEx)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[ucAdminMember.InitializeDataFromDatabase] CheckIn data unavailable: {checkInEx.Message}");
+                }
+
+                foreach (var member in members)
+                {
+                    var membership = memberships.FirstOrDefault(m => m.MemberID == member.MemberID);
+                    var branch = membership?.Branch ?? member.Branch;
+                    var packageName = membership?.Package?.PackageName ?? "Chưa đăng ký gói";
+                    var tier = packageName.IndexOf("platinum", StringComparison.OrdinalIgnoreCase) >= 0 ? "Platinum"
+                        : packageName.IndexOf("diamond", StringComparison.OrdinalIgnoreCase) >= 0 ? "VIP Diamond"
+                        : packageName.IndexOf("gold", StringComparison.OrdinalIgnoreCase) >= 0 ? "Gold"
+                        : packageName.IndexOf("silver", StringComparison.OrdinalIgnoreCase) >= 0 ? "Silver" : "Classic";
+                    checkIns.TryGetValue(member.MemberID, out var visit);
+
+                    _members.Add(new MemberItem
+                    {
+                        Id = member.MemberID,
+                        Code = $"HV-{member.MemberID:D3}",
+                        FullName = member.FullName,
+                        Gender = member.Gender,
+                        DateOfBirth = member.DateOfBirth,
+                        Phone = member.Phone,
+                        Email = member.Email,
+                        Address = member.Address,
+                        BranchName = branch?.BranchName ?? "Chưa phân chi nhánh",
+                        Tier = tier,
+                        PackageName = packageName,
+                        RegisterDate = membership?.RegisterDate ?? member.CreatedAt,
+                        StartDate = membership?.StartDate ?? member.CreatedAt,
+                        EndDate = membership?.EndDate ?? DateTime.MinValue,
+                        PaidAmount = membership != null ? (membership.PriceAtPurchase > 0 ? membership.PriceAtPurchase : membership.Price) : 0,
+                        TotalCheckIns = visit.Count,
+                        LastCheckIn = visit.Last == default ? null : visit.Last,
+                        _isSuspended = membership != null && !string.Equals(membership.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ucAdminMember.InitializeDataFromDatabase] Error: {ex.Message}");
+            }
+        }
+
         private void InitializeData()
         {
             // 1. Hội viên VIP Diamond
@@ -1045,6 +1139,20 @@ namespace QuanLyGym.UI.Forms.Admin
                 {
                     if (MessageBox.Show($"Xác nhận xóa hồ sơ hội viên '{member.FullName}' ({member.Code}) khỏi hệ thống?", "Xác nhận xóa", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     {
+                        try
+                        {
+                            using var db = new AppDbContext();
+                            var account = db.Members.Where(m => m.MemberID == member.Id).Select(m => m.Account).FirstOrDefault();
+                            var memberships = db.Memberships.Where(m => m.MemberID == member.Id).ToList();
+                            foreach (var membership in memberships) membership.Status = "Cancelled";
+                            if (account != null) account.Status = false;
+                            db.SaveChanges();
+                        }
+                        catch (Exception ex)
+                        {
+                            MessageBox.Show($"Không thể cập nhật dữ liệu database: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            return;
+                        }
                         _members.Remove(member);
                         RefreshDataGrid();
                         RefreshKpis();
@@ -1203,10 +1311,92 @@ namespace QuanLyGym.UI.Forms.Admin
             using var dlg = new frmMemberEdit(null);
             if (dlg.ShowDialog(this) == DialogResult.OK && dlg.ResultMember != null)
             {
+                if (!PersistMemberToDatabase(dlg.ResultMember, true))
+                {
+                    MessageBox.Show("Không thể lưu hội viên vào cơ sở dữ liệu.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
                 _members.Insert(0, dlg.ResultMember);
                 RefreshDataGrid();
                 RefreshKpis();
                 MessageBox.Show($"Đã đăng ký thành công hội viên mới '{dlg.ResultMember.FullName}' ({dlg.ResultMember.Code})!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
+        private bool PersistMemberToDatabase(MemberItem item, bool isNew)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var branch = db.Branches.FirstOrDefault(b => b.BranchName == item.BranchName || b.BranchName.Contains(item.BranchName));
+                if (isNew)
+                {
+                    var account = new QuanLyGym.DAL.Entities.Account
+                    {
+                        Username = string.IsNullOrWhiteSpace(item.Code) ? $"member_{Guid.NewGuid():N}"[..15] : item.Code,
+                        PasswordHash = "",
+                        Email = item.Email,
+                        Role = "Member",
+                        Status = true,
+                        CreatedAt = DateTime.Now
+                    };
+                    db.Accounts.Add(account);
+                    db.SaveChanges();
+                    var member = new QuanLyGym.DAL.Entities.Member
+                    {
+                        AccountID = account.AccountID,
+                        FullName = item.FullName,
+                        Gender = item.Gender,
+                        DateOfBirth = item.DateOfBirth,
+                        Phone = item.Phone,
+                        Email = item.Email,
+                        Address = item.Address,
+                        BranchID = branch?.BranchID,
+                        CreatedAt = item.RegisterDate == default ? DateTime.Now : item.RegisterDate
+                    };
+                    db.Members.Add(member);
+                    db.SaveChanges();
+                    item.Id = member.MemberID;
+                    item.Code = $"HV-{member.MemberID:D3}";
+                    var package = db.Packages.FirstOrDefault(p => p.Status && p.PackageName.Contains(item.Tier)) ?? db.Packages.FirstOrDefault(p => p.Status);
+                    if (package != null)
+                    {
+                        db.Memberships.Add(new QuanLyGym.DAL.Entities.Membership
+                        {
+                            MemberID = member.MemberID,
+                            PackageID = package.PackageID,
+                            Price = package.Price,
+                            PriceAtPurchase = item.PaidAmount,
+                            RegisterDate = item.RegisterDate == default ? DateTime.Now : item.RegisterDate,
+                            StartDate = item.StartDate,
+                            EndDate = item.EndDate,
+                            Status = "Active",
+                            BranchID = branch?.BranchID
+                        });
+                        db.SaveChanges();
+                    }
+                }
+                else
+                {
+                    var member = db.Members.Find(item.Id);
+                    if (member == null) return false;
+                    member.FullName = item.FullName;
+                    member.Gender = item.Gender;
+                    member.DateOfBirth = item.DateOfBirth;
+                    member.Phone = item.Phone;
+                    member.Email = item.Email;
+                    member.Address = item.Address;
+                    member.BranchID = branch?.BranchID;
+                    var account = db.Accounts.Find(member.AccountID);
+                    if (account != null) account.Status = !item._isSuspended;
+                    db.SaveChanges();
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ucAdminMember.PersistMemberToDatabase] Error: {ex.Message}");
+                return false;
             }
         }
 
@@ -1216,6 +1406,10 @@ namespace QuanLyGym.UI.Forms.Admin
             dlg.ShowDialog(this);
             if (dlg.DataChanged)
             {
+                if (!PersistMemberToDatabase(member, false))
+                {
+                    MessageBox.Show("Không thể lưu thay đổi hội viên vào cơ sở dữ liệu.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
                 RefreshDataGrid();
                 RefreshKpis();
             }
