@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
-using QuanLyGym.DAL.Entities;
+using QuanLyGym.BLL.Services;
 using QuanLyGym.UI.Services;
 using QuanLyGym.UI.Utils;
 
@@ -16,7 +16,8 @@ namespace QuanLyGym.UI.Forms.Member.Views
     public class frmMemberNotifications : Form
     {
         private readonly Action? _onChanged;
-        private List<Notification> _allNotifications = new List<Notification>();
+        private readonly Action<string>? _onNavigate;
+        private List<NotificationViewItem> _allNotifications = new List<NotificationViewItem>();
         private bool _onlyUnread = false;
 
         private Label lblUnreadBadge = null!;
@@ -26,9 +27,10 @@ namespace QuanLyGym.UI.Forms.Member.Views
         private Panel pnlScrollContainer = null!;
         private FlowLayoutPanel pnlList = null!;
 
-        public frmMemberNotifications(Action? onChanged = null)
+        public frmMemberNotifications(Action? onChanged = null, Action<string>? onNavigate = null)
         {
             _onChanged = onChanged;
+            _onNavigate = onNavigate;
             InitializeForm();
             LoadNotifications();
         }
@@ -317,7 +319,21 @@ namespace QuanLyGym.UI.Forms.Member.Views
             pnlList.ResumeLayout(true);
         }
 
-        private RoundedPanel CreateNotificationCard(Notification noti, int width, float scale)
+        private static string? ResolveTargetTab(NotificationViewItem noti)
+        {
+            string title = (noti.Title ?? string.Empty).ToLowerInvariant();
+            if (title.Contains("gói") || title.Contains("thẻ tập") || title.Contains("hết hạn"))
+                return "Membership";
+            if (title.Contains("lịch tập") || title.Contains("hẹn"))
+                return "Schedule";
+            if (title.Contains("lớp"))
+                return "GroupClass";
+            if (title.Contains("báo hỏng") || title.Contains("sự cố") || title.Contains("góp ý") || title.Contains("bảo trì"))
+                return "Incident";
+            return null;
+        }
+
+        private RoundedPanel CreateNotificationCard(NotificationViewItem noti, int width, float scale)
         {
             bool unread = !noti.IsRead;
             (string typeLabel, Color typeFore, Color typeBg) = GetTypeStyle(noti.NotificationType);
@@ -388,7 +404,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             string scopeText = noti.AccountID.HasValue
                 ? "Riêng tư"
-                : (noti.Branch != null ? noti.Branch.BranchName : "Toàn hệ thống");
+                : (!string.IsNullOrWhiteSpace(noti.BranchName) ? noti.BranchName : "Toàn hệ thống");
             Label lblScope = new Label
             {
                 Text = scopeText,
@@ -450,6 +466,12 @@ namespace QuanLyGym.UI.Forms.Member.Views
                     {
                         LoadNotifications();
                         _onChanged?.Invoke();
+                    }
+                    string? targetTab = ResolveTargetTab(noti);
+                    if (!string.IsNullOrEmpty(targetTab) && _onNavigate != null)
+                    {
+                        _onNavigate(targetTab);
+                        this.Close();
                     }
                 }
                 card.Click += OnReadClick;

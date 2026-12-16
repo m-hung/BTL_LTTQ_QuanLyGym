@@ -26,6 +26,7 @@ namespace QuanLyGym.DAL
         public DbSet<ClassEnrollment> ClassEnrollments { get; set; }
         public DbSet<ClassSessionAttendance> ClassSessionAttendances { get; set; }
         public DbSet<Notification> Notifications { get; set; }
+        public DbSet<NotificationRead> NotificationReads { get; set; }
 
         private static string? _resolvedConnectionString;
         private static readonly object _lock = new object();
@@ -145,6 +146,9 @@ namespace QuanLyGym.DAL
             modelBuilder.Entity<Incident>().HasOne(i => i.Branch).WithMany().HasForeignKey(i => i.BranchID).OnDelete(DeleteBehavior.SetNull);
             modelBuilder.Entity<Incident>().Property(i => i.Category).HasDefaultValue("Equipment");
             modelBuilder.Entity<Staff>().HasOne(s => s.PT).WithMany().HasForeignKey(s => s.PTID).OnDelete(DeleteBehavior.SetNull);
+            modelBuilder.Entity<NotificationRead>().HasIndex(nr => new { nr.NotificationID, nr.AccountID }).IsUnique();
+            modelBuilder.Entity<NotificationRead>().HasOne(nr => nr.Notification).WithMany().HasForeignKey(nr => nr.NotificationID).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<NotificationRead>().HasOne(nr => nr.Account).WithMany().HasForeignKey(nr => nr.AccountID).OnDelete(DeleteBehavior.NoAction);
             modelBuilder.Entity<Staff>().HasOne(s => s.Branch).WithMany().HasForeignKey(s => s.BranchID).OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<Class>().HasOne(c => c.PT).WithMany().HasForeignKey(c => c.PTID).OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<Class>().HasOne(c => c.Branch).WithMany().HasForeignKey(c => c.BranchID).OnDelete(DeleteBehavior.Restrict);

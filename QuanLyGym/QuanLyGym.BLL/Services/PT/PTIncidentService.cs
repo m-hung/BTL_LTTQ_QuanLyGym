@@ -324,6 +324,12 @@ namespace QuanLyGym.BLL.Services.PT
                 db.Incidents.Add(entity);
                 db.SaveChanges();
 
+                NotificationService.Instance.NotifyAdmins(
+                    $"HLV báo hỏng thiết bị: {eq.EquipmentName}",
+                    $"HLV vừa báo hỏng thiết bị {eq.EquipmentName} ({eq.EquipmentCode}). Nội dung: {cleanDesc}",
+                    "Maintenance",
+                    branchId);
+
                 _store.NotifyChanged();
 
                 string eqCode = string.IsNullOrWhiteSpace(eq.EquipmentCode) ? $"EQ-{eq.EquipmentID:D2}" : eq.EquipmentCode;
@@ -436,6 +442,12 @@ namespace QuanLyGym.BLL.Services.PT
 
                 db.Incidents.Add(entity);
                 db.SaveChanges();
+
+                NotificationService.Instance.NotifyAdmins(
+                    $"HLV phản ánh dịch vụ: {cleanTopic}",
+                    $"HLV vừa gửi phản ánh về \"{cleanTopic}\". Nội dung: {cleanDesc}",
+                    "System",
+                    branchId);
 
                 _store.NotifyChanged();
 

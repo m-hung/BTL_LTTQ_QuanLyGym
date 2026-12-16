@@ -238,8 +238,8 @@ namespace QuanLyGym.UI.Forms.PT
                 Rectangle bellRect = new Rectangle(br.X + (br.Width - bellSize) / 2 - 2, br.Y + (br.Height - bellSize) / 2 + 2, bellSize, bellSize);
                 PTUITheme.DrawVectorBell(pe.Graphics, bellRect, PTUITheme.PrimaryLime);
 
-                int totalNotifications = _pendingBookingCount + unreadReviewCount;
-                if (totalNotifications > 0)
+                int totalNotifCount = _pendingBookingCount + QuanLyGym.BLL.Services.NotificationService.Instance.GetUnreadCount(UserSession.AccountID, "PT", null);
+                if (totalNotifCount > 0)
                 {
                     int badgeSize = 22;
                     Rectangle badgeRect = new Rectangle(br.Right - badgeSize - 3, br.Y + 3, badgeSize, badgeSize);
@@ -257,7 +257,8 @@ namespace QuanLyGym.UI.Forms.PT
                     using (Font badgeFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
                     {
                         Rectangle textRect = new Rectangle(badgeRect.X, badgeRect.Y - 1, badgeRect.Width, badgeRect.Height);
-                        TextRenderer.DrawText(pe.Graphics, totalNotifications > 99 ? "99+" : totalNotifications.ToString(), badgeFont, textRect, Color.White,
+                        string badgeText = totalNotifCount > 99 ? "99+" : totalNotifCount.ToString();
+                        TextRenderer.DrawText(pe.Graphics, badgeText, badgeFont, textRect, Color.White,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                     }
                 }
@@ -680,20 +681,23 @@ namespace QuanLyGym.UI.Forms.PT
 
         private async Task OpenReviewNotificationAsync(int? notificationId)
         {
-            if (IsDisposed || Disposing) return;
-            var token = notificationLifetime.Token;
-            try
+            QuanLyGym.BLL.Services.NotificationService.Instance.EnsurePTDailyReminders(_currentPTId, UserSession.AccountID, null);
+            using (var center = new QuanLyGym.UI.Forms.Common.frmNotificationsCenter(
+                UserSession.AccountID,
+                "PT",
+                null,
+                _currentPTId,
+                RefreshSidebarState,
+                () =>
+                {
+                    using var modal = new frmXacNhanLichModal(_currentPTId);
+                    modal.OnBookingsChanged += RefreshSidebarState;
+                    modal.ShowDialog(this);
+                    RefreshSidebarState();
+                }))
             {
-                await reviewNotifications.MarkReviewNotificationsReadAsync(notificationId, token);
-                if (token.IsCancellationRequested) return;
-                SwitchTab(TabPlanReview);
-                await RefreshReviewNotificationCountAsync();
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-            catch (Microsoft.Data.SqlClient.SqlException ex)
-            {
-                System.Diagnostics.Debug.WriteLine(ex.Message);
-                if (!token.IsCancellationRequested) MessageBox.Show(this, "Chưa mở được thông báo. Vui lòng thử lại.", "Thông báo PT");
+                center.ShowDialog(this);
+                RefreshSidebarState();
             }
         }
 
@@ -707,8 +711,11 @@ namespace QuanLyGym.UI.Forms.PT
 
         private void frmPTMain_Load(object? sender, EventArgs e)
         {
-            //lblXinChao.Text = $"Xin chào, {UserSession.DisplayName}";
-            //lblTenDangNhap.Text = $"Tên đăng nhập: {UserSession.Username}";
+            QuanLyGym.BLL.Services.NotificationService.Instance.EnsurePTDailyReminders(_currentPTId, UserSession.AccountID, null);
+            var ptNotiTimer = new System.Windows.Forms.Timer { Interval = 45000 };
+            ptNotiTimer.Tick += (s, ev) => RefreshSidebarState();
+            ptNotiTimer.Start();
+            this.FormClosed += (s, ev) => { ptNotiTimer.Stop(); ptNotiTimer.Dispose(); };
         }
 
         private void btnDangXuat_Click(object? sender, EventArgs e)
