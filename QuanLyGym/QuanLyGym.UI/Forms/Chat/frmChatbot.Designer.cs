@@ -49,7 +49,7 @@ namespace QuanLyGym.UI.Forms.Chat
             MinimumSize = new System.Drawing.Size(520, 480);
             Name = "frmChatbot";
             StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            Text = "Gym AI Assistant - Trợ lý thông minh";
+            Text = "Trợ lý AI";
             ResumeLayout(false);
         }
 

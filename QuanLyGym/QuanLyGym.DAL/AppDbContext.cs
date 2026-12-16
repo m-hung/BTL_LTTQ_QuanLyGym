@@ -49,11 +49,15 @@ namespace QuanLyGym.DAL
                         string customServer = File.ReadAllText(configPath).Trim();
                         if (!string.IsNullOrWhiteSpace(customServer))
                         {
-                            string customConnStr = customServer.Contains(";")
+                            bool isFullConnStr = customServer.Contains(";");
+                            string customConnStr = isFullConnStr
                                 ? customServer
                                 : $@"Server={customServer};Database=QuanLyGymFullDB;Trusted_Connection=True;TrustServerCertificate=True;";
+                            string testConnStr = isFullConnStr
+                                ? customConnStr + ";Connect Timeout=2;"
+                                : $@"Server={customServer};Database=master;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=2;";
 
-                            using var conn = new Microsoft.Data.SqlClient.SqlConnection(customConnStr + ";Connect Timeout=2;");
+                            using var conn = new Microsoft.Data.SqlClient.SqlConnection(testConnStr);
                             conn.Open();
                             _resolvedConnectionString = customConnStr;
                             return _resolvedConnectionString;
@@ -74,12 +78,30 @@ namespace QuanLyGym.DAL
                     @"127.0.0.1"
                 };
 
+                // Ưu tiên instance đã có sẵn database QuanLyGymFullDB
                 foreach (var server in candidateServers)
                 {
-                    string testConnStr = $@"Server={server};Database=QuanLyGymFullDB;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=2;";
+                    string testDbConnStr = $@"Server={server};Database=QuanLyGymFullDB;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=2;";
                     try
                     {
-                        using var conn = new Microsoft.Data.SqlClient.SqlConnection(testConnStr);
+                        using var conn = new Microsoft.Data.SqlClient.SqlConnection(testDbConnStr);
+                        conn.Open();
+                        _resolvedConnectionString = $@"Server={server};Database=QuanLyGymFullDB;Trusted_Connection=True;TrustServerCertificate=True;";
+                        return _resolvedConnectionString;
+                    }
+                    catch
+                    {
+                        // Thử tiếp server khác
+                    }
+                }
+
+                // Nếu database chưa được tạo (chạy Update-Database lần đầu), dò server đang chạy qua master
+                foreach (var server in candidateServers)
+                {
+                    string testMasterConnStr = $@"Server={server};Database=master;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=2;";
+                    try
+                    {
+                        using var conn = new Microsoft.Data.SqlClient.SqlConnection(testMasterConnStr);
                         conn.Open();
                         _resolvedConnectionString = $@"Server={server};Database=QuanLyGymFullDB;Trusted_Connection=True;TrustServerCertificate=True;";
                         return _resolvedConnectionString;

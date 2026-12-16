@@ -20,8 +20,12 @@ namespace QuanLyGym.UI.Forms.Chat
         private int _dotCount = 0;
 
         // Service xử lý nghiệp vụ kết nối SQL Server Database & BMI
-        private readonly GeminiChatSession _session = new(Helpers.UserSession.Role, Helpers.UserSession.AccountID);
+        private readonly GeminiChatSession _session = new(Helpers.UserSession.Role, Helpers.UserSession.AccountID, Services.MemberService.Instance.CurrentMemberId);
         private readonly CancellationTokenSource _lifetime = new();
+        private readonly Font _textFont = new("Segoe UI", 9.75F, FontStyle.Regular);
+        private readonly Font _boldFont = new("Segoe UI", 9.75F, FontStyle.Bold);
+        private readonly Font _metaFont = new("Segoe UI", 8.5F, FontStyle.Regular);
+        private readonly Font _senderFont = new("Segoe UI", 8.25F, FontStyle.Bold);
 
         /// <summary>
         /// Cho phép tầng ngoài (Form cha hoặc BLL) đăng ký hàm xử lý AI tùy biến (Gemini, OpenAI, Local LLM,...).
@@ -31,121 +35,46 @@ namespace QuanLyGym.UI.Forms.Chat
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Func<string, Task<string>>? CustomAiHandler { get; set; }
 
-        private readonly FlowLayoutPanel planControls = new() { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true };
-        private string? latestPlan;
-        private string latestGoal = "";
-        private readonly Button savePlan = new() { Text = "Lưu vào lộ trình của tôi", AutoSize = true, Enabled = false };
+        internal void UseTrainer(int ptId) => _session.TrainerId = ptId;
 
-        private void SaveTrainingPlan(object? sender, EventArgs e)
+        internal void UseTrainingPlan(int planId)
         {
-            if (latestPlan == null) return;
-            try
-            {
-                using var db = new QuanLyGym.DAL.AppDbContext();
-                int memberId = Services.MemberService.Instance.CurrentMemberId;
-                int accountId = Helpers.UserSession.AccountID;
-                if (Helpers.UserSession.Role != Helpers.UserSession.ROLE_MEMBER || accountId <= 0 ||
-                    !db.Members.Any(m => m.MemberID == memberId && m.AccountID == accountId))
-                {
-                    MessageBox.Show(this, "Không tìm thấy hồ sơ hội viên của phiên hiện tại. Vui lòng đăng nhập lại.",
-                        "Chưa lưu được lộ trình");
-                    return;
-                }
-                db.TrainingPlans.Add(new QuanLyGym.DAL.Entities.TrainingPlan
-                {
-                    MemberID = memberId, Goal = latestGoal, Title = $"Lộ trình {latestGoal.ToLower()}",
-                    Content = latestPlan, Source = "AI"
-                });
-                db.SaveChanges();
-                savePlan.Enabled = false;
-                MessageBox.Show(this, "Đã lưu. Bạn có thể mở lại trong Lộ trình của tôi.", "Lộ trình của tôi");
-            }
-            catch (Exception ex)
-            { MessageBox.Show(this, ex.Message, "Chưa lưu được lộ trình"); }
-        }
-
-        private readonly string planDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "QuanLyGym", "TrainingPlans", Helpers.UserSession.AccountID.ToString());
-
-        private void BrowseTrainingPlans(object? sender, EventArgs e)
-        {
-            try
-            {
-                var paths = Directory.Exists(planDirectory)
-                    ? Directory.GetFiles(planDirectory, "*.md").OrderByDescending(Path.GetFileName, StringComparer.Ordinal).ToArray()
-                    : Array.Empty<string>();
-                using var db = new QuanLyGym.DAL.AppDbContext();
-                var shared = db.TrainingPlans.Where(p => !p.IsDeleted && p.Member!.AccountID == Helpers.UserSession.AccountID)
-                    .OrderByDescending(p => p.TrainingPlanId).Select(p => new { p.Title, p.Source, p.Content, p.Nutrition }).ToList();
-                if (paths.Length == 0 && shared.Count == 0)
-                {
-                    MessageBox.Show(this, "Bạn chưa lưu lộ trình nào.", "Lộ trình của tôi");
-                    return;
-                }
-                using var picker = new Form { Text = "Lộ trình của tôi", StartPosition = FormStartPosition.CenterParent,
-                    Size = new Size(460, 360), MinimizeBox = false, MaximizeBox = false };
-                var list = new ListBox { Dock = DockStyle.Fill };
-                foreach (var p in shared) list.Items.Add($"{p.Title} ({p.Source})");
-                foreach (var path in paths)
-                    list.Items.Add($"Lộ trình ngày {File.GetCreationTime(path):dd/MM/yyyy • HH:mm:ss}");
-                list.SelectedIndex = 0;
-                var read = new Button { Text = "Xem trong chat", Dock = DockStyle.Bottom, DialogResult = DialogResult.OK };
-                list.DoubleClick += (_, _) => picker.DialogResult = DialogResult.OK;
-                picker.Controls.Add(list);
-                picker.Controls.Add(read);
-                picker.AcceptButton = read;
-                if (picker.ShowDialog(this) == DialogResult.OK)
-                    {
-                    int index = list.SelectedIndex;
-                    AddMessage(index < shared.Count ? string.Join("\n\n", new[] { shared[index].Content, shared[index].Nutrition }.Where(x => !string.IsNullOrWhiteSpace(x))) :
-                        File.ReadAllText(paths[index - shared.Count]), false);
-                }
-            }
-            catch (Exception ex)
-            { MessageBox.Show(this, ex.Message, "Chưa mở được lộ trình"); }
-        }
-        private void OpenTrainingPlan(object? sender, EventArgs e)
-        {
-            var service = Services.MemberService.Instance;
-            var latest = service.GetProgressHistory().FirstOrDefault();
-            using var form = new TrainingPlanForm(_session, latest, service.GetCurrentMember());
-            if (form.ShowDialog(this) == DialogResult.OK && form.Plan != null)
-            {
-                AddMessage("Tạo lộ trình tập luyện và dinh dưỡng", true);
-                latestPlan = form.Plan;
-                latestGoal = form.Goal;
-                savePlan.Enabled = true;
-                AddMessage(form.Plan, false);
-            }
+            _session.SelectedPlanId = planId;
+            AddMessage("Bạn có thể hỏi về lịch tập hoặc bài thay thế cho giáo án đã chọn.", false);
         }
         public ucChatbot()
         {
             InitializeComponent();
-            Disposed += (_, _) => { _lifetime.Cancel(); _lifetime.Dispose(); };
+            _session.ConfirmPlanSharing = () => MessageBox.Show(this,
+                "Gửi nội dung lịch tập đã chọn đến Trợ lý AI trực tuyến để nhận gợi ý?",
+                "Hỏi về giáo án", MessageBoxButtons.YesNo) == DialogResult.Yes;
+            Disposed += (_, _) =>
+            {
+                _lifetime.Cancel();
+                _lifetime.Dispose();
+                _textFont.Dispose();
+                _boldFont.Dispose();
+                _metaFont.Dispose();
+                _senderFont.Dispose();
+            };
 
             // Bật DoubleBuffered cho container để cuộn mượt mà và chống giật nháy hình (flicker)
             EnableDoubleBuffering(pnlChatContainer);
-            if (Helpers.UserSession.Role == Helpers.UserSession.ROLE_MEMBER)
-            {
-                Controls.Add(planControls);
-                Controls.SetChildIndex(planControls, 1);
-                var open = new Button { Text = "Lên lịch tập cho mình", AutoSize = true };
-                open.Click += OpenTrainingPlan;
-                planControls.Controls.Add(open);
-                savePlan.Click += SaveTrainingPlan;
-                planControls.Controls.Add(savePlan);
-                var saved = new Button { Text = "Lộ trình của tôi", AutoSize = true };
-                saved.Click += BrowseTrainingPlans;
-                planControls.Controls.Add(saved);
-            }
         }
 
         private void ucChatbot_Load(object sender, EventArgs e)
         {
+            lblSubtitle.Text = Helpers.UserSession.Role switch
+            {
+                Helpers.UserSession.ROLE_ADMIN => "|   Tra cứu doanh thu, thiết bị, sự cố & vận hành",
+                Helpers.UserSession.ROLE_PT => "|   Tra cứu lịch dạy, lớp phụ trách & học viên",
+                _ => "|   Tư vấn bài tập, dinh dưỡng & thông tin phòng tập"
+            };
+
             // Định vị subtitle luôn cách nhãn trạng thái 8px, chống đè chữ ở mọi tỷ lệ DPI màn hình
             lblSubtitle.Left = lblStatus.Right + 8;
 
-            // Hiển thị tin nhắn chào mừng ban đầu từ Gym AI
+            // Hiển thị tin nhắn chào mừng ban đầu từ Trợ lý AI
             DisplayInitialGreeting();
 
             // Focus vào ô nhập liệu để người dùng có thể gõ ngay
@@ -163,16 +92,27 @@ namespace QuanLyGym.UI.Forms.Chat
                     "• Gói tập của mình đăng ký ở chi nhánh nào?\n" +
                     "• Gói của mình hết hạn ngày nào?\n" +
                     "• Mình còn bao nhiêu buổi PT?\n" +
-                    "• Lần đo InBody gần nhất của mình thế nào?", isUser: false);
+                                        "• Tuần này mình có lịch PT khi nào?\n" +
+                    "• Chi nhánh mình có lớp nào còn chỗ?\n" +
+                    "• Tháng này mình đi tập mấy buổi?\n" +
+                    "• So sánh các lần đo InBody gần đây", isUser: false);
                 return;
             }
-            string greeting = "Xin chào! 👋 Tôi là Trợ lý AI kết nối hệ thống dữ liệu QuanLyGym.\n" +
-                              "Tôi có thể hỗ trợ bạn:\n" +
-                              "• 📊 Tính chỉ số BMI & tư vấn thể trạng (ví dụ: 'tính bmi cao 1m70 nặng 65kg')\n" +
-                              "• 🏋️ Tra cứu danh sách & thông tin Huấn luyện viên PT trong Database\n" +
-                              "• 💳 Tra cứu bảng giá & chi tiết các gói tập (Packages)\n" +
-                              "• 🏢 Xem địa chỉ chi nhánh, giờ mở cửa & máy tập phòng gym\n\n" +
-                              "Hôm nay bạn cần tôi hỗ trợ điều gì?";
+            string greeting = Helpers.UserSession.Role == Helpers.UserSession.ROLE_ADMIN
+                ? "Trợ lý AI vận hành\n\n" +
+                  "• AI Tóm tắt vận hành hôm nay\n" +
+                  "• Tháng này chi nhánh nào doanh thu cao nhất?\n" +
+                  "• Gói tập nào bán chạy nhất tháng này?\n" +
+                  "• Có bao nhiêu hội viên sắp hết hạn gói trong 7 ngày tới?\n" +
+                  "• Thiết bị nào đang hỏng hoặc sắp đến hạn bảo trì?\n" +
+                  "• Hiện có bao nhiêu sự cố chưa xử lý?\n" +
+                  "• Tải lịch và tỷ lệ hủy lịch của PT tháng này?\n" +
+                  "• Lớp nào ít học viên nhất và khung giờ cao điểm check-in?"
+                : "Trợ lý AI huấn luyện\n\n" +
+                  "• Hôm nay mình dạy những ca nào?\n" +
+                  "• Tuần này mình phụ trách những lớp nào?\n" +
+                  "• Khung giờ trống hôm nay của mình là khi nào?\n" +
+                  "• Học viên [họ tên đầy đủ] còn bao nhiêu buổi PT?";
             AddMessage(greeting, isUser: false);
         }
 
@@ -196,6 +136,13 @@ namespace QuanLyGym.UI.Forms.Chat
         /// <summary>
         /// Luồng xử lý gửi tin nhắn chính (Bất đồng bộ - async/await)
         /// </summary>
+        internal Task AskAsync(string question)
+        {
+            if (!btnSend.Enabled) return Task.CompletedTask;
+            txtMessageInput.Text = question;
+            return ExecuteSendMessageAsync();
+        }
+
         private async Task ExecuteSendMessageAsync()
         {
             string query = txtMessageInput.Text.Trim();
@@ -275,8 +222,8 @@ namespace QuanLyGym.UI.Forms.Chat
             if (containerWidth < 250) containerWidth = 250;
 
             int maxBubbleWidth = (int)(containerWidth * 0.75); // Bong bóng chiếm tối đa 75% chiều rộng
-            Font textFont = new Font("Segoe UI", 9.75F, FontStyle.Regular);
-            Font metaFont = new Font("Segoe UI", 8.5F, FontStyle.Regular);
+            Font textFont = _textFont;
+            Font metaFont = _metaFont;
 
             // Đo kích thước thực tế của đoạn text
             Size proposedSize = new Size(maxBubbleWidth - 28, int.MaxValue);
@@ -315,7 +262,8 @@ namespace QuanLyGym.UI.Forms.Chat
                 // WinForms positions new controls relative to the scrolled viewport.
                 Location = new Point(14, _currentContentHeight + pnlChatContainer.AutoScrollPosition.Y),
                 BackColor = Color.Transparent,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Tag = isUser
             };
 
             // 2. Khung bong bóng tin nhắn (Bubble Panel)
@@ -350,8 +298,8 @@ namespace QuanLyGym.UI.Forms.Chat
             Label lblSender = new Label
             {
                 AutoSize = false,
-                Text = isUser ? "Bạn" : "🤖 Gym AI Assistant",
-                Font = new Font("Segoe UI", 8.25F, FontStyle.Bold),
+                Text = isUser ? "Bạn" : "🤖 Trợ lý AI",
+                Font = _senderFont,
                 ForeColor = isUser ? Color.FromArgb(224, 242, 254) : Color.FromArgb(30, 41, 59),
                 Location = new Point(12, senderTop),
                 Size = new Size(bubbleWidth - 24, senderHeight),
@@ -396,7 +344,6 @@ namespace QuanLyGym.UI.Forms.Chat
                 int measured = textHeight;
                 rich.ContentsResized += (_, e) => measured = e.NewRectangle.Height + 4;
                 _ = rich.Handle;
-                using var bold = new Font(textFont, FontStyle.Bold);
                 var lines = message.Replace("\r\n", "\n").Split('\n');
                 for (int i = 0; i < lines.Length; i++)
                 {
@@ -407,7 +354,7 @@ namespace QuanLyGym.UI.Forms.Chat
                     var parts = line.Split("**");
                     for (int j = 0; j < parts.Length; j++)
                     {
-                        rich.SelectionFont = heading || j % 2 == 1 ? bold : textFont;
+                        rich.SelectionFont = heading || j % 2 == 1 ? _boldFont : textFont;
                         rich.SelectedText = parts[j];
                     }
                     if (i < lines.Length - 1) rich.SelectedText = "\n";
@@ -467,7 +414,6 @@ namespace QuanLyGym.UI.Forms.Chat
         /// </summary>
         private void SetInputState(bool isProcessing)
         {
-            planControls.Enabled = !isProcessing;
             btnClearChat.Enabled = !isProcessing;
             btnSend.Enabled = !isProcessing;
             btnSend.BackColor = isProcessing ? Color.FromArgb(148, 163, 184) : Color.FromArgb(37, 99, 235);
@@ -497,8 +443,6 @@ namespace QuanLyGym.UI.Forms.Chat
             if (confirm == DialogResult.Yes)
             {
                 _session.Clear();
-                latestPlan = null;
-                savePlan.Enabled = false;
 
                 pnlChatContainer.Controls.Clear();
                 _currentContentHeight = 12;
@@ -520,6 +464,11 @@ namespace QuanLyGym.UI.Forms.Chat
                 if (ctrl is Panel row)
                 {
                     row.Width = newWidth;
+                    if (row.Tag is true && row.Controls.Count > 0)
+                    {
+                        Control bubble = row.Controls[0];
+                        bubble.Location = new Point(Math.Max(0, newWidth - bubble.Width), 0);
+                    }
                 }
             }
             pnlChatContainer.ResumeLayout();

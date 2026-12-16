@@ -88,7 +88,7 @@ namespace QuanLyGym.UI.Forms.Chat
             lblTitle.Name = "lblTitle";
             lblTitle.Size = new System.Drawing.Size(205, 25);
             lblTitle.TabIndex = 0;
-            lblTitle.Text = "🤖 Gym AI Assistant";
+            lblTitle.Text = "🤖 Trợ lý AI";
             lblTitle.UseMnemonic = false;
             // 
             // lblStatus

@@ -15,8 +15,10 @@ internal sealed class TrainingPlanForm : Form
     private readonly CancellationTokenSource lifetime = new();
     public string Goal { get; private set; } = "";
     public string? Plan { get; private set; }
+    public string Content { get; private set; } = "";
+    public string Nutrition { get; private set; } = "";
 
-    public TrainingPlanForm(GeminiChatSession session, Progress? latest, QuanLyGym.DAL.Entities.Member? member)
+    public TrainingPlanForm(GeminiChatSession session, Progress? latest, QuanLyGym.DAL.Entities.Member? member, string? previousWorkout = null, string? previousGoal = null)
     {
         Text = "Tạo lộ trình cùng AI";
         StartPosition = FormStartPosition.CenterParent;
@@ -45,6 +47,9 @@ internal sealed class TrainingPlanForm : Form
         if (member != null && gender.Items.Contains(member.Gender)) gender.SelectedItem = member.Gender;
         Heading("Lịch tập và dinh dưỡng");
         var goal = Choice("Mục tiêu", ["Giảm mỡ", "Tăng cơ", "Giữ dáng", "Tăng thể lực"]);
+        if (previousGoal != null && goal.Items.Contains(previousGoal)) goal.SelectedItem = previousGoal;
+        if (!string.IsNullOrWhiteSpace(previousWorkout))
+            consent.Text = "Tôi đồng ý gửi biểu mẫu và lịch tập cũ đến Trợ lý AI để tạo một bản chi tiết mới.";
         var experience = Choice("Kinh nghiệm", ["Mới bắt đầu", "Dưới 6 tháng", "Từ 6 tháng trở lên"]);
         var count = Choice("Số buổi mỗi tuần", ["2", "3", "4", "5"]);
         count.SelectedIndex = 1;
@@ -107,7 +112,10 @@ internal sealed class TrainingPlanForm : Form
             try
             {
                 Goal = goal.Text;
-                Plan = await session.CreateTrainingPlanAsync(goal.Text, experience.Text, availability, details, lifetime.Token);
+                var draft = await session.CreateTrainingPlanAsync(goal.Text, experience.Text, availability, details, lifetime.Token, previousWorkout);
+                Content = draft.Content;
+                Nutrition = draft.Nutrition;
+                Plan = draft.Preview;
                 if (!IsDisposed && !lifetime.IsCancellationRequested) DialogResult = DialogResult.OK;
             }
             catch (Exception) when (IsDisposed || !Visible) { }

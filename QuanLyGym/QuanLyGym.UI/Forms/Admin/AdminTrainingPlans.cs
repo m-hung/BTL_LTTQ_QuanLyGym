@@ -110,10 +110,14 @@ internal sealed class AdminTrainingPlans : UserControl
         var existing = grid.CurrentRow?.Tag as TrainingPlan;
         if (action != "Tạo giáo án" && existing == null) return;
         var plan = action == "Tạo giáo án" ? new TrainingPlan { Source = "HLV" } : existing!;
+        bool isNew = plan.TrainingPlanId == 0;
+        int originalMemberId = plan.MemberID;
+        string originalSource = plan.Source;
+        bool originalEnabled = plan.Enabled;
         try
         {
             using var db = new AppDbContext();
-            if (plan.TrainingPlanId != 0) db.Entry(plan).State = EntityState.Unchanged;
+            if (!isNew) db.Entry(plan).State = EntityState.Unchanged;
             if (action == "Xóa")
             {
                 if (MessageBox.Show(this, $"Xóa giáo án «{plan.Title}»?", "Xác nhận", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
@@ -122,15 +126,21 @@ internal sealed class AdminTrainingPlans : UserControl
             else
             {
                 if (!Edit(db, plan, action == "Xem")) return;
-                if (plan.Source == "HLV" && !MembersWithActivePtPackage(db).Contains(plan.MemberID))
+                bool requiresActivePtPackage = plan.Source == "HLV" &&
+                    (isNew || plan.MemberID != originalMemberId || originalSource != "HLV" || (!originalEnabled && plan.Enabled));
+                if (requiresActivePtPackage && !MembersWithActivePtPackage(db).Contains(plan.MemberID))
                 {
                     MessageBox.Show(this, "Hội viên đã chọn hiện không có gói tập kèm HLV còn hiệu lực.", "Chưa lưu được giáo án");
                     Reload();
                     return;
                 }
             }
-            if (plan.TrainingPlanId == 0) db.TrainingPlans.Add(plan);
+            if (isNew) db.TrainingPlans.Add(plan);
             db.SaveChanges();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            MessageBox.Show(this, "Giáo án này đã được cập nhật ở cửa sổ khác. Danh sách sẽ được tải lại.", "Chưa lưu được thay đổi");
         }
         catch (Exception ex) { MessageBox.Show(this, ex.GetBaseException().Message, "Chưa lưu được thay đổi"); }
         Reload();
@@ -166,10 +176,13 @@ internal sealed class AdminTrainingPlans : UserControl
         var coach = Selector(); Bind(coach, trainers, "Chưa gán"); coach.SelectedItem = trainers.Find(t => t.Id == p.PTID) ?? coach.Items[0];
         var origin = Selector(); origin.Items.AddRange(["HLV", "AI"]); origin.SelectedItem = p.Source;
         var eligibleMembers = view ? null : MembersWithActivePtPackage(db).Distinct().ToHashSet();
+        bool keepExistingMember = !view && p.TrainingPlanId != 0 && p.Source == "HLV" && p.MemberID > 0;
         void RefreshMemberChoices(int preferredMemberId)
         {
             var choices = eligibleMembers != null && origin.Text == "HLV"
-                ? members.Where(m => eligibleMembers.Contains(m.Id)).ToArray()
+                ? members.Where(m => eligibleMembers.Contains(m.Id) || (keepExistingMember && m.Id == p.MemberID))
+                    .Select(m => !eligibleMembers.Contains(m.Id) ? new Option(m.Id, $"{m.Name} (hết hạn gói PT)") : m)
+                    .ToArray()
                 : members.ToArray();
             who.Items.Clear();
             who.Items.AddRange(choices);

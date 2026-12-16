@@ -27,6 +27,7 @@
             Role = string.Empty;
             FullName = null;
             IsLoggingOut = false;
+            Services.MemberService.Instance.CurrentMemberId = 0;
         }
 
         /// <summary>Hỏi xác nhận và đóng form để đăng xuất.</summary>

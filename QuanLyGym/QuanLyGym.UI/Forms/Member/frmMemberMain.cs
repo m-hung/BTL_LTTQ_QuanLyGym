@@ -265,6 +265,7 @@ namespace QuanLyGym.UI.Forms.Member
             navButtons.Add(btnNavGroupClass);
             navButtons.Add(btnNavCheckIn);
             navButtons.Add(btnNavProgress);
+            navButtons.Add(CreateNavButton("▤  Giáo án của tôi", "TrainingPlans", dpiScale));
             navButtons.Add(btnNavIncident);
             navButtons.Add(btnNavProfile);
 
@@ -287,23 +288,12 @@ namespace QuanLyGym.UI.Forms.Member
             btnChatAI.FlatAppearance.MouseOverBackColor = UITheme.SidebarHover;
             btnChatAI.Click += (s, e) => OpenChatbotForm();
 
-            // Dock Top stack (thứ tự ngược để Dashboard nằm trên cùng)
+            // Dock Top xếp ngược thứ tự thêm vào, nên gắn các nút từ cuối danh sách.
             pnlMenu.Controls.Add(btnChatAI);
-            pnlMenu.Controls.Add(btnNavProfile);
-            pnlMenu.Controls.Add(btnNavIncident);
-            pnlMenu.Controls.Add(btnNavProgress);
-            pnlMenu.Controls.Add(btnNavCheckIn);
-            pnlMenu.Controls.Add(btnNavGroupClass);
-            if (btnNavUpgrade != null)
+            for (int i = navButtons.Count - 1; i >= 0; i--)
             {
-                pnlMenu.Controls.Add(btnNavUpgrade);
+                pnlMenu.Controls.Add(navButtons[i]);
             }
-            if (!isClassic)
-            {
-                pnlMenu.Controls.Add(btnNavSchedule);
-            }
-            pnlMenu.Controls.Add(btnNavMembership);
-            pnlMenu.Controls.Add(btnNavDashboard);
 
             // 4. Bottom Logout Button
             int bottomHeight = (int)Math.Round(76f * dpiScale);
@@ -636,6 +626,10 @@ namespace QuanLyGym.UI.Forms.Member
                     lblHeaderTitle.Text = "NHẬT KÍ ĐIỂM DANH";
                     lblHeaderSubtitle.Text = "Theo dõi lịch sử điểm danh và trạng thái phê duyệt buổi tập theo lịch hoặc bảng Excel";
                     break;
+                case "TrainingPlans":
+                    lblHeaderTitle.Text = "GIÁO ÁN CỦA TÔI";
+                    lblHeaderSubtitle.Text = "Xem lịch tập, dinh dưỡng và yêu cầu PT duyệt";
+                    break;
                 case "Progress":
                     lblHeaderTitle.Text = "THEO DÕI CHỈ SỐ INBODY & THỂ HÌNH";
                     lblHeaderSubtitle.Text = "Ghi nhận cân nặng, tỷ lệ mỡ, khối lượng cơ và so sánh tiến trình vóc dáng";
@@ -669,6 +663,7 @@ namespace QuanLyGym.UI.Forms.Member
                     "GroupClass" => new ucMemberGroupClass(),
                     "CheckIn" => new ucMemberCheckIn(),
                     "Progress" => new ucMemberProgress(),
+                    "TrainingPlans" => new QuanLyGym.UI.Forms.Chat.TrainingPlansView(false),
                     "Incident" => new ucMemberIncident(),
                     "Profile" => new ucMemberProfile(RefreshSidebarAvatar),
                     _ => new ucMemberDashboard(key => NavigateTo(key))
@@ -684,6 +679,7 @@ namespace QuanLyGym.UI.Forms.Member
                 c.Visible = (c == view);
             }
             view.BringToFront();
+            if (view is QuanLyGym.UI.Forms.Chat.TrainingPlansView trainingPlans) trainingPlans.RefreshPlans();
             view.AutoScrollPosition = new Point(0, 0);
             pnlContentContainer.ResumeLayout(true);
             view.PerformLayout();

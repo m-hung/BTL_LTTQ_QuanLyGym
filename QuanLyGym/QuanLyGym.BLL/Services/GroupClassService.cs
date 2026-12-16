@@ -45,7 +45,7 @@ BEGIN
         MemberID INT NOT NULL FOREIGN KEY REFERENCES dbo.Members(MemberID),
         EnrollmentDate DATETIME2(7) NOT NULL,
         AttendanceStatus NVARCHAR(20) NOT NULL DEFAULT 'Attended'
-            CHECK (AttendanceStatus IN ('Attended', 'Absent', 'Cancelled')),
+            CHECK (AttendanceStatus IN ('Registered', 'Attended', 'Absent', 'Cancelled')),
         Note NVARCHAR(255) NULL
     );
 END";
