@@ -301,8 +301,6 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Txt(g, "★ " + Staff.Rating.ToString("0.0", CultureInfo.InvariantCulture), RatingFont,
                     new Rectangle(14, footerY, 90, footerH), StaffTheme.Yellow);
-                Txt(g, Staff.Students + " học viên", SmallFont,
-                    new Rectangle(0, footerY, Width, footerH), StaffTheme.Dim, TextFormatFlags.HorizontalCenter);
             }
             else
             {

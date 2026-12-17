@@ -19,11 +19,14 @@ namespace QuanLyGym.UI.Forms.Member.Views
         private readonly Action<string>? _onNavigate;
         private List<NotificationViewItem> _allNotifications = new List<NotificationViewItem>();
         private bool _onlyUnread = false;
+        private string _selectedType = "All";
 
         private Label lblUnreadBadge = null!;
         private Button btnFilterAll = null!;
         private Button btnFilterUnread = null!;
+        private ComboBox cboTypeFilter = null!;
         private Button btnMarkAllRead = null!;
+        private Button btnDeleteRead = null!;
         private Panel pnlScrollContainer = null!;
         private FlowLayoutPanel pnlList = null!;
 
@@ -142,18 +145,51 @@ namespace QuanLyGym.UI.Forms.Member.Views
             btnFilterAll.Click += (s, e) => SetFilter(false);
             btnFilterUnread.Click += (s, e) => SetFilter(true);
 
+            cboTypeFilter = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = UITheme.FontSmall,
+                Width = (int)Math.Round(130f * scale),
+                BackColor = Color.FromArgb(241, 245, 249),
+                ForeColor = UITheme.TextDark,
+                FlatStyle = FlatStyle.Flat,
+                Margin = new Padding((int)(4 * scale), (int)(2 * scale), 0, 0)
+            };
+            cboTypeFilter.Items.AddRange(new object[]
+            {
+                "Tất cả loại",
+                "Hệ thống",
+                "Nhắc nhở",
+                "Khuyến mãi",
+                "Bảo trì"
+            });
+            cboTypeFilter.SelectedIndex = 0;
+            cboTypeFilter.SelectedIndexChanged += (s, e) =>
+            {
+                _selectedType = cboTypeFilter.SelectedIndex switch
+                {
+                    1 => "System",
+                    2 => "Reminder",
+                    3 => "Promotion",
+                    4 => "Maintenance",
+                    _ => "All"
+                };
+                RenderNotificationCards();
+            };
+
             Label lblHint = new Label
             {
                 Text = "Bấm vào thông báo chưa đọc để đánh dấu đã xem",
                 Font = UITheme.FontSmall,
                 ForeColor = UITheme.TextMuted,
                 AutoSize = true,
-                Margin = new Padding((int)(14 * scale), (int)(6 * scale), 0, 0),
+                Margin = new Padding((int)(10 * scale), (int)(6 * scale), 0, 0),
                 UseMnemonic = false
             };
 
             pnlFilters.Controls.Add(btnFilterAll);
             pnlFilters.Controls.Add(btnFilterUnread);
+            pnlFilters.Controls.Add(cboTypeFilter);
             pnlFilters.Controls.Add(lblHint);
 
             Panel headerBorder = new Panel
@@ -198,6 +234,36 @@ namespace QuanLyGym.UI.Forms.Member.Views
             };
             btnClose.FlatAppearance.BorderSize = 0;
 
+            btnDeleteRead = new Button
+            {
+                Text = "Xóa đã đọc",
+                Font = UITheme.FontSmallBold,
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                Padding = new Padding((int)(12 * scale), 0, (int)(12 * scale), 0),
+                BackColor = Color.FromArgb(241, 245, 249),
+                ForeColor = UITheme.TextRegular,
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                UseMnemonic = false
+            };
+            btnDeleteRead.FlatAppearance.BorderSize = 0;
+            btnDeleteRead.Click += (s, e) =>
+            {
+                int deleted = MemberService.Instance.DeleteReadNotifications();
+                if (deleted > 0)
+                {
+                    LoadNotifications();
+                    _onChanged?.Invoke();
+                }
+                else
+                {
+                    MessageBox.Show("Không có thông báo đã đọc nào để xóa.", "Thông báo",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            };
+
+            pnlFooter.Controls.Add(btnDeleteRead);
             pnlFooter.Controls.Add(btnClose);
             pnlFooter.Controls.Add(footerBorder);
             this.CancelButton = btnClose;
@@ -277,9 +343,12 @@ namespace QuanLyGym.UI.Forms.Member.Views
         private void RenderNotificationCards()
         {
             float scale = Math.Max(1.0f, (float)this.DeviceDpi / 96f);
-            var items = _onlyUnread
-                ? _allNotifications.Where(n => !n.IsRead).ToList()
-                : _allNotifications;
+            IEnumerable<NotificationViewItem> query = _allNotifications;
+            if (_onlyUnread)
+                query = query.Where(n => !n.IsRead);
+            if (_selectedType != "All")
+                query = query.Where(n => string.Equals(n.NotificationType, _selectedType, StringComparison.OrdinalIgnoreCase));
+            var items = query.ToList();
 
             pnlList.SuspendLayout();
             pnlList.Controls.Clear();

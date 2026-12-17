@@ -20,36 +20,84 @@ internal sealed class AdminTrainingPlans : UserControl
 
     public AdminTrainingPlans()
     {
+        var bgDark = Color.FromArgb(9, 9, 11);
+        var cardDark = Color.FromArgb(24, 24, 27);
+        var inputDark = Color.FromArgb(39, 39, 42);
+        var borderDark = Color.FromArgb(39, 39, 42);
+        var orange = Color.FromArgb(249, 115, 22);
+        var textMain = Color.White;
+        var textSub = Color.FromArgb(161, 161, 170);
+
         Padding = new Padding(16);
-        BackColor = UITheme.Background;
-        ForeColor = UITheme.TextDark;
-        var tools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
+        BackColor = bgDark;
+        ForeColor = textMain;
+
+        search.BackColor = inputDark;
+        search.ForeColor = textMain;
+        search.BorderStyle = BorderStyle.FixedSingle;
+        search.Height = 30;
+        foreach (var cbo in new[] { source, trainer, member })
+        {
+            cbo.BackColor = inputDark;
+            cbo.ForeColor = textMain;
+            cbo.FlatStyle = FlatStyle.Flat;
+        }
+
+        var tools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 6, 0, 6), BackColor = Color.Transparent };
         source.Items.AddRange(["Tất cả nguồn", "AI", "HLV"]);
         source.SelectedIndex = 0;
         tools.Controls.AddRange([search, source, trainer, member]);
         foreach (var filter in new[] { source, trainer, member }) filter.SelectedIndexChanged += (_, _) => Filter();
         search.TextChanged += (_, _) => Filter();
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 4, 0, 8), BackColor = Color.Transparent };
         foreach (var caption in new[] { "Tạo giáo án", "Xem", "Chỉnh sửa", "Xóa", "Làm mới" })
         {
-            var button = new Button { Text = caption, AutoSize = true };
-            UITheme.StyleSecondaryButton(button);
+            var button = new Button
+            {
+                Text = caption,
+                AutoSize = true,
+                Height = 32,
+                Padding = new Padding(10, 0, 10, 0),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = caption == "Tạo giáo án" ? orange : inputDark,
+                ForeColor = textMain,
+                Cursor = Cursors.Hand
+            };
+            button.FlatAppearance.BorderSize = 0;
             button.Click += (_, _) => Act(caption);
             actions.Controls.Add(button);
         }
         foreach (var column in new[] { "Tên giáo án", "Mục tiêu", "Nguồn", "Hội viên", "HLV phụ trách", "Thời gian áp dụng", "Trạng thái" })
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = column });
-        UITheme.StyleDataGridView(grid);
+
+        grid.BackgroundColor = cardDark;
+        grid.BorderStyle = BorderStyle.None;
+        grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        grid.GridColor = borderDark;
+        grid.EnableHeadersVisualStyles = false;
+        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+        grid.ColumnHeadersDefaultCellStyle.BackColor = inputDark;
+        grid.ColumnHeadersDefaultCellStyle.ForeColor = textMain;
+        grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = inputDark;
+        grid.ColumnHeadersHeight = 42;
+        grid.RowTemplate.Height = 40;
+        grid.DefaultCellStyle.BackColor = cardDark;
+        grid.DefaultCellStyle.ForeColor = Color.FromArgb(224, 224, 224);
+        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(48, 48, 54);
+        grid.DefaultCellStyle.SelectionForeColor = textMain;
+        grid.DefaultCellStyle.Padding = new Padding(10, 4, 10, 4);
+
         grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) Act("Xem"); };
-        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = 76, ColumnCount = 4 };
+        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = 76, ColumnCount = 4, BackColor = Color.Transparent };
         string[] captions = ["Tổng giáo án", "AI tạo", "HLV soạn", "Đang áp dụng"];
         for (int i = 0; i < captions.Length; i++)
         {
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
-            var card = new Panel { Dock = DockStyle.Fill, BackColor = UITheme.CardBg, Padding = new Padding(10, 4, 10, 4) };
-            counters[i] = new Label { Dock = DockStyle.Fill, Font = UITheme.FontSection, ForeColor = UITheme.PrimaryDark };
+            var card = new Panel { Dock = DockStyle.Fill, BackColor = cardDark, Padding = new Padding(12, 6, 12, 6), Margin = new Padding(4) };
+            counters[i] = new Label { Dock = DockStyle.Fill, Font = UITheme.FontSection, ForeColor = orange };
             card.Controls.Add(counters[i]);
-            card.Controls.Add(new Label { Text = captions[i], Dock = DockStyle.Top, Height = 24, ForeColor = UITheme.TextRegular });
+            card.Controls.Add(new Label { Text = captions[i], Dock = DockStyle.Top, Height = 24, ForeColor = textSub });
             header.Controls.Add(card, i, 0);
         }
         Controls.Add(grid);

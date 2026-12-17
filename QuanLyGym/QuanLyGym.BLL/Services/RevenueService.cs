@@ -471,6 +471,10 @@ namespace QuanLyGym.BLL.Services
                 .Include(x => x.Equipment).ThenInclude(x => x!.Room).ThenInclude(x => x!.Branch)
                 .Where(x => x.MaintenanceDate.Year == year);
 
+            var staffsQuery = db.Staffs.AsNoTracking()
+                .Include(x => x.Branch)
+                .Where(x => x.Status);
+
             if (month.HasValue)
             {
                 membershipsQuery = membershipsQuery.Where(x => x.RegisterDate.Month == month.Value);
@@ -482,11 +486,13 @@ namespace QuanLyGym.BLL.Services
             {
                 membershipsQuery = membershipsQuery.Where(x => x.BranchID == branchId.Value);
                 maintenancesQuery = maintenancesQuery.Where(x => x.Equipment != null && x.Equipment.Room != null && x.Equipment.Room.BranchID == branchId.Value);
+                staffsQuery = staffsQuery.Where(x => x.BranchID == branchId.Value);
                 branchFilterLabel = db.Branches.AsNoTracking().Where(b => b.BranchID == branchId.Value).Select(b => b.BranchName).FirstOrDefault() ?? $"Chi nhánh #{branchId.Value}";
             }
 
             var memberships = membershipsQuery.OrderByDescending(x => x.RegisterDate).ToList();
             var maintenances = maintenancesQuery.OrderByDescending(x => x.MaintenanceDate).ToList();
+            var staffs = staffsQuery.ToList();
 
             var monthly = Enumerable.Range(1, 12)
                 .Where(m => !month.HasValue || m == month.Value)
@@ -526,7 +532,8 @@ namespace QuanLyGym.BLL.Services
 
             decimal packageTotal = memberships.Sum(x => x.PriceAtPurchase > 0 ? x.PriceAtPurchase : x.Price);
             decimal maintenanceTotal = maintenances.Sum(x => x.Cost);
-            decimal netTotal = packageTotal - maintenanceTotal;
+            decimal staffSalaryTotal = staffs.Sum(x => x.BaseSalary) * (month.HasValue ? 1m : 12m);
+            decimal netTotal = packageTotal - maintenanceTotal - staffSalaryTotal;
 
             string periodTitle = month.HasValue ? $"THÁNG {month.Value:D2}/{year}" : $"CẢ NĂM {year}";
             var sb = new StringBuilder();
@@ -534,10 +541,10 @@ namespace QuanLyGym.BLL.Services
             sb.AppendLine("body{font-family:Calibri,Arial;color:#1F2937;font-size:11pt;margin:20px 0;width:100%;min-width:1200px}.company{font-size:12pt;font-weight:bold;color:#17365D}.address{color:#4B5563}.title{text-align:center;color:#17365D;font-size:20pt;font-weight:bold;padding:16px 0 5px;width:100%}.period{text-align:center;font-weight:bold;color:#374151;padding-bottom:16px;width:100%}.cards{width:100%;margin-bottom:18px}.cards td{background:#E2F0D9;border:1px solid #A9D18E;text-align:center;padding:9px;font-weight:bold}.cards .value{font-size:15pt;color:#087F23}.section{background:#1F3F8F;color:white;font-size:12pt;font-weight:bold;text-align:center;padding:7px;margin-top:16px;width:100%}table{border-collapse:collapse;width:100%;min-width:1200px;margin-bottom:12px;table-layout:fixed}th{background:#D9EAD3;color:#17365D;border:1px solid #9BBB89;padding:7px;text-align:center;font-weight:bold}td{border:1px solid #C9D6C3;padding:6px;vertical-align:top;word-wrap:break-word}tr:nth-child(even){background:#F6FAF4}.number{text-align:right}.money{color:#087F23;font-weight:bold;text-align:right}.cost{color:#C00000;font-weight:bold;text-align:right}.total td{background:#D9E2F3;font-weight:bold}.detail th:nth-child(1){width:5%}.detail th:nth-child(2){width:10%}.detail th:nth-child(3){width:9%}.detail th:nth-child(4){width:10%}.detail th:nth-child(5){width:15%}.detail th:nth-child(6){width:14%}.detail th:nth-child(7){width:24%}.detail th:nth-child(8){width:13%}.note{color:#6B7280;font-size:9pt;margin-top:16px;text-align:center;width:100%}</style></head><body>");
             sb.AppendLine("<div class='company'>GYMFIT</div><div class='address'>Hệ thống quản lý phòng tập</div>");
             sb.AppendLine($"<div class='title'>BÁO CÁO DOANH THU HỢP NHẤT GYMFIT ({periodTitle})</div><div class='period'>Chi nhánh: {E(branchFilterLabel)} | Ngày xuất báo cáo: {DateTime.Now:dd/MM/yyyy HH:mm}</div>");
-            sb.AppendLine("<table width='100%' class='cards'><tr><td>TỔNG THU GÓI TẬP</td><td>TỔNG CHI BẢO TRÌ</td><td>TỔNG THU RÒNG</td><td>SỐ CHỨNG TỪ</td></tr>");
-            sb.AppendLine($"<tr><td class='value'>{packageTotal:N0} VNĐ</td><td class='cost'>-{maintenanceTotal:N0} VNĐ</td><td class='value'>{netTotal:N0} VNĐ</td><td class='value'>{memberships.Count + maintenances.Count}</td></tr></table>");
+            sb.AppendLine("<table width='100%' class='cards'><tr><td>TỔNG THU GÓI TẬP</td><td>TỔNG CHI BẢO TRÌ</td><td>TỔNG CHI LƯƠNG NV</td><td>TỔNG THU RÒNG</td><td>SỐ CHỨNG TỪ</td></tr>");
+            sb.AppendLine($"<tr><td class='value'>{packageTotal:N0} VNĐ</td><td class='cost'>-{maintenanceTotal:N0} VNĐ</td><td class='cost'>-{staffSalaryTotal:N0} VNĐ</td><td class='value'>{netTotal:N0} VNĐ</td><td class='value'>{memberships.Count + maintenances.Count}</td></tr></table>");
             sb.AppendLine("<div class='section'>1. TỔNG HỢP TÀI CHÍNH KỲ BÁO CÁO</div><table width='100%'><tr><th>Nội dung</th><th>Số lượng</th><th>Giá trị (VNĐ)</th></tr>");
-            sb.AppendLine($"<tr><td>Tổng thu bán gói tập (Memberships)</td><td class='number'>{memberships.Count}</td><td class='money'>{packageTotal:N0}</td></tr><tr><td>Tổng chi phí sửa chữa / bảo trì máy</td><td class='number'>{maintenances.Count}</td><td class='cost'>-{maintenanceTotal:N0}</td></tr><tr class='total'><td>TỔNG THU RÒNG HỢP NHẤT</td><td class='number'>{memberships.Count + maintenances.Count}</td><td class='money'>{netTotal:N0}</td></tr></table>");
+            sb.AppendLine($"<tr><td>Tổng thu bán gói tập (Memberships)</td><td class='number'>{memberships.Count}</td><td class='money'>{packageTotal:N0}</td></tr><tr><td>Tổng chi phí sửa chữa / bảo trì máy</td><td class='number'>{maintenances.Count}</td><td class='cost'>-{maintenanceTotal:N0}</td></tr><tr><td>Tổng chi phí lương nhân viên ({(month.HasValue ? "1 tháng" : "12 tháng")})</td><td class='number'>{staffs.Count}</td><td class='cost'>-{staffSalaryTotal:N0}</td></tr><tr class='total'><td>TỔNG THU RÒNG HỢP NHẤT</td><td class='number'>{memberships.Count + maintenances.Count}</td><td class='money'>{netTotal:N0}</td></tr></table>");
             sb.AppendLine("<div class='section'>2. DOANH THU THEO THÁNG</div><table width='100%'><tr><th>Tháng</th><th>Doanh thu (VNĐ)</th><th>Doanh thu (triệu VNĐ)</th></tr>"); foreach (var item in monthly) sb.AppendLine($"<tr><td>{E(item.Label)}</td><td class='money'>{item.Revenue:N0}</td><td class='number'>{item.RevenueInMillions:N2}</td></tr>"); sb.AppendLine($"<tr class='total'><td>TỔNG CỘNG</td><td class='money'>{monthly.Sum(x => x.Revenue):N0}</td><td class='number'>{monthly.Sum(x => x.RevenueInMillions):N2}</td></tr></table>");
             sb.AppendLine("<div class='section'>3. DOANH THU THEO CHI NHÁNH</div><table width='100%'><tr><th>Mã chi nhánh</th><th>Chi nhánh</th><th>Hội viên</th><th>Doanh thu (VNĐ)</th></tr>"); foreach (var item in branches) sb.AppendLine($"<tr><td>{(item.BranchId > 0 ? $"CN-{item.BranchId:D2}" : "-")}</td><td>{E(item.BranchName)}</td><td class='number'>{item.MemberCount}</td><td class='money'>{item.Revenue:N0}</td></tr>"); sb.AppendLine("</table>");
             sb.AppendLine("<div class='section'>4. SỔ CHI TIẾT THU – CHI</div><table width='100%' class='detail'><tr><th>STT</th><th>Thời gian</th><th>Nguồn</th><th>Mã chứng từ</th><th>Khách hàng / Thiết bị</th><th>Chi nhánh</th><th>Nội dung / Diễn giải</th><th>Số tiền (VNĐ)</th></tr>");
@@ -576,7 +583,7 @@ namespace QuanLyGym.BLL.Services
             }
         }
 
-        public (decimal PackageTotal, decimal MaintenanceCost, decimal NetTotal, List<(int Month, decimal Revenue, decimal Cost)> MonthlySeries, List<(string Date, string Source, string Code, string Customer, string Branch, string Description, string Amount, string Status)> Rows) GetGeneralReportData(int year, int? month, int? branchId)
+        public (decimal PackageTotal, decimal MaintenanceCost, decimal StaffSalaryCost, decimal NetTotal, List<(int Month, decimal Revenue, decimal Cost, decimal StaffSalary)> MonthlySeries, List<(string Date, string Source, string Code, string Customer, string Branch, string Description, string Amount, string Status)> Rows) GetGeneralReportData(int year, int? month, int? branchId)
         {
             using var db = new AppDbContext();
             var msYear = db.Memberships.AsNoTracking()
@@ -591,18 +598,26 @@ namespace QuanLyGym.BLL.Services
                 .Where(x => x.MaintenanceDate.Year == year && (!branchId.HasValue || (x.Equipment != null && x.Equipment.Room != null && x.Equipment.Room.BranchID == branchId.Value)))
                 .ToList();
 
+            var staffs = db.Staffs.AsNoTracking()
+                .Include(x => x.Branch)
+                .Where(x => x.Status && (!branchId.HasValue || x.BranchID == branchId.Value))
+                .ToList();
+
             var msFiltered = month.HasValue ? msYear.Where(x => x.RegisterDate.Month == month.Value).ToList() : msYear;
             var mtFiltered = month.HasValue ? mtYear.Where(x => x.MaintenanceDate.Month == month.Value).ToList() : mtYear;
 
             decimal packageTotal = msFiltered.Sum(x => x.PriceAtPurchase > 0 ? x.PriceAtPurchase : x.Price);
             decimal cost = mtFiltered.Sum(x => x.Cost);
-            decimal net = packageTotal - cost;
+            decimal monthlySalary = staffs.Sum(x => x.BaseSalary);
+            decimal staffSalaryCost = monthlySalary * (month.HasValue ? 1m : 12m);
+            decimal net = packageTotal - cost - staffSalaryCost;
 
             var monthlySeries = Enumerable.Range(1, 12)
                 .Select(m => (
                     Month: m,
                     Revenue: msYear.Where(x => x.RegisterDate.Month == m).Sum(x => x.PriceAtPurchase > 0 ? x.PriceAtPurchase : x.Price),
-                    Cost: mtYear.Where(x => x.MaintenanceDate.Month == m).Sum(x => x.Cost)
+                    Cost: mtYear.Where(x => x.MaintenanceDate.Month == m).Sum(x => x.Cost),
+                    StaffSalary: monthlySalary
                 ))
                 .ToList();
 
@@ -634,7 +649,22 @@ namespace QuanLyGym.BLL.Services
                 ));
             }
 
-            return (packageTotal, cost, net, monthlySeries, rows);
+            foreach (var s in staffs.OrderByDescending(x => x.BaseSalary))
+            {
+                decimal salaryAmount = s.BaseSalary * (month.HasValue ? 1m : 12m);
+                rows.Add((
+                    month.HasValue ? $"{month.Value:D2}/{year}" : $"Năm {year}",
+                    "Lương NV",
+                    $"#NV-{s.StaffID:D4}",
+                    s.FullName,
+                    s.Branch?.BranchName ?? "Chưa phân chi nhánh",
+                    month.HasValue ? $"Lương tháng {month.Value:D2}/{year}" : $"Lương năm {year} (12 tháng)",
+                    $"-{salaryAmount:N0} ₫",
+                    "Đã tính"
+                ));
+            }
+
+            return (packageTotal, cost, staffSalaryCost, net, monthlySeries, rows);
         }
 
         /// <summary>

@@ -12,6 +12,7 @@ using System.Windows.Forms.DataVisualization.Charting;
 using QuanLyGym.BLL.Models;
 using QuanLyGym.BLL.Services;
 using QuanLyGym.UI.Helpers;
+using QuanLyGym.UI.Forms.Admin.Views;
 
 namespace QuanLyGym.UI.Forms.Admin
 {
@@ -30,6 +31,8 @@ namespace QuanLyGym.UI.Forms.Admin
         private readonly Button _btnNavGeneralReport = new();
         private ucAdminGeneralReport? _ucGeneralReport;
         private ucAdminIncident? _ucIncident;
+        private readonly Button _btnNavNotification = new();
+        private ucAdminNotification? _ucNotification;
         private readonly Button _btnNavQrCheckIn = new();
         private ucAdminQrCheckIn? _ucQrCheckIn;
         private int _pendingIncidentCount;
@@ -95,47 +98,17 @@ namespace QuanLyGym.UI.Forms.Admin
             lblLogo.SizeChanged += (s, ev) => MakeCircular(lblLogo);
             lblAvatar.SizeChanged += (s, ev) => MakeCircular(lblAvatar);
 
-            var btnAdminBell = new Button
-            {
-                Text = "🔔 0",
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = Color.White,
-                BackColor = Color.FromArgb(39, 39, 42),
-                FlatStyle = FlatStyle.Flat,
-                Size = new Size(76, 34),
-                Cursor = Cursors.Hand,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(Math.Max(200, lblUserName.Left - 95), 14)
-            };
-            btnAdminBell.FlatAppearance.BorderColor = Color.FromArgb(63, 63, 70);
-            btnAdminBell.FlatAppearance.BorderSize = 1;
-
             void refreshAdminBell()
             {
                 try
                 {
                     QuanLyGym.BLL.Services.NotificationService.Instance.EnsureAdminMaintenanceReminders();
-                    int unread = QuanLyGym.BLL.Services.NotificationService.Instance.GetUnreadCount(UserSession.AccountID, "Admin", null);
-                    btnAdminBell.Text = unread > 99 ? "🔔 99+" : $"🔔 {unread}";
-                    btnAdminBell.BackColor = unread > 0 ? Color.FromArgb(180, 83, 9) : Color.FromArgb(39, 39, 42);
+                    _pendingIncidentCount = QuanLyGym.BLL.Services.NotificationService.Instance.GetUnreadCount(UserSession.AccountID, "Admin", null);
+                    btnNotification.Invalidate();
                 }
                 catch { }
             }
 
-            btnAdminBell.Click += (s, e) =>
-            {
-                using var center = new QuanLyGym.UI.Forms.Common.frmNotificationsCenter(
-                    UserSession.AccountID,
-                    "Admin",
-                    null,
-                    0,
-                    refreshAdminBell);
-                center.ShowDialog(this);
-                refreshAdminBell();
-            };
-
-            lblUserName.Parent?.Controls.Add(btnAdminBell);
-            btnAdminBell.BringToFront();
             refreshAdminBell();
 
             var adminNotiTimer = new System.Windows.Forms.Timer { Interval = 45000 };
@@ -165,9 +138,49 @@ namespace QuanLyGym.UI.Forms.Admin
                 btnNotification.ForeColor = MutedColor;
                 btnNotification.BackColor = Color.Transparent;
             };
+            btnNotification.Visible = true;
+            btnNotification.Text = "";
             btnNotification.Paint += BtnNotification_Paint;
-            btnNotification.Click += BtnNotification_Click;
-            RefreshNotificationBadge();
+            btnNotification.Click += (s, ev) =>
+            {
+                using var center = new QuanLyGym.UI.Forms.Common.frmNotificationsCenter(
+                    UserSession.AccountID,
+                    "Admin",
+                    null,
+                    0,
+                    RefreshNotificationBadge,
+                    null,
+                    item =>
+                    {
+                        string text = $"{item.NotificationType} {item.Title} {item.Content}".ToLowerInvariant();
+                        if (text.Contains("báo hỏng") || text.Contains("phản ánh") || text.Contains("sự cố") || text.Contains("incident") || text.Contains("phản hồi") || text.Contains("báo cáo"))
+                        {
+                            SetActiveNav(_btnNavIncident);
+                            ShowPage(_btnNavIncident);
+                            return true;
+                        }
+                        if (text.Contains("bảo trì") || text.Contains("maintenance") || text.Contains("thiết bị"))
+                        {
+                            btnNavMaintenance.PerformClick();
+                            string keyword = ExtractMaintenanceKeyword(item.Title, item.Content);
+                            if (!string.IsNullOrWhiteSpace(keyword))
+                                _ucMaintenance?.FocusByKeyword(keyword);
+                            return true;
+                        }
+                        return false;
+                    });
+                center.ShowDialog(this);
+                RefreshNotificationBadge();
+            };
+
+            var notiTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+            notiTimer.Tick += (s, ev) => RefreshNotificationBadge();
+            notiTimer.Start();
+            FormClosed += (s, ev) =>
+            {
+                notiTimer.Stop();
+                notiTimer.Dispose();
+            };
 
             // Hiệu ứng hover cho nút Xuất báo cáo
             btnExportReport.MouseEnter += (s, ev) =>
@@ -528,6 +541,22 @@ namespace QuanLyGym.UI.Forms.Admin
                 _ucIncident.Visible = false;
             }
 
+            if (btn == _btnNavNotification)
+            {
+                if (_ucNotification == null)
+                {
+                    _ucNotification = new ucAdminNotification { Dock = DockStyle.Fill };
+                    Controls.Add(_ucNotification);
+                    _ucNotification.BringToFront();
+                }
+                _ucNotification.Visible = true;
+                _ucNotification.ReloadHistory();
+            }
+            else if (_ucNotification != null)
+            {
+                _ucNotification.Visible = false;
+            }
+
             if (btn == _btnNavQrCheckIn)
             {
                 if (_ucQrCheckIn == null)
@@ -567,11 +596,28 @@ namespace QuanLyGym.UI.Forms.Admin
             }
         }
 
+        private static string ExtractMaintenanceKeyword(string title, string content)
+        {
+            string source = string.IsNullOrWhiteSpace(content) ? title : content;
+            int colonIdx = source.IndexOf(':');
+            if (colonIdx >= 0 && colonIdx + 1 < source.Length)
+            {
+                string afterColon = source[(colonIdx + 1)..].Trim();
+                int endIdx = afterColon.IndexOfAny(new[] { '.', ',', '(', '-', '\n', '\r' });
+                return (endIdx > 0 ? afterColon[..endIdx] : afterColon).Trim();
+            }
+            return string.Empty;
+        }
+
         private void BtnNotification_Paint(object? sender, PaintEventArgs e)
         {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            int bellSize = 22;
+            var bellRect = new Rectangle((btnNotification.Width - bellSize) / 2, (btnNotification.Height - bellSize) / 2, bellSize, bellSize);
+            QuanLyGym.UI.Forms.PT.PTUITheme.DrawVectorBell(e.Graphics, bellRect, Color.White);
+
             if (_pendingIncidentCount <= 0) return;
 
-            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             string badgeText = _pendingIncidentCount > 99 ? "99+" : _pendingIncidentCount.ToString();
             int diameter = badgeText.Length > 2 ? 22 : 18;
             int x = btnNotification.Width - diameter - 3;
@@ -743,6 +789,11 @@ namespace QuanLyGym.UI.Forms.Admin
             _btnNavIncident.Click += btnNav_Click;
             flpNav.Controls.Add(_btnNavIncident);
             flpNav.Controls.SetChildIndex(_btnNavIncident, flpNav.Controls.IndexOf(btnNavMaintenance) + 1);
+
+            ConfigureNavButton(_btnNavNotification, "btnNavNotification", "📢  Gửi thông báo");
+            _btnNavNotification.Click += btnNav_Click;
+            flpNav.Controls.Add(_btnNavNotification);
+            flpNav.Controls.SetChildIndex(_btnNavNotification, flpNav.Controls.IndexOf(_btnNavIncident) + 1);
 
             ConfigureNavButton(_btnPlans, "btnTrainingPlans", "▤  Giáo án");
             _btnPlans.Click += btnNav_Click;

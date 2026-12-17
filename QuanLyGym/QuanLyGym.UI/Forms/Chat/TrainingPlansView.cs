@@ -134,6 +134,21 @@ internal sealed class TrainingPlansView : UserControl
         if ((e.State & DrawItemState.Focus) != 0) e.DrawFocusRectangle();
     }
 
+    public void FocusByKeyword(string keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword)) return;
+        string kw = keyword.Trim();
+        for (int i = 0; i < list.Items.Count; i++)
+        {
+            if (list.Items[i] is PlanView plan &&
+                plan.Title.Contains(kw, StringComparison.OrdinalIgnoreCase))
+            {
+                list.SelectedIndex = i;
+                return;
+            }
+        }
+    }
+
     public void RefreshPlans() => Run(() =>
     {
         int? id = (list.SelectedItem as PlanView)?.TrainingPlanId;

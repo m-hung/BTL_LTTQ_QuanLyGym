@@ -43,20 +43,11 @@ namespace QuanLyGym.UI.Forms.Admin
         private TextBox _txtJoinDate = null!;
         private Label _lblExtraTitle = null!;
         private TextBox _txtExtra = null!;
-        private Panel _pnlPtFields = null!;
-        private NumericUpDown _numStudents = null!;
-        private NumericUpDown _numRating = null!;
 
         // Inputs - Account
         private TextBox _txtUsername = null!;
         private TextBox _txtPassword = null!;
         private Button _btnTogglePass = null!;
-
-        // Inputs - Attendance
-        private NumericUpDown _numAttendanceDays = null!;
-        private NumericUpDown _numStandardDays = null!;
-        private NumericUpDown _numLeaveDays = null!;
-        private NumericUpDown _numOvertime = null!;
 
         public frmStaffEdit(StaffInfo? staffToEdit = null)
         {
@@ -226,7 +217,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 1,
-                RowCount = 3,
+                RowCount = 2,
                 BackColor = Color.Transparent,
                 Margin = new Padding(0)
             };
@@ -234,7 +225,6 @@ namespace QuanLyGym.UI.Forms.Admin
 
             stack.Controls.Add(BuildBasicInfoSection(), 0, 0);
             stack.Controls.Add(BuildAccountSection(), 0, 1);
-            stack.Controls.Add(BuildAttendanceSection(), 0, 2);
 
             _pnlBody.Controls.Add(stack);
 
@@ -331,62 +321,12 @@ namespace QuanLyGym.UI.Forms.Admin
             _txtJoinDate = CreateTextBox("MM/yyyy hoặc dd/MM/yyyy");
             tbl.Controls.Add(CreateFieldContainer("Ngày vào làm:", _txtJoinDate, true), 0, 3);
 
-            // 8. Ca làm việc / Chứng chỉ
-            _txtExtra = CreateTextBox("Nhập ca làm hoặc chứng chỉ...");
-            var pnlExtraField = CreateFieldContainer("Chứng chỉ chuyên môn:", _txtExtra, true);
+            // 8. Ca làm việc
+            _txtExtra = CreateTextBox("Nhập ca làm...");
+            var pnlExtraField = CreateFieldContainer("Ca làm việc:", _txtExtra, true);
             _lblExtraTitle = pnlExtraField.Controls.OfType<Label>().First();
             tbl.Controls.Add(pnlExtraField, 1, 3);
 
-            // Khối phụ cho PT: Số học viên & Đánh giá sao
-            _pnlPtFields = new Panel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                Margin = new Padding(0, 4, 0, 0),
-                BackColor = Color.Transparent
-            };
-
-            var tblPt = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = Color.Transparent,
-                Margin = new Padding(0)
-            };
-            tblPt.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            tblPt.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-
-            _numStudents = new NumericUpDown
-            {
-                Dock = DockStyle.Fill,
-                Minimum = 0,
-                Maximum = 500,
-                Value = 15,
-                BackColor = Color.FromArgb(20, 20, 23),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.5F)
-            };
-            tblPt.Controls.Add(CreateFieldContainer("Số học viên phụ trách:", _numStudents, false), 0, 0);
-
-            _numRating = new NumericUpDown
-            {
-                Dock = DockStyle.Fill,
-                Minimum = 1.0M,
-                Maximum = 5.0M,
-                DecimalPlaces = 1,
-                Increment = 0.1M,
-                Value = 4.8M,
-                BackColor = Color.FromArgb(20, 20, 23),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.5F)
-            };
-            tblPt.Controls.Add(CreateFieldContainer("Điểm đánh giá (1.0 - 5.0 ★):", _numRating, false), 1, 0);
-
-            _pnlPtFields.Controls.Add(tblPt);
-
-            card.Controls.Add(_pnlPtFields);
             card.Controls.Add(tbl);
             card.Controls.Add(lblHeader);
             return card;
@@ -483,101 +423,6 @@ namespace QuanLyGym.UI.Forms.Admin
         }
 
         // =====================================================================
-        // SECTION 3: DỮ LIỆU CHẤM CÔNG
-        // =====================================================================
-        private Control BuildAttendanceSection()
-        {
-            var card = new Panel
-            {
-                AutoSize = true,
-                Margin = new Padding(0, 0, 0, 6),
-                Padding = new Padding(16, 12, 16, 14),
-                BackColor = Color.FromArgb(24, 24, 27),
-                Dock = DockStyle.Top
-            };
-            card.Paint += DrawCardBorder;
-
-            var lblHeader = new Label
-            {
-                Text = "📅  DỮ LIỆU CHẤM CÔNG (THÁNG NÀY)",
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                ForeColor = StaffTheme.Green,
-                Dock = DockStyle.Top,
-                Height = 26
-            };
-
-            var tbl = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                ColumnCount = 2,
-                RowCount = 2,
-                BackColor = Color.Transparent,
-                Margin = new Padding(0)
-            };
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-
-            // Số ngày đã chấm công
-            _numAttendanceDays = new NumericUpDown
-            {
-                Dock = DockStyle.Fill,
-                Minimum = 0,
-                Maximum = 31,
-                Value = 24,
-                BackColor = Color.FromArgb(20, 20, 23),
-                ForeColor = StaffTheme.Green,
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold)
-            };
-            tbl.Controls.Add(CreateFieldContainer("Số ngày đã chấm công:", _numAttendanceDays, false), 0, 0);
-
-            // Số ngày công tiêu chuẩn
-            _numStandardDays = new NumericUpDown
-            {
-                Dock = DockStyle.Fill,
-                Minimum = 1,
-                Maximum = 31,
-                Value = 26,
-                BackColor = Color.FromArgb(20, 20, 23),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 10F)
-            };
-            tbl.Controls.Add(CreateFieldContainer("Số ngày công chuẩn / tháng:", _numStandardDays, false), 1, 0);
-
-            // Số ngày nghỉ phép
-            _numLeaveDays = new NumericUpDown
-            {
-                Dock = DockStyle.Fill,
-                Minimum = 0,
-                Maximum = 31,
-                Value = 1,
-                BackColor = Color.FromArgb(20, 20, 23),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.5F)
-            };
-            tbl.Controls.Add(CreateFieldContainer("Số ngày nghỉ phép:", _numLeaveDays, false), 0, 1);
-
-            // Giờ tăng ca (OT)
-            _numOvertime = new NumericUpDown
-            {
-                Dock = DockStyle.Fill,
-                Minimum = 0.0M,
-                Maximum = 100.0M,
-                DecimalPlaces = 1,
-                Increment = 0.5M,
-                Value = 4.0M,
-                BackColor = Color.FromArgb(20, 20, 23),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.5F)
-            };
-            tbl.Controls.Add(CreateFieldContainer("Số giờ tăng ca (OT):", _numOvertime, false), 1, 1);
-
-            card.Controls.Add(tbl);
-            card.Controls.Add(lblHeader);
-            return card;
-        }
-
-        // =====================================================================
         // NẠP DỮ LIỆU BAN ĐẦU
         // =====================================================================
         private void PopulateData()
@@ -595,16 +440,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 _txtJoinDate.Text = _targetStaff.JoinDate;
                 _txtExtra.Text = _targetStaff.Extra;
 
-                _numStudents.Value = Math.Max(0, Math.Min(500, _targetStaff.Students));
-                _numRating.Value = (decimal)Math.Max(1.0, Math.Min(5.0, _targetStaff.Rating > 0 ? _targetStaff.Rating : 4.8));
-
                 _txtUsername.Text = _targetStaff.GetEffectiveUsername();
                 _txtPassword.Text = _targetStaff.GetEffectivePassword();
-
-                _numAttendanceDays.Value = Math.Max(0, Math.Min(31, _targetStaff.AttendanceDays));
-                _numStandardDays.Value = Math.Max(1, Math.Min(31, _targetStaff.StandardDays));
-                _numLeaveDays.Value = Math.Max(0, Math.Min(31, _targetStaff.LeaveDays));
-                _numOvertime.Value = (decimal)Math.Max(0.0, _targetStaff.OvertimeHours);
             }
             else
             {
@@ -626,10 +463,7 @@ namespace QuanLyGym.UI.Forms.Admin
         private void UpdateRoleContext()
         {
             var role = (StaffRole)_cboRole.SelectedIndex;
-            bool isPt = (role == StaffRole.PT);
-
-            _lblExtraTitle.Text = isPt ? "Chứng chỉ chuyên môn:" : "Ca làm việc:";
-            _pnlPtFields.Visible = isPt;
+            _lblExtraTitle.Text = "Ca làm việc:";
 
             if (!_isEdit && string.IsNullOrWhiteSpace(_txtName.Text))
             {
@@ -682,13 +516,6 @@ namespace QuanLyGym.UI.Forms.Admin
             string joinDate = _txtJoinDate.Text.Trim();
             string extra = _txtExtra.Text.Trim();
 
-            int attendance = (int)_numAttendanceDays.Value;
-            int standard = (int)_numStandardDays.Value;
-            int leave = (int)_numLeaveDays.Value;
-            double overtime = (double)_numOvertime.Value;
-            int students = (int)_numStudents.Value;
-            double rating = (double)_numRating.Value;
-
             if (_isEdit && _targetStaff != null)
             {
                 // Cập nhật nhân viên hiện tại
@@ -700,16 +527,9 @@ namespace QuanLyGym.UI.Forms.Admin
                 _targetStaff.Salary = salary;
                 _targetStaff.JoinDate = joinDate;
                 _targetStaff.Extra = extra;
-                _targetStaff.Students = students;
-                _targetStaff.Rating = rating;
 
                 _targetStaff.Username = username;
                 _targetStaff.Password = password;
-
-                _targetStaff.AttendanceDays = attendance;
-                _targetStaff.StandardDays = standard;
-                _targetStaff.LeaveDays = leave;
-                _targetStaff.OvertimeHours = overtime;
 
                 CreatedStaff = _targetStaff;
             }
@@ -726,14 +546,8 @@ namespace QuanLyGym.UI.Forms.Admin
                     Salary = salary,
                     JoinDate = joinDate,
                     Extra = extra,
-                    Students = students,
-                    Rating = rating,
                     Username = username,
-                    Password = password,
-                    AttendanceDays = attendance,
-                    StandardDays = standard,
-                    LeaveDays = leave,
-                    OvertimeHours = overtime
+                    Password = password
                 };
             }
 

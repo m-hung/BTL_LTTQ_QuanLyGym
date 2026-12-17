@@ -83,6 +83,17 @@ namespace QuanLyGym.UI.Forms.Admin
             }
         }
 
+        public void FocusByKeyword(string keyword)
+        {
+            if (string.IsNullOrWhiteSpace(keyword) || _txtSearch == null) return;
+            _txtSearch.Text = keyword.Trim();
+            if (_grid != null && _grid.Rows.Count > 0)
+            {
+                _grid.ClearSelection();
+                _grid.Rows[0].Selected = true;
+            }
+        }
+
         private void BuildUI()
         {
             BackColor = PageBg;

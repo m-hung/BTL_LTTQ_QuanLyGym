@@ -47,6 +47,8 @@ namespace QuanLyGym.UI.Forms.PT
         private int _currentTabIndex = TabSchedule;
         private int _currentPTId = 1;
         private int _pendingBookingCount = 0;
+        private int _unreadGeneralNotifCount = 0;
+        private readonly Button btnMenuAI = new();
         private int unreadReviewCount;
         private bool refreshingReviewCount;
         private bool openingNotifications;
@@ -64,8 +66,14 @@ namespace QuanLyGym.UI.Forms.PT
             InitializeComponent();
             components ??= new System.ComponentModel.Container();
             components.Add(notificationMenu);
-            var chatButton = new Button { Text = "Trợ lý AI", FlatStyle = FlatStyle.Flat, Size = new Size(96, btnNotificationBell.Height), Location = new Point(btnNotificationBell.Left - 104, btnNotificationBell.Top), Anchor = AnchorStyles.Top | AnchorStyles.Right, ForeColor = Color.White, BackColor = btnNotificationBell.BackColor };
-            chatButton.Click += (_, _) =>
+            btnMenuAI.Text = "🤖  Trợ lý AI";
+            btnMenuAI.TextAlign = ContentAlignment.MiddleLeft;
+            btnMenuAI.Padding = new Padding(16, 0, 0, 0);
+            btnMenuAI.FlatAppearance.BorderSize = 0;
+            btnMenuAI.Cursor = Cursors.Hand;
+            btnMenuAI.BackColor = Color.FromArgb(11, 13, 16);
+            btnMenuAI.ForeColor = Color.FromArgb(196, 204, 218);
+            btnMenuAI.Click += (_, _) =>
             {
                 var chat = OwnedForms.OfType<QuanLyGym.UI.Forms.Chat.frmChatbot>().FirstOrDefault();
                 if (chat == null)
@@ -80,8 +88,8 @@ namespace QuanLyGym.UI.Forms.PT
                     chat.Activate();
                 }
             };
-            pnlTopHeader.Controls.Add(chatButton);
-            btnMenuPlanReview.Text = "Giáo Án Chờ Duyệt";
+            pnlMenuContainer.Controls.Add(btnMenuAI);
+            btnMenuPlanReview.Text = "📝  Giáo Án Chờ Duyệt";
             btnMenuPlanReview.TextAlign = ContentAlignment.MiddleLeft;
             btnMenuPlanReview.Padding = new Padding(16, 0, 0, 0);
             btnMenuPlanReview.FlatAppearance.BorderSize = 0;
@@ -100,6 +108,15 @@ namespace QuanLyGym.UI.Forms.PT
             reviewNotificationTimer.Tick += async (_, _) => await RefreshReviewNotificationCountAsync();
             reviewNotificationTimer.Start();
             RefreshSidebarState();
+
+            var notiTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+            notiTimer.Tick += (s, ev) => RefreshSidebarState();
+            notiTimer.Start();
+            FormClosed += (s, ev) =>
+            {
+                notiTimer.Stop();
+                notiTimer.Dispose();
+            };
             SetupSidebar();
             InitViews();
             SwitchTab(TabSchedule);
@@ -127,11 +144,21 @@ namespace QuanLyGym.UI.Forms.PT
                 return;
             }
             RefreshSidebarState();
+
+            var notiTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+            notiTimer.Tick += (s, ev) => RefreshSidebarState();
+            notiTimer.Start();
+            FormClosed += (s, ev) =>
+            {
+                notiTimer.Stop();
+                notiTimer.Dispose();
+            };
         }
 
         private void RefreshSidebarState()
         {
             _pendingBookingCount = _bookingService.GetPendingCount(_currentPTId);
+            _unreadGeneralNotifCount = QuanLyGym.BLL.Services.NotificationService.Instance.GetUnreadCount(UserSession.AccountID, "PT", null);
             _currentPTProfile = _profileService.GetProfile(_currentPTId);
 
             _sidebarAvatarImage?.Dispose();
@@ -176,6 +203,14 @@ namespace QuanLyGym.UI.Forms.PT
             pnlMenuContainer.HorizontalScroll.Visible = false;
             pnlMenuContainer.AutoScroll = true;
             pnlMenuContainer.Resize += (s, e) => LayoutSidebarMenuButtons();
+
+            btnMenuSchedule.Text = "📅  Lịch Làm Việc & Ca Tập";
+            btnMenuClasses.Text = "👥  Lớp Phụ Trách";
+            btnMenuRequests.Text = "📩  Yêu Cầu Đặt Lịch";
+            btnMenuMembers.Text = "🏋️  Nhật Ký Hội Viên Đã Dạy";
+            btnMenuPhysical.Text = "📊  Tra Cứu Chỉ Số InBody";
+            btnMenuIncident.Text = "⚠️  Báo Hỏng & Phản Ánh";
+            btnMenuProfile.Text = "👤  Thông Tin Cá Nhân";
 
             Button[] menuButtons = GetSidebarMenuButtons();
             foreach (var btn in menuButtons)
@@ -238,7 +273,7 @@ namespace QuanLyGym.UI.Forms.PT
                 Rectangle bellRect = new Rectangle(br.X + (br.Width - bellSize) / 2 - 2, br.Y + (br.Height - bellSize) / 2 + 2, bellSize, bellSize);
                 PTUITheme.DrawVectorBell(pe.Graphics, bellRect, PTUITheme.PrimaryLime);
 
-                int totalNotifCount = _pendingBookingCount + QuanLyGym.BLL.Services.NotificationService.Instance.GetUnreadCount(UserSession.AccountID, "PT", null);
+                int totalNotifCount = _pendingBookingCount + _unreadGeneralNotifCount;
                 if (totalNotifCount > 0)
                 {
                     int badgeSize = 22;
@@ -274,7 +309,8 @@ namespace QuanLyGym.UI.Forms.PT
             btnMenuPhysical,
             btnMenuIncident,
             btnMenuPlanReview,
-            btnMenuProfile
+            btnMenuProfile,
+            btnMenuAI
         };
 
         private void LayoutSidebarMenuButtons()
@@ -282,12 +318,12 @@ namespace QuanLyGym.UI.Forms.PT
             if (pnlMenuContainer == null) return;
 
             var buttons = GetSidebarMenuButtons();
-            const int btnHeight = 40;
+            const int btnHeight = 45;
             const int gap = 5;
             const int topStart = 2;
             int totalH = topStart + buttons.Length * btnHeight + (buttons.Length - 1) * gap + 6;
             bool needsVScroll = totalH > pnlMenuContainer.ClientSize.Height;
-            int padX = 14;
+            int padX = 10;
             int btnWidth = Math.Max(160, pnlMenuContainer.ClientSize.Width - padX * 2 - (needsVScroll ? 4 : 0));
 
             int y = topStart + pnlMenuContainer.AutoScrollPosition.Y;
@@ -629,57 +665,13 @@ namespace QuanLyGym.UI.Forms.PT
             finally { refreshingReviewCount = false; }
         }
 
-        private async void btnNotificationBell_Click(object sender, EventArgs e)
+        private void btnNotificationBell_Click(object sender, EventArgs e)
         {
-            if (openingNotifications || notificationMenu.Visible || IsDisposed || Disposing) return;
-            openingNotifications = true;
-            var token = notificationLifetime.Token;
-            try
-            {
-                // Reuse the form-owned menu. Closing a drop-down still leaves WinForms
-                // processing its selected item, so the menu must survive that event.
-                var previousItems = notificationMenu.Items.Cast<ToolStripItem>().ToArray();
-                notificationMenu.Items.Clear();
-                foreach (var item in previousItems) item.Dispose();
-
-                notificationMenu.Items.Add($"Yêu cầu đặt lịch ({_pendingBookingCount})", null, (_, _) => OpenBookingRequests());
-                notificationMenu.Items.Add(new ToolStripSeparator());
-                var queue = notificationMenu.Items.Add("Giáo án chờ duyệt", null, (_, _) => SwitchTab(TabPlanReview));
-                try
-                {
-                    var inbox = reviewNotifications.RecentReviewNotificationsAsync(token);
-                    var count = reviewNotifications.CountUnreadReviewNotificationsAsync(token);
-                    await Task.WhenAll(inbox, count);
-                    if (token.IsCancellationRequested || IsDisposed || Disposing) return;
-
-                    unreadReviewCount = await count;
-                    btnNotificationBell.Invalidate();
-                    btnMenuPlanReview.Invalidate();
-                    queue.Text = $"Mở giáo án chờ duyệt ({unreadReviewCount} chưa đọc)";
-                    foreach (var notification in await inbox)
-                    {
-                        string summary = notification.Content.Length > 75 ? notification.Content[..72] + "…" : notification.Content;
-                        notificationMenu.Items.Add($"{(notification.IsRead ? "" : "● ")}{summary} · {notification.CreatedAt:dd/MM HH:mm}", null,
-                            async (_, _) => await OpenReviewNotificationAsync(notification.NotificationID));
-                    }
-                    if (unreadReviewCount > 0)
-                        notificationMenu.Items.Add("Đánh dấu đã đọc tất cả và mở giáo án", null, async (_, _) => await OpenReviewNotificationAsync(null));
-                }
-                catch (Microsoft.Data.SqlClient.SqlException ex)
-                {
-                    System.Diagnostics.Debug.WriteLine(ex.Message);
-                    if (token.IsCancellationRequested || IsDisposed || Disposing) return;
-                    notificationMenu.Items.Add(new ToolStripMenuItem("Chưa tải được thông báo giáo án") { Enabled = false });
-                }
-
-                if (!token.IsCancellationRequested && !IsDisposed && !Disposing)
-                    notificationMenu.Show(btnNotificationBell, new Point(btnNotificationBell.Width, btnNotificationBell.Height), ToolStripDropDownDirection.BelowLeft);
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-            finally { openingNotifications = false; }
+            if (IsDisposed || Disposing) return;
+            OpenNotificationsCenter();
         }
 
-        private async Task OpenReviewNotificationAsync(int? notificationId)
+        private void OpenNotificationsCenter()
         {
             QuanLyGym.BLL.Services.NotificationService.Instance.EnsurePTDailyReminders(_currentPTId, UserSession.AccountID, null);
             using (var center = new QuanLyGym.UI.Forms.Common.frmNotificationsCenter(
@@ -694,10 +686,105 @@ namespace QuanLyGym.UI.Forms.PT
                     modal.OnBookingsChanged += RefreshSidebarState;
                     modal.ShowDialog(this);
                     RefreshSidebarState();
-                }))
+
+            var notiTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+            notiTimer.Tick += (s, ev) => RefreshSidebarState();
+            notiTimer.Start();
+            FormClosed += (s, ev) =>
+            {
+                notiTimer.Stop();
+                notiTimer.Dispose();
+            };
+                },
+                NavigateFromNotification))
             {
                 center.ShowDialog(this);
                 RefreshSidebarState();
+
+            var notiTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+            notiTimer.Tick += (s, ev) => RefreshSidebarState();
+            notiTimer.Start();
+            FormClosed += (s, ev) =>
+            {
+                notiTimer.Stop();
+                notiTimer.Dispose();
+            };
+            }
+        }
+
+        private static string ExtractKeyword(string title, string content)
+        {
+            string source = string.IsNullOrWhiteSpace(content) ? title : content;
+            int colonIdx = source.IndexOf(':');
+            if (colonIdx >= 0 && colonIdx + 1 < source.Length)
+            {
+                string afterColon = source[(colonIdx + 1)..].Trim();
+                int endIdx = afterColon.IndexOfAny(new[] { '.', ',', '(', '-', '\n', '\r' });
+                return (endIdx > 0 ? afterColon[..endIdx] : afterColon).Trim();
+            }
+            return string.Empty;
+        }
+
+        private bool NavigateFromNotification(QuanLyGym.BLL.Services.NotificationViewItem item)
+        {
+            string text = $"{item.NotificationType} {item.Title} {item.Content}".ToLowerInvariant();
+            if (text.Contains("giáo án") || text.Contains("plan"))
+            {
+                SwitchTab(TabPlanReview);
+                string keyword = ExtractKeyword(item.Title, item.Content);
+                if (!string.IsNullOrWhiteSpace(keyword))
+                    planReview?.FocusByKeyword(keyword);
+                return true;
+            }
+            if (text.Contains("đặt lịch") || text.Contains("booking") || text.Contains("lịch hẹn"))
+            {
+                SwitchTab(TabRequests);
+                return true;
+            }
+            if (text.Contains("lớp") || text.Contains("class"))
+            {
+                SwitchTab(TabClasses);
+                return true;
+            }
+            if (text.Contains("sự cố") || text.Contains("incident"))
+            {
+                SwitchTab(TabIncident);
+                return true;
+            }
+            if (text.Contains("lịch dạy") || text.Contains("schedule"))
+            {
+                SwitchTab(TabSchedule);
+                return true;
+            }
+            return false;
+        }
+
+        private async Task OpenReviewNotificationAsync(int? notificationId)
+        {
+            var token = notificationLifetime.Token;
+            if (notificationId.HasValue)
+            {
+                QuanLyGym.BLL.Services.NotificationService.Instance.MarkAsRead(notificationId.Value, UserSession.AccountID, "PT", null);
+            }
+            else
+            {
+                QuanLyGym.BLL.Services.NotificationService.Instance.MarkAllAsRead(UserSession.AccountID, "PT", null);
+            }
+
+            await RefreshReviewNotificationCountAsync();
+            if (!token.IsCancellationRequested && !IsDisposed && !Disposing)
+            {
+                SwitchTab(TabPlanReview);
+                RefreshSidebarState();
+
+            var notiTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+            notiTimer.Tick += (s, ev) => RefreshSidebarState();
+            notiTimer.Start();
+            FormClosed += (s, ev) =>
+            {
+                notiTimer.Stop();
+                notiTimer.Dispose();
+            };
             }
         }
 
@@ -707,6 +794,15 @@ namespace QuanLyGym.UI.Forms.PT
             modal.OnBookingsChanged += RefreshSidebarState;
             modal.ShowDialog(this);
             RefreshSidebarState();
+
+            var notiTimer = new System.Windows.Forms.Timer { Interval = 30000 };
+            notiTimer.Tick += (s, ev) => RefreshSidebarState();
+            notiTimer.Start();
+            FormClosed += (s, ev) =>
+            {
+                notiTimer.Stop();
+                notiTimer.Dispose();
+            };
         }
 
         private void frmPTMain_Load(object? sender, EventArgs e)

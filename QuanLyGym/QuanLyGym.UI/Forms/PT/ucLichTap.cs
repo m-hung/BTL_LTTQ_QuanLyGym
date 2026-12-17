@@ -284,6 +284,50 @@ namespace QuanLyGym.UI.Forms.PT
                 };
             }).ToList();
 
+            var groupClassService = new PTGroupClassService();
+            var classRes = groupClassService.GetAssignedClasses(_ptId);
+            if (classRes.Success && classRes.Data != null)
+            {
+                foreach (var cls in classRes.Data.Where(c => c.Status))
+                {
+                    for (int d = 0; d < 7; d++)
+                    {
+                        DateTime dayDate = monday.AddDays(d).Date;
+                        if (!PTGroupClassService.IsScheduledOnDate(cls.DayOfWeek, dayDate)) continue;
+
+                        _currentWeekSessions.Add(new Session1On1
+                        {
+                            ScheduleID = -cls.ClassID,
+                            MemberID = 0,
+                            TrainingDate = dayDate,
+                            DayIndex = GetDayIndex(dayDate),
+                            SlotIndex = MapStartTimeToSlotIndex(cls.StartTime),
+                            MemberInitials = "LỚP",
+                            MemberName = cls.ClassName,
+                            MemberCode = $"{cls.EnrolledCount}/{cls.MaxCapacity} HV",
+                            ProgressText = cls.BranchName ?? "",
+                            StartTime = cls.StartTime,
+                            EndTime = cls.EndTime,
+                            DayName = dayDate.DayOfWeek == DayOfWeek.Sunday ? "Chủ nhật" : $"Thứ {(int)dayDate.DayOfWeek + 1}",
+                            Location = string.IsNullOrWhiteSpace(cls.RoomName) ? "Phòng tập" : cls.RoomName,
+                            TrainingType = "Lớp học nhóm",
+                            Note = string.IsNullOrWhiteSpace(cls.ClassType) ? "Lớp nhóm" : cls.ClassType,
+                            Exercises = new[]
+                            {
+                                $"• Lớp nhóm: {cls.ClassName}",
+                                $"• Sĩ số: {cls.EnrolledCount}/{cls.MaxCapacity} học viên",
+                                $"• Phòng: {(string.IsNullOrWhiteSpace(cls.RoomName) ? "Phòng tập" : cls.RoomName)}"
+                            },
+                            IsToday = dayDate == DateTime.Today,
+                            IsUrgent = false,
+                            IsCompleted = false,
+                            IsPending = false,
+                            StatusBadge = "LỚP HỌC"
+                        });
+                    }
+                }
+            }
+
             // Giữ lại buổi tập đang chọn nếu vẫn nằm trong tuần, nếu không chọn buổi phù hợp nhất
             _selectedSession = prevSelectedId.HasValue
                 ? _currentWeekSessions.FirstOrDefault(s => s.ScheduleID == prevSelectedId.Value)
