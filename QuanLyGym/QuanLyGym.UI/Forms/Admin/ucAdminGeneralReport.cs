@@ -31,11 +31,12 @@ namespace QuanLyGym.UI.Forms.Admin
         private readonly Label _lblNet = new();
         private readonly Chart _chart = new();
         private readonly DataGridView _grid = new();
+        private bool _isInitializing = true;
 
         public ucAdminGeneralReport()
         {
             Dock = DockStyle.Fill; BackColor = Color.FromArgb(10, 10, 12); Padding = new Padding(22, 18, 22, 12);
-            BuildLayout(); LoadBranches(); LoadReport(DateTime.Now.Year, null, null);
+            BuildLayout(); LoadBranches(); _isInitializing = false; LoadReport(DateTime.Now.Year, null, null);
         }
 
         private void BuildLayout()
@@ -59,7 +60,12 @@ namespace QuanLyGym.UI.Forms.Admin
             ConfigureCombo(_month, 145); _month.Items.Add("-- Cả năm --"); for (int i = 1; i <= 12; i++) _month.Items.Add($"Tháng {i}"); _month.SelectedIndex = 0; filters.Controls.Add(_month);
             filters.Controls.Add(new Label { Text = "Chi nhánh", AutoSize = true, ForeColor = _muted, Padding = new Padding(18, 7, 5, 0) });
             ConfigureCombo(_branch, 190); filters.Controls.Add(_branch);
-            var btn = new Button { Text = "🔎  Lọc dữ liệu", Width = 145, Height = 30, BackColor = _blue, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Margin = new Padding(20, 0, 0, 0) }; btn.Click += (_, _) => LoadReport((int)_year.Value, _month.SelectedIndex == 0 ? null : _month.SelectedIndex, SelectedBranchId()); filters.Controls.Add(btn);
+            var btn = new Button { Text = "🔎  Lọc dữ liệu", Width = 145, Height = 30, BackColor = _blue, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Margin = new Padding(20, 0, 0, 0) };
+            btn.Click += (_, _) => ReloadFromDatabase();
+            _year.ValueChanged += (_, _) => { if (!_isInitializing) ReloadFromDatabase(); };
+            _month.SelectedIndexChanged += (_, _) => { if (!_isInitializing) ReloadFromDatabase(); };
+            _branch.SelectedIndexChanged += (_, _) => { if (!_isInitializing) ReloadFromDatabase(); };
+            filters.Controls.Add(btn);
             _root.Controls.Add(filters, 0, 1);
 
             var cards = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Padding = new Padding(0, 12, 0, 12), BackColor = Color.FromArgb(10, 10, 12) }; for (int i = 0; i < 4; i++) cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
@@ -95,7 +101,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
         private void ConfigureGrid()
         {
-            _grid.BackgroundColor = _surface; _grid.BorderStyle = BorderStyle.None; _grid.AllowUserToAddRows = false; _grid.ReadOnly = true; _grid.RowHeadersVisible = false; _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; _grid.EnableHeadersVisualStyles = false; _grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle { BackColor = _surface2, ForeColor = _muted, Font = new Font("Segoe UI", 8, FontStyle.Bold) }; _grid.DefaultCellStyle = new DataGridViewCellStyle { BackColor = _surface, ForeColor = Color.White, SelectionBackColor = Color.FromArgb(39, 39, 42), SelectionForeColor = Color.White }; _grid.GridColor = Color.FromArgb(45, 45, 50); _grid.Columns.Add("Date", "THỜI GIAN"); _grid.Columns.Add("Source", "NGUỒN"); _grid.Columns.Add("Code", "MÃ CHỨNG TỪ"); _grid.Columns.Add("Customer", "KHÁCH HÀNG / THIẾT BỊ"); _grid.Columns.Add("Branch", "CHI NHÁNH"); _grid.Columns.Add("Description", "DIỄN GIẢI"); _grid.Columns.Add("Amount", "SỐ TIỀN"); _grid.Columns.Add("Status", "TRẠNG THÁI"); _grid.Columns.Add(new DataGridViewButtonColumn { Name = "Detail", HeaderText = "CHI TIẾT", Text = "Xem", UseColumnTextForButtonValue = true, AutoSizeMode = DataGridViewAutoSizeColumnMode.None, Width = 65 });
+            _grid.BackgroundColor = _surface; _grid.BorderStyle = BorderStyle.None; _grid.AllowUserToAddRows = false; _grid.ReadOnly = true; _grid.RowHeadersVisible = false; _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; _grid.EnableHeadersVisualStyles = false; _grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle { BackColor = _surface2, ForeColor = _muted, Font = new Font("Segoe UI", 8, FontStyle.Bold) }; _grid.DefaultCellStyle = new DataGridViewCellStyle { BackColor = _surface, ForeColor = Color.White, SelectionBackColor = Color.FromArgb(39, 39, 42), SelectionForeColor = Color.White }; _grid.GridColor = Color.FromArgb(45, 45, 50); _grid.Columns.Add("Date", "THỜI GIAN"); _grid.Columns.Add("Source", "NGUỒN"); _grid.Columns.Add("Code", "MÃ CHỨNG TỪ"); _grid.Columns.Add("Customer", "KHÁCH HÀNG / THIẾT BỊ"); _grid.Columns.Add("Branch", "CHI NHÁNH"); _grid.Columns.Add("Description", "DIỄN GIẢI"); _grid.Columns.Add("Amount", "SỐ TIỀN"); _grid.Columns["Amount"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight; _grid.Columns["Amount"]!.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight; _grid.Columns.Add("Status", "TRẠNG THÁI"); _grid.Columns.Add(new DataGridViewButtonColumn { Name = "Detail", HeaderText = "CHI TIẾT", Text = "Xem", UseColumnTextForButtonValue = true, AutoSizeMode = DataGridViewAutoSizeColumnMode.None, Width = 65 });
         }
 
         public void ReloadFromDatabase() => LoadReport((int)_year.Value, _month.SelectedIndex == 0 ? null : _month.SelectedIndex, SelectedBranchId());
@@ -158,28 +164,55 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 var data = RevenueService.Instance.GetGeneralReportData(year, month, branchId);
                 _lblPackage.Text = $"+{data.PackageTotal:N0} ₫"; _lblMaintenance.Text = $"-{data.MaintenanceCost:N0} ₫"; _lblStaffSalary.Text = $"-{data.StaffSalaryCost:N0} ₫"; _lblNet.Text = $"{data.NetTotal:N0} ₫";
-                DrawChart(data.MonthlySeries);
+                _lblNet.ForeColor = data.NetTotal < 0 ? _red : _green;
+                DrawChart(data.MonthlySeries, month);
                 _grid.Rows.Clear();
-                foreach (var r in data.Rows) _grid.Rows.Add(r.Date, r.Source, r.Code, r.Customer, r.Branch, r.Description, r.Amount, r.Status, "Xem");
+                foreach (var r in data.Rows)
+                {
+                    int idx = _grid.Rows.Add(r.Date, r.Source, r.Code, r.Customer, r.Branch, r.Description, r.Amount, r.Status, "Xem");
+                    var amountCell = _grid.Rows[idx].Cells["Amount"];
+                    amountCell.Style.ForeColor = r.Amount.StartsWith("-") ? _red : _green;
+                    amountCell.Style.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+                }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[GeneralReport] {ex.Message}"); }
         }
 
-        private void DrawChart(List<(int Month, decimal Revenue, decimal Cost, decimal StaffSalary)> monthlySeries)
+        private void DrawChart(List<(int Month, decimal Revenue, decimal Cost, decimal StaffSalary)> monthlySeries, int? selectedMonth)
         {
             _chart.Series.Clear(); var a = _chart.ChartAreas["main"]; a.AxisX.Interval = 1; a.AxisX.MajorGrid.Enabled = false; a.AxisX.LabelStyle.ForeColor = _muted; a.AxisX.LineColor = Color.FromArgb(63, 63, 70); a.AxisY.LabelStyle.ForeColor = _muted; a.AxisY.LineColor = Color.FromArgb(63, 63, 70); a.AxisY.MajorGrid.LineColor = Color.FromArgb(55, 55, 60); a.AxisY.LabelStyle.Format = "N0"; a.AxisY.Title = "Triệu VNĐ"; a.AxisY.TitleForeColor = _muted;
-            var package = new Series("Thu Gói tập") { ChartType = SeriesChartType.Column, Color = _blue }; var maint = new Series("Chi Bảo trì") { ChartType = SeriesChartType.Column, Color = _red }; var salary = new Series("Chi Lương NV") { ChartType = SeriesChartType.Column, Color = _amber };
-            package.IsXValueIndexed = true; maint.IsXValueIndexed = true; salary.IsXValueIndexed = true;
+            var package = new Series("Thu Gói tập") { ChartType = SeriesChartType.Column, Color = _blue };
+            var maint = new Series("Chi Bảo trì") { ChartType = SeriesChartType.Column, Color = _red };
+            var salary = new Series("Chi Lương NV") { ChartType = SeriesChartType.Column, Color = _amber };
+            var net = new Series("Thu ròng") { ChartType = SeriesChartType.Line, Color = _green, BorderWidth = 3, MarkerStyle = MarkerStyle.Circle, MarkerSize = 7 };
+            package.IsXValueIndexed = true; maint.IsXValueIndexed = true; salary.IsXValueIndexed = true; net.IsXValueIndexed = true;
             foreach (var item in monthlySeries)
             {
+                decimal netVal = item.Revenue - item.Cost - item.StaffSalary;
                 int pIndex = package.Points.AddXY($"T{item.Month}", item.Revenue / 1000000m);
                 int cIndex = maint.Points.AddXY($"T{item.Month}", item.Cost / 1000000m);
                 int sIndex = salary.Points.AddXY($"T{item.Month}", item.StaffSalary / 1000000m);
+                int nIndex = net.Points.AddXY($"T{item.Month}", netVal / 1000000m);
                 package.Points[pIndex].ToolTip = $"Tháng {item.Month}\nThu gói tập: {item.Revenue:N0} ₫";
                 maint.Points[cIndex].ToolTip = $"Tháng {item.Month}\nChi bảo trì: {item.Cost:N0} ₫";
                 salary.Points[sIndex].ToolTip = $"Tháng {item.Month}\nChi lương NV: {item.StaffSalary:N0} ₫";
+                net.Points[nIndex].ToolTip = $"Tháng {item.Month}\nThu ròng: {netVal:N0} ₫";
+
+                if (selectedMonth.HasValue && item.Month != selectedMonth.Value)
+                {
+                    package.Points[pIndex].Color = Color.FromArgb(65, _blue);
+                    maint.Points[cIndex].Color = Color.FromArgb(65, _red);
+                    salary.Points[sIndex].Color = Color.FromArgb(65, _amber);
+                }
+                else if (selectedMonth.HasValue && item.Month == selectedMonth.Value)
+                {
+                    package.Points[pIndex].BorderColor = Color.White; package.Points[pIndex].BorderWidth = 2;
+                    maint.Points[cIndex].BorderColor = Color.White; maint.Points[cIndex].BorderWidth = 2;
+                    salary.Points[sIndex].BorderColor = Color.White; salary.Points[sIndex].BorderWidth = 2;
+                    net.Points[nIndex].MarkerSize = 10;
+                }
             }
-            _chart.Series.Add(package); _chart.Series.Add(maint); _chart.Series.Add(salary);
+            _chart.Series.Add(package); _chart.Series.Add(maint); _chart.Series.Add(salary); _chart.Series.Add(net);
         }
 
         private void GridCellContentClick(object? sender, DataGridViewCellEventArgs e)
