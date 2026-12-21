@@ -81,24 +81,23 @@ public sealed partial class GeminiChatSession
             .Select(e => new { e.EquipmentName, e.EquipmentCode, e.Status }).ToListAsync(token);
         var broken = equipment.Where(e => EquipmentService.NormalizeStatus(e.Status) == "Hỏng hóc").ToList();
         var flagged = equipment.Where(e => EquipmentService.NormalizeStatus(e.Status) == "Cần bảo trì").ToList();
-        var soon = today.AddDays(8);
-        var due = await maintenance.Where(m => m.NextMaintenanceDate < soon)
-            .OrderBy(m => m.NextMaintenanceDate)
-            .Select(m => new { m.NextMaintenanceDate, Name = m.Equipment!.EquipmentName, Code = m.Equipment.EquipmentCode }).ToListAsync(token);
+        var due = await maintenance.Where(m => m.Status == "Đang xử lý")
+            .OrderBy(m => m.MaintenanceDate)
+            .Select(m => new { m.MaintenanceDate, Name = m.Equipment!.EquipmentName, Code = m.Equipment.EquipmentCode }).ToListAsync(token);
         if (intent.Action == "equipment_alerts")
         {
             var rows = broken.Select(e => $"{e.EquipmentName} ({e.EquipmentCode}) · Đang hỏng")
                 .Concat(flagged.Select(e => $"{e.EquipmentName} ({e.EquipmentCode}) · Cần bảo trì"))
-                .Concat(due.Select(m => $"{m.Name} ({m.Code}) · {(m.NextMaintenanceDate < today ? "Quá hạn" : "Đến hạn")} {m.NextMaintenanceDate:dd/MM/yyyy}"));
-            return AdminReport("Thiết bị và bảo trì", scope, "Đến hết 7 ngày tới", rows.Take(30));
+                .Concat(due.Select(m => $"{m.Name} ({m.Code}) · Đang bảo trì {m.MaintenanceDate:dd/MM/yyyy}"));
+            return AdminReport("Thiết bị và bảo trì", scope, "Hiện tại", rows.Take(30));
         }
 
         int openIssues = await issues.CountAsync(token);
         int expiring = await db.Memberships.Where(m => (branchId == null || m.BranchID == branchId) && m.Status == "Active" &&
                 m.StartDate < today.AddDays(1) && m.EndDate >= today && m.EndDate < today.AddDays(7))
             .Select(m => m.MemberID).Distinct().CountAsync(token);
-        int overdue = due.Count(m => m.NextMaintenanceDate < today);
-        int scheduledDue = due.Count - overdue;
+        int overdue = 0;
+        int scheduledDue = due.Count;
         var priorities = new List<string>();
         if (broken.Count > 0 || overdue > 0) priorities.Add("Kiểm tra thiết bị hỏng và lịch bảo trì quá hạn trước.");
         if (openIssues > 0) priorities.Add("Rà soát và phân công xử lý sự cố còn mở.");

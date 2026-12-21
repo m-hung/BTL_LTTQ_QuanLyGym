@@ -96,8 +96,8 @@ namespace QuanLyGym.UI.Forms.Admin
         private Button _btnQuickNew = null!;
         private Button _btnQuickExpiring = null!;
         private Button _btnQuickVip = null!;
-        private Button _btnQuickExpired = null!;
         private int _quickFilterMode = 0; // 0: All, 1: New, 2: Expiring, 3: VIP, 4: Expired
+        private HashSet<int> _activeDiamondMemberIds = new();
 
         // Toolbar
         private TextBox _txtSearch = null!;
@@ -154,6 +154,38 @@ namespace QuanLyGym.UI.Forms.Admin
                         .ThenByDescending(m => m.RegisterDate)
                         .ThenByDescending(m => m.EndDate)
                         .ToList();
+
+                    DateTime today = DateTime.Today;
+                    _activeDiamondMemberIds = memberships
+                        .Where(ms => ms.Package != null
+                            && (ms.Package.PackageName.Contains("Kim Cương", StringComparison.OrdinalIgnoreCase)
+                                || ms.Package.PackageName.Contains("Diamond", StringComparison.OrdinalIgnoreCase))
+                            && (string.Equals(ms.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(ms.Status, "Đang hoạt động", StringComparison.OrdinalIgnoreCase))
+                            && ms.EndDate >= today)
+                        .Select(ms => ms.MemberID)
+                        .ToHashSet();
+
+                    var realTiers = db.Packages.AsNoTracking()
+                        .Where(p => p.Status)
+                        .OrderBy(p => p.PackageID)
+                        .Select(p => p.PackageName)
+                        .Distinct()
+                        .ToList();
+                    if (_ddTier != null && realTiers.Count > 0)
+                    {
+                        _ddTier.SetItems(new[] { "Tất cả hạng thẻ" }.Concat(realTiers));
+                    }
+
+                    var realBranches = db.Branches.AsNoTracking()
+                        .OrderBy(b => b.BranchID)
+                        .Select(b => b.BranchName)
+                        .Distinct()
+                        .ToList();
+                    if (_ddBranch != null && realBranches.Count > 0)
+                    {
+                        _ddBranch.SetItems(new[] { "Tất cả chi nhánh" }.Concat(realBranches));
+                    }
                 }
                 catch (Exception membershipEx)
                 {
@@ -779,19 +811,16 @@ namespace QuanLyGym.UI.Forms.Admin
             _btnQuickNew = CreateQuickTabBtn("🆕  Hội viên mới", 1, Cyan);
             _btnQuickExpiring = CreateQuickTabBtn("⏳  Sắp hết hạn thẻ", 2, Orange);
             _btnQuickVip = CreateQuickTabBtn("💎  Hội viên Kim Cương", 3, Purple);
-            _btnQuickExpired = CreateQuickTabBtn("⛔  Đã hết hạn / Bảo lưu", 4, Red);
 
             _btnQuickAll.Click += (s, e) => SetQuickFilter(0);
             _btnQuickNew.Click += (s, e) => SetQuickFilter(1);
             _btnQuickExpiring.Click += (s, e) => SetQuickFilter(2);
             _btnQuickVip.Click += (s, e) => SetQuickFilter(3);
-            _btnQuickExpired.Click += (s, e) => SetQuickFilter(4);
 
             flp.Controls.Add(_btnQuickAll);
             flp.Controls.Add(_btnQuickNew);
             flp.Controls.Add(_btnQuickExpiring);
             flp.Controls.Add(_btnQuickVip);
-            flp.Controls.Add(_btnQuickExpired);
 
             pnl.Controls.Add(flp);
             return pnl;
@@ -827,7 +856,6 @@ namespace QuanLyGym.UI.Forms.Admin
             UpdateQuickBtnState(_btnQuickNew, 1, Cyan);
             UpdateQuickBtnState(_btnQuickExpiring, 2, Orange);
             UpdateQuickBtnState(_btnQuickVip, 3, Purple);
-            UpdateQuickBtnState(_btnQuickExpired, 4, Red);
 
             RefreshDataGrid();
         }
@@ -1124,7 +1152,7 @@ namespace QuanLyGym.UI.Forms.Admin
             // 1. Quick Filter Tabs
             if (_quickFilterMode == 1) query = query.Where(m => m.IsNew);
             else if (_quickFilterMode == 2) query = query.Where(m => m.IsExpiring);
-            else if (_quickFilterMode == 3) query = query.Where(m => m.IsVip);
+            else if (_quickFilterMode == 3) query = query.Where(m => _activeDiamondMemberIds.Contains(m.Id));
             else if (_quickFilterMode == 4) query = query.Where(m => m.IsExpired || m._isSuspended);
 
             // 2. Search Text
@@ -1234,7 +1262,7 @@ namespace QuanLyGym.UI.Forms.Admin
             int active = _members.Count(m => !m._isSuspended && m.DaysRemaining > 0);
             int expiring = _members.Count(m => m.IsExpiring);
             int newCount = _members.Count(m => m.IsNew);
-            int vip = _members.Count(m => m.IsVip);
+            int vip = _activeDiamondMemberIds.Count;
 
             _lblKpiTotalVal.Text = $"{total} người";
             _lblKpiActiveVal.Text = $"{active} gói";
@@ -1243,12 +1271,10 @@ namespace QuanLyGym.UI.Forms.Admin
             _lblKpiVipVal.Text = $"{vip} hội viên";
 
             // Cập nhật text trên các nút tab nhanh
-            int expiredCount = _members.Count(m => m.IsExpired || m._isSuspended);
             _btnQuickAll.Text = $"📋  Tất cả hội viên ({total})";
             _btnQuickNew.Text = $"🆕  Hội viên mới ({newCount})";
             _btnQuickExpiring.Text = $"⏳  Sắp hết hạn ({expiring})";
             _btnQuickVip.Text = $"💎  Hội viên Kim Cương ({vip})";
-            _btnQuickExpired.Text = $"⛔  Hết hạn / Khóa ({expiredCount})";
         }
 
         // =====================================================================

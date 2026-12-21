@@ -178,42 +178,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = Color.Transparent
             };
 
-            var btnRefresh = new Button
-            {
-                Text = "🔄 Làm mới",
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                ForeColor = TextColor,
-                BackColor = ItemBg,
-                Size = new Size(120, 36),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand,
-                Margin = new Padding(0, 1, 8, 0)
-            };
-            btnRefresh.FlatAppearance.BorderColor = BorderColor;
-            btnRefresh.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
-            btnRefresh.Click += (s, e) => ReloadFromDatabase();
-            flpRight.Controls.Add(btnRefresh);
 
-            var btnGoMaintenance = new Button
-            {
-                Text = "🔧 Lịch sử bảo trì",
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                ForeColor = Cyan,
-                BackColor = ItemBg,
-                Size = new Size(145, 36),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand,
-                Margin = new Padding(0, 1, 8, 0)
-            };
-            btnGoMaintenance.FlatAppearance.BorderColor = Color.FromArgb(6, 182, 212);
-            btnGoMaintenance.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
-            btnGoMaintenance.Click += (s, e) =>
-            {
-                var mainForm = FindForm() as frmAdminMain;
-                var btn = mainForm?.Controls.Find("btnNavMaintenance", true).FirstOrDefault() as Button;
-                btn?.PerformClick();
-            };
-            flpRight.Controls.Add(btnGoMaintenance);
 
             var btnAdd = new Button
             {

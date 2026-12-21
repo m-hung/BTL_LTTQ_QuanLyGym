@@ -596,12 +596,12 @@ namespace QuanLyGym.UI.Forms.Admin
                 var packages = db.Packages.AsNoTracking()
                     .Where(p => p.Status)
                     .OrderBy(p => p.PackageID)
-                    .Select(p => new { p.PackageName, p.DurationMonths })
+                    .Select(p => new { p.PackageName, p.Duration })
                     .ToList();
                 _packageOptions.Clear();
                 foreach (var pkg in packages)
                 {
-                    _packageOptions.Add((pkg.PackageName, pkg.DurationMonths));
+                    _packageOptions.Add((pkg.PackageName, pkg.Duration));
                     _cboTier.Items.Add(pkg.PackageName);
                 }
                 if (_cboTier.Items.Count > 0) _cboTier.SelectedIndex = 0;

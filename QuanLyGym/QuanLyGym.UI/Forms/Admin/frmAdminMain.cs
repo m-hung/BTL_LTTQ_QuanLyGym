@@ -282,12 +282,11 @@ namespace QuanLyGym.UI.Forms.Admin
                 lblKpiStaffSub.Font = new Font("Segoe UI", 7.5F, FontStyle.Regular);
                 lblKpiStaffSub.Location = new Point(12, 66);
 
-                var equipmentIncidents = IncidentService.Instance.GetIncidents(new IncidentFilterDto { QuickTab = "Equipment" });
-                var equipmentSummary = IncidentService.Instance.GetSummary(equipmentIncidents);
-                _lblKpiEquipmentIncidentValue.Text = equipmentSummary.EquipmentCount.ToString("N0");
-                _lblKpiEquipmentIncidentSub.Text = equipmentSummary.EquipmentNewCount > 0
-                    ? $"{equipmentSummary.EquipmentNewCount} chờ xử lý"
-                    : "Không có sự cố mới";
+                int newIncidentCount = IncidentService.Instance.GetNewIncidentCount();
+                _lblKpiEquipmentIncidentValue.Text = newIncidentCount.ToString("N0");
+                _lblKpiEquipmentIncidentSub.Text = newIncidentCount > 0
+                    ? "Chờ Admin tiếp nhận / duyệt"
+                    : "Đã xử lý hết";
             }
             catch (Exception ex)
             {
@@ -996,7 +995,7 @@ namespace QuanLyGym.UI.Forms.Admin
             };
             var title = new Label
             {
-                Text = "SỰ CỐ THIẾT BỊ",
+                Text = "BÁO CÁO SỰ CỐ",
                 Dock = DockStyle.Top,
                 Height = 22,
                 ForeColor = MutedColor,

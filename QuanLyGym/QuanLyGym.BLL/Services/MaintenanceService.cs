@@ -56,7 +56,6 @@ namespace QuanLyGym.BLL.Services
                             {
                                 EquipmentID = ac1.EquipmentID,
                                 MaintenanceDate = new DateTime(2026, 4, 10),
-                                NextMaintenanceDate = new DateTime(2026, 10, 10),
                                 Description = "Vệ sinh lưới lọc bụi, đo áp suất gas R32, bảo dưỡng quạt dàn nóng ngoài trời",
                                 Cost = 750000,
                                 Status = "Hoàn thành"
@@ -83,7 +82,6 @@ namespace QuanLyGym.BLL.Services
                             {
                                 EquipmentID = ac2.EquipmentID,
                                 MaintenanceDate = new DateTime(2026, 11, 20),
-                                NextMaintenanceDate = new DateTime(2026, 12, 20),
                                 Description = "Thông tắc đường ống thoát nước ngưng, khử khuẩn dàn lạnh và nạp bổ sung gas lạnh",
                                 Cost = 600000,
                                 Status = "Đang xử lý"
@@ -146,7 +144,6 @@ namespace QuanLyGym.BLL.Services
                         BranchID = branchId,
                         BranchName = branchName,
                         MaintenanceDate = item.MaintenanceDate,
-                        NextMaintenanceDate = item.NextMaintenanceDate,
                         Description = item.Description,
                         Cost = item.Cost,
                         Status = status
@@ -289,7 +286,6 @@ namespace QuanLyGym.BLL.Services
                 {
                     EquipmentID = dto.EquipmentID,
                     MaintenanceDate = dto.MaintenanceDate == default ? DateTime.Now : dto.MaintenanceDate,
-                    NextMaintenanceDate = dto.NextMaintenanceDate == default ? DateTime.Now.AddMonths(6) : dto.NextMaintenanceDate,
                     Description = dto.Description?.Trim() ?? string.Empty,
                     Cost = dto.Cost,
                     Status = status
@@ -344,7 +340,6 @@ namespace QuanLyGym.BLL.Services
 
                 record.EquipmentID = dto.EquipmentID;
                 record.MaintenanceDate = dto.MaintenanceDate;
-                record.NextMaintenanceDate = dto.NextMaintenanceDate;
                 record.Description = dto.Description?.Trim() ?? string.Empty;
                 record.Cost = dto.Cost;
                 record.Status = status;

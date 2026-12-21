@@ -13,7 +13,6 @@ namespace QuanLyGym.DAL.Entities
         public Equipment? Equipment { get; set; }
 
         public DateTime MaintenanceDate { get; set; }
-        public DateTime NextMaintenanceDate { get; set; }
 
         [StringLength(500)]
         public string Description { get; set; } = string.Empty;

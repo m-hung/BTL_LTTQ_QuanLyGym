@@ -38,7 +38,7 @@ namespace QuanLyGym.UI.Forms.Admin
         private ComboBox _cboRoom = null!;
         private DateTimePicker _dtpPurchaseDate = null!;
         private TextBox _txtPrice = null!;
-        private ComboBox _cboSupplier = null!;
+        private TextBox _txtSupplier = null!;
         private ComboBox _cboStatus = null!;
         private TextBox _txtDescription = null!;
 
@@ -215,27 +215,13 @@ namespace QuanLyGym.UI.Forms.Admin
             AddLabel(pnlBody, "Tình trạng hoạt động (*):", 320, y);
             y += 22;
 
-            _cboSupplier = CreateComboBox(0, y, 300);
-            _cboSupplier.DropDownStyle = ComboBoxStyle.DropDown; // Cho phép gõ tự do
-            _cboSupplier.Items.AddRange(new object[]
-            {
-                "Technogym Italy",
-                "LifeFitness USA",
-                "Impulse Fitness",
-                "Matrix Fitness",
-                "Olympic Pro VN",
-                "WaterRower Inc",
-                "Precor USA",
-                "Hammer Strength",
-                "Tuấn Vũ Sport",
-                "Việt Nam Sport Co."
-            });
+            _txtSupplier = CreateTextBox(0, y, 300);
 
             _cboStatus = CreateComboBox(320, y, 310);
             _cboStatus.DropDownStyle = ComboBoxStyle.DropDownList;
-            _cboStatus.Items.AddRange(new object[] { "Tốt", "Cần bảo trì", "Hỏng hóc" });
+            _cboStatus.Items.AddRange(new object[] { "Tốt", "Bảo trì", "Hư hỏng" });
 
-            pnlBody.Controls.Add(_cboSupplier);
+            pnlBody.Controls.Add(_txtSupplier);
             pnlBody.Controls.Add(_cboStatus);
             y += 48;
 
@@ -400,12 +386,21 @@ namespace QuanLyGym.UI.Forms.Admin
             }
 
             // Dữ liệu ban đầu
-            _txtCode.Text = ResultEquipment.EquipmentCode;
-            _txtName.Text = ResultEquipment.EquipmentName;
             _dtpPurchaseDate.Value = ResultEquipment.PurchaseDate > DateTime.MinValue ? ResultEquipment.PurchaseDate : DateTime.Now;
+            if (_original == null || _original.EquipmentID == 0)
+            {
+                _txtCode.Text = GenerateNextEquipmentCode(_dtpPurchaseDate.Value.Year);
+            }
+            else
+            {
+                _txtCode.Text = ResultEquipment.EquipmentCode;
+            }
+            _txtName.Text = ResultEquipment.EquipmentName;
             _txtPrice.Text = ResultEquipment.Price.ToString("N0");
-            _cboSupplier.Text = !string.IsNullOrWhiteSpace(ResultEquipment.Supplier) ? ResultEquipment.Supplier : "Technogym Italy";
-            _cboStatus.SelectedItem = !string.IsNullOrWhiteSpace(ResultEquipment.Status) ? ResultEquipment.Status : "Tốt";
+            _txtSupplier.Text = !string.IsNullOrWhiteSpace(ResultEquipment.Supplier) ? ResultEquipment.Supplier : "";
+            _cboStatus.SelectedItem = !string.IsNullOrWhiteSpace(ResultEquipment.Status) && _cboStatus.Items.Contains(ResultEquipment.Status)
+                ? ResultEquipment.Status
+                : "Tốt";
             _txtDescription.Text = ResultEquipment.Description;
         }
 
@@ -459,11 +454,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 return;
             }
 
-            string supplier = _cboSupplier.Text.Trim();
-            if (string.IsNullOrWhiteSpace(supplier))
-            {
-                supplier = "Impulse Fitness";
-            }
+            string supplier = _txtSupplier.Text.Trim();
 
             string status = _cboStatus.SelectedItem?.ToString() ?? "Tốt";
 
@@ -503,6 +494,19 @@ namespace QuanLyGym.UI.Forms.Admin
 
             DialogResult = DialogResult.OK;
             Close();
+        }
+        private static string GenerateNextEquipmentCode(int year)
+        {
+            try
+            {
+                using var db = new QuanLyGym.DAL.AppDbContext();
+                int nextSeq = (db.Equipments.Max(e => (int?)e.EquipmentID) ?? 0) + 1;
+                return $"EQ-{year}-{nextSeq:D4}";
+            }
+            catch
+            {
+                return $"EQ-{year}-0001";
+            }
         }
     }
 }
