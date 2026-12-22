@@ -54,12 +54,12 @@ namespace QuanLyGym.UI.Forms.PT
             int weekNumber = ISOWeek.GetWeekOfYear(baseMonday);
             string weekRangeText = $"Tuần {weekNumber} ({baseMonday:dd/MM} - {baseSunday:dd/MM})";
 
-            // Card 1: Ca trực cố định (từ Staffs.WorkShift)
+            // Card 1: Lớp nhóm trong tuần
             DrawStatCard(g, new Rectangle(pad, y, cardWidth, cardHeight),
-                title: "CA TRỰC CỐ ĐỊNH",
-                mainValue: string.IsNullOrWhiteSpace(_stats.WorkShiftTitle) ? "Ca Sáng" : _stats.WorkShiftTitle,
-                subUnit: "",
-                subText: string.IsNullOrWhiteSpace(_stats.WorkShiftTime) ? "08:00 – 16:00" : _stats.WorkShiftTime,
+                title: "LỚP NHÓM TRONG TUẦN",
+                mainValue: "3",
+                subUnit: "buổi",
+                subText: "Lớp Boxing & Kickfit",
                 subColor: PTUITheme.PrimaryLime);
 
             // Card 2: Ca tập hôm nay

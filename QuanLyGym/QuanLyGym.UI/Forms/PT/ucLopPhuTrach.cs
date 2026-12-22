@@ -92,6 +92,7 @@ namespace QuanLyGym.UI.Forms.PT
         private Button btnToday = null!;
         private Button btnMarkAllAttended = null!;
         private Button btnSaveAttendance = null!;
+        private Button btnCancelAttendance = null!;
 
         private PTUITheme.DoubleBufferedPanel pnlWarningBanner = null!;
         private Label lblWarningText = null!;
@@ -633,10 +634,27 @@ namespace QuanLyGym.UI.Forms.PT
             btnSaveAttendance.FlatAppearance.MouseOverBackColor = PTUITheme.LimeHover;
             btnSaveAttendance.Click += BtnSaveAttendance_Click;
 
+            btnCancelAttendance = new Button
+            {
+                Text = "Hủy bỏ",
+                Font = PTUITheme.FontSmallBold,
+                BackColor = Color.FromArgb(40, 46, 62),
+                ForeColor = PTUITheme.TextWhite,
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                UseMnemonic = false,
+                UseCompatibleTextRendering = false
+            };
+            btnCancelAttendance.FlatAppearance.BorderSize = 1;
+            btnCancelAttendance.FlatAppearance.BorderColor = Color.FromArgb(70, 78, 100);
+            btnCancelAttendance.FlatAppearance.MouseOverBackColor = Color.FromArgb(55, 62, 82);
+            btnCancelAttendance.Click += BtnCancelAttendance_Click;
+
             pnlActionToolbar.Controls.Add(lblDateCaption);
             pnlActionToolbar.Controls.Add(dtpSessionDate);
             pnlActionToolbar.Controls.Add(btnToday);
             pnlActionToolbar.Controls.Add(btnMarkAllAttended);
+            pnlActionToolbar.Controls.Add(btnCancelAttendance);
             pnlActionToolbar.Controls.Add(btnSaveAttendance);
 
             // 3. Warning Banner (Day mismatch or Paused class)
@@ -920,20 +938,14 @@ namespace QuanLyGym.UI.Forms.PT
                     topY = pnlToast.Bottom + gap;
                 }
 
-                // Row 1: KPI Strip (4 equal cards)
-                int kpiH = compact ? 68 : 76;
-                int kpiTotalW = Math.Max(360, availW - outerPad * 2);
-                int kpiCardW = (kpiTotalW - gap * 3) / 4;
+                // Row 1: KPI Strip (hidden per request)
                 for (int i = 0; i < 4; i++)
                 {
-                    int x = outerPad + i * (kpiCardW + gap);
-                    int w = (i == 3) ? (outerPad + kpiTotalW - x) : kpiCardW;
-                    _kpiCards[i].Bounds = new Rectangle(x, topY, Math.Max(80, w), kpiH);
-                    _kpiCards[i].Invalidate();
+                    _kpiCards[i].Visible = false;
                 }
 
                 // Row 2: 2-column split (Left Classes 34–38% / Right Roster 62–66%)
-                int splitTop = topY + kpiH + gap;
+                int splitTop = topY;
                 int splitH = Math.Max(300, availH - splitTop - outerPad);
                 int contentW = Math.Max(400, availW - outerPad * 2 - gap);
 
@@ -1106,10 +1118,11 @@ namespace QuanLyGym.UI.Forms.PT
             int dtpH = Math.Max(26, dtpSessionDate.PreferredHeight);
             int todayW = Math.Max(92, TextRenderer.MeasureText(btnToday.Text, btnToday.Font, Size.Empty, measureFlags).Width + 24);
             int markAllW = Math.Max(130, TextRenderer.MeasureText(btnMarkAllAttended.Text, btnMarkAllAttended.Font, Size.Empty, measureFlags).Width + 24);
+            int cancelW = Math.Max(88, TextRenderer.MeasureText(btnCancelAttendance.Text, btnCancelAttendance.Font, Size.Empty, measureFlags).Width + 24);
             int saveW = Math.Max(126, TextRenderer.MeasureText(btnSaveAttendance.Text, btnSaveAttendance.Font, Size.Empty, measureFlags).Width + 24);
 
             int leftToolbarW = dateCapW + 8 + dtpW + 8 + todayW;
-            int rightToolbarW = markAllW + 8 + saveW;
+            int rightToolbarW = markAllW + 8 + cancelW + 8 + saveW;
             bool stackToolbar = leftToolbarW + rightToolbarW + 12 > innerW;
 
             int capY = Math.Max(0, (btnH - lblDateCaption.PreferredHeight) / 2);
@@ -1123,14 +1136,16 @@ namespace QuanLyGym.UI.Forms.PT
             {
                 int row2Y = btnH + 8;
                 btnSaveAttendance.Bounds = new Rectangle(innerW - saveW, row2Y, saveW, btnH);
-                btnMarkAllAttended.Bounds = new Rectangle(btnSaveAttendance.Left - 8 - markAllW, row2Y, markAllW, btnH);
+                btnCancelAttendance.Bounds = new Rectangle(btnSaveAttendance.Left - 8 - cancelW, row2Y, cancelW, btnH);
+                btnMarkAllAttended.Bounds = new Rectangle(btnCancelAttendance.Left - 8 - markAllW, row2Y, markAllW, btnH);
 
                 pnlActionToolbar.Bounds = new Rectangle(cardPad, toolbarTop, innerW, row2Y + btnH);
             }
             else
             {
                 btnSaveAttendance.Bounds = new Rectangle(innerW - saveW, 0, saveW, btnH);
-                btnMarkAllAttended.Bounds = new Rectangle(btnSaveAttendance.Left - 8 - markAllW, 0, markAllW, btnH);
+                btnCancelAttendance.Bounds = new Rectangle(btnSaveAttendance.Left - 8 - cancelW, 0, cancelW, btnH);
+                btnMarkAllAttended.Bounds = new Rectangle(btnCancelAttendance.Left - 8 - markAllW, 0, markAllW, btnH);
 
                 pnlActionToolbar.Bounds = new Rectangle(cardPad, toolbarTop, innerW, btnH);
             }
@@ -1979,6 +1994,22 @@ namespace QuanLyGym.UI.Forms.PT
             dgvRoster.Invalidate();
             UpdateSummaryFooter();
             ShowToast("Đã đánh dấu \"Có mặt\" cho toàn bộ học viên. Nhấn \"Lưu điểm danh\" để xác nhận lưu vào CSDL.", isSuccess: true, isWarning: true);
+        }
+
+        private void BtnCancelAttendance_Click(object? sender, EventArgs e)
+        {
+            if (_currentRoster == null || _currentRoster.Members.Count == 0)
+                return;
+
+            foreach (var m in _currentRoster.Members)
+            {
+                m.AttendanceStatus = PTGroupClassService.StatusUnmarked;
+            }
+
+            _hasUnsavedChanges = true;
+            dgvRoster.Invalidate();
+            UpdateSummaryFooter();
+            ShowToast("Đã bỏ chọn toàn bộ trạng thái điểm danh.", isSuccess: true, isWarning: false);
         }
 
         private void BtnSaveAttendance_Click(object? sender, EventArgs e)

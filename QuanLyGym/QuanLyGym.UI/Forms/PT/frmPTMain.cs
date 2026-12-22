@@ -346,6 +346,7 @@ namespace QuanLyGym.UI.Forms.PT
             _viewBaoCaoSuCo = new ucBaoCaoSuCo(_currentPTId) { Dock = DockStyle.Fill };
             _viewThongTinCaNhan = new ucThongTinCaNhan(_currentPTId) { Dock = DockStyle.Fill };
 
+            _viewLichTap.OnOpenClassAttendanceRequested += () => SwitchTab(TabClasses);
             _viewYeuCauDatLich.OnViewScheduleRequested += () => SwitchTab(TabSchedule);
 
             _viewHoiVien.OnViewMemberHistoryByIdRequested += (memberId) =>

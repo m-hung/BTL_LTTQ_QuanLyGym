@@ -46,6 +46,15 @@ namespace QuanLyGym.UI.Forms.PT
         private Session1On1? _selectedSession;
         private Session1On1? _hoveredSession;
 
+        public event Action? OnOpenClassAttendanceRequested;
+
+        private bool IsSelectedGroupClass()
+        {
+            return _selectedSession != null &&
+                (string.Equals(_selectedSession.StatusBadge, "LỚP HỌC", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(_selectedSession.TrainingType, "Lớp học nhóm", StringComparison.OrdinalIgnoreCase));
+        }
+
         private bool _isDayView = false;
         private int _currentWeekOffset = 0; // 0 = Tuần hiện tại thực tế (DateTime.Today)
 
@@ -774,9 +783,7 @@ namespace QuanLyGym.UI.Forms.PT
 
             int pad = 20;
             DateTime monday = GetCurrentWeekMonday();
-            DateTime targetDay = _selectedSession != null
-                ? _selectedSession.TrainingDate.Date
-                : (_currentWeekOffset == 0 ? DateTime.Today : monday);
+            DateTime targetDay = _currentWeekOffset == 0 ? DateTime.Today : monday;
 
             string dayDesc = targetDay.Date == DateTime.Today
                 ? " (HÔM NAY)"
@@ -1015,8 +1022,9 @@ namespace QuanLyGym.UI.Forms.PT
             try
             {
                 bool hasSession = _selectedSession != null;
+                bool isGroupClass = IsSelectedGroupClass();
                 int borderInset = 4;
-                int footerH = hasSession ? 86 : 0;
+                int footerH = hasSession ? (isGroupClass ? 50 : 86) : 0;
 
                 _pnlRightActionsFooter.Visible = hasSession;
                 if (hasSession)
@@ -1109,13 +1117,21 @@ namespace QuanLyGym.UI.Forms.PT
             }
 
             bool hasSession = _selectedSession != null;
+            bool isGroupClass = IsSelectedGroupClass();
             btnCheckIn.Visible = hasSession;
-            btnEditSchedule.Visible = hasSession;
-            btnCancelSchedule.Visible = hasSession;
+            btnEditSchedule.Visible = hasSession && !isGroupClass;
+            btnCancelSchedule.Visible = hasSession && !isGroupClass;
 
             if (_selectedSession != null)
             {
-                if (_selectedSession.IsCompleted)
+                if (isGroupClass)
+                {
+                    btnCheckIn.Text = "Mở Danh Sách Điểm Danh";
+                    btnCheckIn.BackColor = PTUITheme.PrimaryLime;
+                    btnCheckIn.ForeColor = Color.Black;
+                    btnCheckIn.Enabled = true;
+                }
+                else if (_selectedSession.IsCompleted)
                 {
                     btnCheckIn.Text = "Đã Hoàn Thành Buổi Tập";
                     btnCheckIn.BackColor = Color.FromArgb(28, 38, 26);
@@ -1131,7 +1147,7 @@ namespace QuanLyGym.UI.Forms.PT
                     btnCheckIn.Enabled = true;
                     btnCancelSchedule.Enabled = true;
                 }
-                btnEditSchedule.Enabled = !_selectedSession.IsCompleted;
+                btnEditSchedule.Enabled = !isGroupClass && !_selectedSession.IsCompleted;
             }
 
             int itemH = 50;
@@ -1331,6 +1347,11 @@ namespace QuanLyGym.UI.Forms.PT
         private void btnCheckIn_Click(object sender, EventArgs e)
         {
             if (_selectedSession == null) return;
+            if (IsSelectedGroupClass())
+            {
+                OnOpenClassAttendanceRequested?.Invoke();
+                return;
+            }
 
             var confirm = MessageBox.Show(
                 $"Xác nhận điểm danh hoàn thành buổi tập với hội viên {_selectedSession.MemberName}?\n" +

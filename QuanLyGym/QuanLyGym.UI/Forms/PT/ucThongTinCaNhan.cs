@@ -498,19 +498,17 @@ namespace QuanLyGym.UI.Forms.PT
 
             if (clip.IntersectsWith(_rectStatsBox) && _rectStatsBox.Width > 30)
             {
-                PTUITheme.DrawCard(g, _rectStatsBox, 8, ReadOnlyFill, PTUITheme.CardBorder);
+                string staffCode = $"PT-{_ptId}";
+                string branchName = string.IsNullOrWhiteSpace(_savedProfile.BranchName) ? "Chưa cập nhật" : _savedProfile.BranchName;
 
-                int colW = _rectStatsBox.Width / 3;
-                DrawMiniStat(g, new Rectangle(_rectStatsBox.X, _rectStatsBox.Y, colW, _rectStatsBox.Height),
-                    "HỌC VIÊN", _savedProfile.MemberCount.ToString(), PTUITheme.TextWhite);
-                DrawMiniStat(g, new Rectangle(_rectStatsBox.X + colW, _rectStatsBox.Y, colW, _rectStatsBox.Height),
-                    "BUỔI ĐÃ DẠY", _savedProfile.CompletedSessions.ToString(), PTUITheme.PrimaryLime);
-                DrawMiniStat(g, new Rectangle(_rectStatsBox.X + colW * 2, _rectStatsBox.Y, _rectStatsBox.Width - colW * 2, _rectStatsBox.Height),
-                    "CA SẮP TỚI", _savedProfile.UpcomingSessions.ToString(), PTUITheme.Cyan);
+                int rowH = Math.Max(22, _rectStatsBox.Height / 2);
+                Rectangle row1 = new Rectangle(_rectStatsBox.X, _rectStatsBox.Y + 4, _rectStatsBox.Width, rowH);
+                Rectangle row2 = new Rectangle(_rectStatsBox.X, _rectStatsBox.Y + 4 + rowH, _rectStatsBox.Width, rowH);
 
-                using var divPen = new Pen(PTUITheme.CardBorder, 1f);
-                g.DrawLine(divPen, _rectStatsBox.X + colW, _rectStatsBox.Y + 12, _rectStatsBox.X + colW, _rectStatsBox.Bottom - 12);
-                g.DrawLine(divPen, _rectStatsBox.X + colW * 2, _rectStatsBox.Y + 12, _rectStatsBox.X + colW * 2, _rectStatsBox.Bottom - 12);
+                TextRenderer.DrawText(g, $"Mã PT: {staffCode}", PTUITheme.FontBold, row1, PTUITheme.PrimaryLime,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, $"Chi nhánh làm việc: {branchName}", PTUITheme.FontRegular, row2, PTUITheme.TextWhite,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
 
             if (clip.IntersectsWith(_rectAvatarNote))
@@ -740,12 +738,49 @@ namespace QuanLyGym.UI.Forms.PT
             btnSave = CreateStyledButton("Lưu thay đổi", true, 150, 40);
             btnSave.Click += BtnSave_Click;
 
-            btnReset = CreateStyledButton("Hoàn tác", false, 110, 40);
+            btnReset = CreateStyledButton("Hủy bỏ", false, 110, 40);
             btnReset.Click += (s, e) =>
             {
                 LoadProfileData();
-                ShowToast("Đã hoàn tác các thay đổi chưa lưu.", true);
+                ShowToast("Đã hủy bỏ các thay đổi chưa lưu.", true);
             };
+
+            txtFullName.TextChanged += (s, e) => UpdateSaveButtonState();
+            txtPhone.TextChanged += (s, e) => UpdateSaveButtonState();
+            cboGender.SelectedIndexChanged += (s, e) => UpdateSaveButtonState();
+            dtpDateOfBirth.ValueChanged += (s, e) => UpdateSaveButtonState();
+            txtEmail.TextChanged += (s, e) => UpdateSaveButtonState();
+            txtSpecialization.TextChanged += (s, e) => UpdateSaveButtonState();
+            numExperience.ValueChanged += (s, e) => UpdateSaveButtonState();
+            txtBio.TextChanged += (s, e) => UpdateSaveButtonState();
+        }
+
+        private void UpdateSaveButtonState()
+        {
+            if (_isLoadingData || btnSave == null || _savedProfile == null) return;
+
+            bool hasChanges =
+                !string.Equals(txtFullName.Text.Trim(), (_savedProfile.FullName ?? string.Empty).Trim(), StringComparison.Ordinal) ||
+                !string.Equals(txtPhone.Text.Trim(), (_savedProfile.Phone ?? string.Empty).Trim(), StringComparison.Ordinal) ||
+                !string.Equals(cboGender.SelectedItem?.ToString() ?? string.Empty, (_savedProfile.Gender ?? string.Empty).Trim(), StringComparison.Ordinal) ||
+                dtpDateOfBirth.Value.Date != _savedProfile.DateOfBirth.Date ||
+                !string.Equals(txtEmail.Text.Trim(), (_savedProfile.Email ?? string.Empty).Trim(), StringComparison.Ordinal) ||
+                !string.Equals(txtSpecialization.Text.Trim(), (_savedProfile.Specialization ?? string.Empty).Trim(), StringComparison.Ordinal) ||
+                (int)numExperience.Value != Math.Clamp(_savedProfile.Experience, 0, 50) ||
+                !string.Equals(txtBio.Text.Trim(), (_savedProfile.Bio ?? string.Empty).Trim(), StringComparison.Ordinal) ||
+                !string.IsNullOrWhiteSpace(_pendingAvatarPath);
+
+            btnSave.Enabled = hasChanges;
+            if (hasChanges)
+            {
+                btnSave.BackColor = PTUITheme.PrimaryLime;
+                btnSave.ForeColor = Color.Black;
+            }
+            else
+            {
+                btnSave.BackColor = Color.FromArgb(35, 39, 52);
+                btnSave.ForeColor = PTUITheme.TextMuted;
+            }
         }
 
         private void BuildSecurityCard()
@@ -1328,6 +1363,8 @@ namespace QuanLyGym.UI.Forms.PT
             LoadPreviewImage(_savedProfile.AvatarPath);
             UpdateAvatarActionButtons();
             _avatarNoteText = "JPG, PNG hoặc WEBP, tối đa 5 MB. Ảnh rõ mặt nhìn đẹp nhất.";
+            _isLoadingData = false;
+            UpdateSaveButtonState();
             _avatarNoteColor = PTUITheme.TextMuted;
 
             pnlPreviewCard.Invalidate();
@@ -1558,6 +1595,7 @@ namespace QuanLyGym.UI.Forms.PT
 
             btnUndoPhoto.Visible = hasPending;
             btnDeletePhoto.Visible = !hasPending && hasSavedAvatar;
+            UpdateSaveButtonState();
             if (!_isLoadingData && IsHandleCreated)
             {
                 RelayoutResponsive(force: false);
