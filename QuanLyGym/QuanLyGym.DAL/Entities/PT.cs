@@ -8,6 +8,9 @@ namespace QuanLyGym.DAL.Entities
         [Key]
         public int PTID { get; set; }
 
+        [StringLength(20)]
+        public string PTCode { get; set; } = string.Empty;
+
         public int AccountID { get; set; }
         [ForeignKey("AccountID")]
         public Account? Account { get; set; }

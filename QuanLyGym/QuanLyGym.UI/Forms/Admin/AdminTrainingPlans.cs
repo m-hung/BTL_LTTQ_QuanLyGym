@@ -9,7 +9,7 @@ internal sealed class AdminTrainingPlans : UserControl
 {
     private readonly DataGridView grid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, MultiSelect = false, RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, AutoGenerateColumns = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill };
     private readonly TextBox search = new() { Width = 220, PlaceholderText = "Tìm giáo án, mục tiêu, hội viên…" };
-    private readonly ComboBox source = Selector(), member = Selector(), trainer = Selector();
+    private readonly ComboBox source = Selector(), trainer = Selector();
     private readonly Label[] counters = new Label[4];
     private readonly Label empty = new() { Dock = DockStyle.Top, Height = 32, TextAlign = ContentAlignment.MiddleLeft };
     private List<TrainingPlan> plans = [];
@@ -36,7 +36,7 @@ internal sealed class AdminTrainingPlans : UserControl
         search.ForeColor = textMain;
         search.BorderStyle = BorderStyle.FixedSingle;
         search.Height = 30;
-        foreach (var cbo in new[] { source, trainer, member })
+        foreach (var cbo in new[] { source, trainer })
         {
             cbo.BackColor = inputDark;
             cbo.ForeColor = textMain;
@@ -46,8 +46,8 @@ internal sealed class AdminTrainingPlans : UserControl
         var tools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 6, 0, 6), BackColor = Color.Transparent };
         source.Items.AddRange(["Tất cả nguồn", "AI", "HLV"]);
         source.SelectedIndex = 0;
-        tools.Controls.AddRange([search, source, trainer, member]);
-        foreach (var filter in new[] { source, trainer, member }) filter.SelectedIndexChanged += (_, _) => Filter();
+        tools.Controls.AddRange([search, source, trainer]);
+        foreach (var filter in new[] { source, trainer }) filter.SelectedIndexChanged += (_, _) => Filter();
         search.TextChanged += (_, _) => Filter();
         var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 4, 0, 8), BackColor = Color.Transparent };
         foreach (var caption in new[] { "Tạo giáo án", "Xem", "Chỉnh sửa", "Xóa", "Làm mới" })
@@ -114,9 +114,8 @@ internal sealed class AdminTrainingPlans : UserControl
             using var db = new AppDbContext();
             plans = db.TrainingPlans.AsNoTracking().Include(p => p.Member).Include(p => p.PT)
                 .Where(p => !p.IsDeleted).OrderByDescending(p => p.TrainingPlanId).ToList();
-            members = db.Members.OrderBy(m => m.FullName).Select(m => new Option(m.MemberID, m.FullName)).ToList();
-            trainers = db.PTs.OrderBy(t => t.FullName).Select(t => new Option(t.PTID, t.FullName)).ToList();
-            Bind(member, members, "Tất cả hội viên");
+            members = db.Members.OrderBy(m => m.FullName).Select(m => new Option(m.MemberID, $"{(string.IsNullOrEmpty(m.MemberCode) ? $"HV-{m.MemberID:D3}" : m.MemberCode)} - {m.FullName}")).ToList();
+            trainers = db.PTs.OrderBy(t => t.FullName).Select(t => new Option(t.PTID, $"{(string.IsNullOrEmpty(t.PTCode) ? $"PT-{t.PTID:D3}" : t.PTCode)} - {t.FullName}")).ToList();
             Bind(trainer, trainers, "Tất cả HLV");
             int[] totals = [plans.Count, plans.Count(p => p.Source == "AI"), plans.Count(p => p.Source == "HLV"), plans.Count(p => Status(p) == "Đang áp dụng")];
             for (int i = 0; i < totals.Length; i++) counters[i].Text = totals[i].ToString();
@@ -141,10 +140,11 @@ internal sealed class AdminTrainingPlans : UserControl
         foreach (var p in plans)
         {
             if (source.SelectedIndex > 0 && p.Source != source.Text ||
-                member.SelectedItem is Option { Id: > 0 } m && p.MemberID != m.Id ||
                 trainer.SelectedItem is Option { Id: > 0 } t && p.PTID != t.Id) continue;
-            if (!string.Join(" ", p.Title, p.Goal, p.Member?.FullName, p.PT?.FullName).Contains(keyword, StringComparison.CurrentCultureIgnoreCase)) continue;
-            int row = grid.Rows.Add(p.Title, p.Goal, p.Source, p.Member?.FullName ?? "", p.PT?.FullName ?? "Chưa gán",
+            var memberDisplay = p.Member != null ? $"{(string.IsNullOrEmpty(p.Member.MemberCode) ? $"HV-{p.Member.MemberID:D3}" : p.Member.MemberCode)} - {p.Member.FullName}" : "";
+            var ptDisplay = p.PT != null ? $"{(string.IsNullOrEmpty(p.PT.PTCode) ? $"PT-{p.PT.PTID:D3}" : p.PT.PTCode)} - {p.PT.FullName}" : "Chưa gán";
+            if (!string.Join(" ", p.Title, p.Goal, memberDisplay, ptDisplay).Contains(keyword, StringComparison.CurrentCultureIgnoreCase)) continue;
+            int row = grid.Rows.Add(p.Title, p.Goal, p.Source, memberDisplay, ptDisplay,
                 $"{p.StartDate:dd/MM/yyyy} – {p.EndDate?.ToString("dd/MM/yyyy") ?? "Chưa đặt"}", Status(p));
             grid.Rows[row].Tag = p;
         }
@@ -220,8 +220,9 @@ internal sealed class AdminTrainingPlans : UserControl
         }
         var title = new TextBox { Text = p.Title, MaxLength = 200 };
         var goal = new TextBox { Text = p.Goal, MaxLength = 200 };
-        var who = Selector();
-        var coach = Selector(); Bind(coach, trainers, "Chưa gán"); coach.SelectedItem = trainers.Find(t => t.Id == p.PTID) ?? coach.Items[0];
+        var who = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, AutoCompleteMode = AutoCompleteMode.SuggestAppend, AutoCompleteSource = AutoCompleteSource.ListItems, Width = 165 };
+        var coach = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, AutoCompleteMode = AutoCompleteMode.SuggestAppend, AutoCompleteSource = AutoCompleteSource.ListItems, Width = 165 };
+        Bind(coach, trainers, "Chưa gán"); coach.SelectedItem = trainers.Find(t => t.Id == p.PTID) ?? coach.Items[0];
         var origin = Selector(); origin.Items.AddRange(["HLV", "AI"]); origin.SelectedItem = p.Source;
         var eligibleMembers = view ? null : MembersWithActivePtPackage(db).Distinct().ToHashSet();
         bool keepExistingMember = !view && p.TrainingPlanId != 0 && p.Source == "HLV" && p.MemberID > 0;

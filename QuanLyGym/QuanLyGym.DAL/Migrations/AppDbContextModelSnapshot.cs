@@ -37,6 +37,9 @@ namespace QuanLyGym.DAL.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<DateTime?>("LastLogin")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -1416,6 +1419,11 @@ namespace QuanLyGym.DAL.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("Supplier")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.HasKey("EquipmentID");
 
                     b.HasIndex("RoomID");
@@ -1432,7 +1440,8 @@ namespace QuanLyGym.DAL.Migrations
                             Price = 35000000m,
                             PurchaseDate = new DateTime(2025, 6, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             RoomID = 2,
-                            Status = "Tốt"
+                            Status = "Tốt",
+                            Supplier = ""
                         },
                         new
                         {
@@ -1443,7 +1452,8 @@ namespace QuanLyGym.DAL.Migrations
                             Price = 18000000m,
                             PurchaseDate = new DateTime(2025, 6, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             RoomID = 1,
-                            Status = "Tốt"
+                            Status = "Tốt",
+                            Supplier = ""
                         },
                         new
                         {
@@ -1454,7 +1464,8 @@ namespace QuanLyGym.DAL.Migrations
                             Price = 12000000m,
                             PurchaseDate = new DateTime(2025, 7, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             RoomID = 1,
-                            Status = "Tốt"
+                            Status = "Tốt",
+                            Supplier = ""
                         },
                         new
                         {
@@ -1465,7 +1476,8 @@ namespace QuanLyGym.DAL.Migrations
                             Price = 28000000m,
                             PurchaseDate = new DateTime(2025, 7, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             RoomID = 1,
-                            Status = "Tốt"
+                            Status = "Tốt",
+                            Supplier = ""
                         },
                         new
                         {
@@ -1476,7 +1488,8 @@ namespace QuanLyGym.DAL.Migrations
                             Price = 16000000m,
                             PurchaseDate = new DateTime(2025, 8, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             RoomID = 2,
-                            Status = "Tốt"
+                            Status = "Tốt",
+                            Supplier = ""
                         },
                         new
                         {
@@ -1487,7 +1500,8 @@ namespace QuanLyGym.DAL.Migrations
                             Price = 32000000m,
                             PurchaseDate = new DateTime(2025, 8, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             RoomID = 3,
-                            Status = "Tốt"
+                            Status = "Tốt",
+                            Supplier = ""
                         },
                         new
                         {
@@ -1498,7 +1512,8 @@ namespace QuanLyGym.DAL.Migrations
                             Price = 42000000m,
                             PurchaseDate = new DateTime(2025, 9, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             RoomID = 3,
-                            Status = "Bảo trì"
+                            Status = "Bảo trì",
+                            Supplier = ""
                         },
                         new
                         {
@@ -1509,7 +1524,8 @@ namespace QuanLyGym.DAL.Migrations
                             Price = 26000000m,
                             PurchaseDate = new DateTime(2025, 9, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             RoomID = 4,
-                            Status = "Tốt"
+                            Status = "Tốt",
+                            Supplier = ""
                         },
                         new
                         {
@@ -1520,7 +1536,8 @@ namespace QuanLyGym.DAL.Migrations
                             Price = 45000000m,
                             PurchaseDate = new DateTime(2025, 10, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             RoomID = 5,
-                            Status = "Tốt"
+                            Status = "Tốt",
+                            Supplier = ""
                         },
                         new
                         {
@@ -1531,7 +1548,8 @@ namespace QuanLyGym.DAL.Migrations
                             Price = 22000000m,
                             PurchaseDate = new DateTime(2025, 10, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             RoomID = 6,
-                            Status = "Tốt"
+                            Status = "Tốt",
+                            Supplier = ""
                         });
                 });
 
@@ -1557,9 +1575,6 @@ namespace QuanLyGym.DAL.Migrations
                     b.Property<DateTime>("MaintenanceDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("NextMaintenanceDate")
-                        .HasColumnType("datetime2");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -1579,7 +1594,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Thay dây cáp thép bọc nylon và bôi trơn ròng rọc giàn kéo xô",
                             EquipmentID = 4,
                             MaintenanceDate = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2026, 7, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1589,7 +1603,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Thay bàn đạp dây đai và nối lại cảm biến nhịp tim xe đạp tập",
                             EquipmentID = 5,
                             MaintenanceDate = new DateTime(2026, 2, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2026, 8, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1599,7 +1612,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Căn chỉnh lại hệ thống đối trọng tạ cáp bên phải dàn cáp đôi",
                             EquipmentID = 7,
                             MaintenanceDate = new DateTime(2026, 3, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2026, 9, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1609,7 +1621,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Tra mỡ vòng bi ray trượt và chỉnh chốt an toàn máy Leg Press",
                             EquipmentID = 6,
                             MaintenanceDate = new DateTime(2026, 4, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2026, 10, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1619,7 +1630,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Bảo trì mô-tơ kháng lực từ tính máy trượt tuyết Elliptical",
                             EquipmentID = 8,
                             MaintenanceDate = new DateTime(2026, 5, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2026, 11, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1629,7 +1639,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Kiểm tra động cơ 4.0 HP và căn chỉnh độ lệch băng tải máy chạy bộ",
                             EquipmentID = 1,
                             MaintenanceDate = new DateTime(2026, 6, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2026, 12, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1639,7 +1648,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Bọc lại đệm mút simili cao cấp và siết ốc dàn khung giàn Squat",
                             EquipmentID = 2,
                             MaintenanceDate = new DateTime(2026, 7, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2027, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1649,7 +1657,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Cân chỉnh độ dốc ghế đa năng và kiểm tra khóa an toàn J-Hooks",
                             EquipmentID = 3,
                             MaintenanceDate = new DateTime(2026, 8, 22, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2027, 2, 22, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1659,7 +1666,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Sơn phủ chống rỉ và dùng keo khóa ren siết chặt đầu tạ tay cao su",
                             EquipmentID = 9,
                             MaintenanceDate = new DateTime(2026, 9, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2027, 3, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1669,7 +1675,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Thay nước bình chứa và làm sạch bánh đà máy chèo thuyền",
                             EquipmentID = 10,
                             MaintenanceDate = new DateTime(2026, 10, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2027, 4, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1679,7 +1684,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Thay thế chốt tạ selector pin bị kẹt và bảo dưỡng bánh xe dẫn hướng",
                             EquipmentID = 7,
                             MaintenanceDate = new DateTime(2026, 11, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2027, 5, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         },
                         new
@@ -1689,7 +1693,6 @@ namespace QuanLyGym.DAL.Migrations
                             Description = "Bảo dưỡng tổng thể động cơ, thay chổi than và tra dầu silicon máy chạy",
                             EquipmentID = 1,
                             MaintenanceDate = new DateTime(2026, 12, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            NextMaintenanceDate = new DateTime(2027, 6, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             Status = "Hoàn thành"
                         });
                 });
@@ -2949,6 +2952,11 @@ namespace QuanLyGym.DAL.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<string>("PTCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(15)
@@ -2981,6 +2989,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 6,
                             FullName = "Nguyễn Văn Nam",
                             Gender = "Nam",
+                            PTCode = "",
                             Phone = "0988888888",
                             Specialization = "Boxing & Kickfit Cường độ cao",
                             Status = true
@@ -2995,6 +3004,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 5,
                             FullName = "Trần Thị Bích",
                             Gender = "Nữ",
+                            PTCode = "",
                             Phone = "0943210987",
                             Specialization = "Yoga Căn Bản & Thiền Định",
                             Status = true
@@ -3009,6 +3019,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 5,
                             FullName = "Lê Hoàng Nam",
                             Gender = "Nam",
+                            PTCode = "",
                             Phone = "0976123456",
                             Specialization = "Zumba Dance Fitness & Cardio",
                             Status = true
@@ -3023,6 +3034,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 4,
                             FullName = "Đặng Thu Thảo",
                             Gender = "Nữ",
+                            PTCode = "",
                             Phone = "0938112233",
                             Specialization = "Pilates Định Hình & Phục Hồi Cột Sống",
                             Status = true
@@ -3037,6 +3049,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 7,
                             FullName = "Nguyễn Đức Minh",
                             Gender = "Nam",
+                            PTCode = "",
                             Phone = "0987543210",
                             Specialization = "Boxing & Kickfit Cường độ cao",
                             Status = true
@@ -3051,6 +3064,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 4,
                             FullName = "Phan Thị Thảo",
                             Gender = "Nữ",
+                            PTCode = "",
                             Phone = "0921098765",
                             Specialization = "Zumba Dance Fitness & Aerobic",
                             Status = true
@@ -3065,6 +3079,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 5,
                             FullName = "Phạm Ngọc Ánh",
                             Gender = "Nữ",
+                            PTCode = "",
                             Phone = "0918776655",
                             Specialization = "Yoga Căn Bản & Thiền Định",
                             Status = true
@@ -3079,6 +3094,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 6,
                             FullName = "Trần Quốc Bảo",
                             Gender = "Nam",
+                            PTCode = "",
                             Phone = "0903445566",
                             Specialization = "Pilates Định Hình & Phục Hồi Cột Sống",
                             Status = true
@@ -3093,6 +3109,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 5,
                             FullName = "Vũ Hoàng Long",
                             Gender = "Nam",
+                            PTCode = "",
                             Phone = "0909876543",
                             Specialization = "Boxing & Kickfit Cường độ cao",
                             Status = true
@@ -3107,6 +3124,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 5,
                             FullName = "Đỗ Khánh Linh",
                             Gender = "Nữ",
+                            PTCode = "",
                             Phone = "0922334455",
                             Specialization = "Yoga Căn Bản & Thiền Định",
                             Status = true
@@ -3121,6 +3139,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 4,
                             FullName = "Nguyễn Tiến Đạt",
                             Gender = "Nam",
+                            PTCode = "",
                             Phone = "0933557799",
                             Specialization = "Zumba Dance Fitness & Cardio",
                             Status = true
@@ -3135,6 +3154,7 @@ namespace QuanLyGym.DAL.Migrations
                             Experience = 4,
                             FullName = "Hoàng Kim Ngân",
                             Gender = "Nữ",
+                            PTCode = "",
                             Phone = "0944668800",
                             Specialization = "Pilates Định Hình & Phục Hồi Cột Sống",
                             Status = true

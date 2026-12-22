@@ -452,8 +452,8 @@ namespace QuanLyGym.UI.Forms.Admin
             var (title, color) = result.Status switch
             {
                 QrCheckInStatus.Accepted => ("Check-in thành công", Success),
-                QrCheckInStatus.ExpiredMembership => ("Gói tập đã hết hạn", Error),
-                QrCheckInStatus.NoMembership => ("Chưa đăng ký gói tập", Warning),
+                QrCheckInStatus.ExpiredMembership => ("Gói tập đã hết hạn", Warning),
+                QrCheckInStatus.NoMembership => ("Chưa đăng ký gói tập", Error),
                 QrCheckInStatus.InvalidMembership => ("Gói tập chưa có hiệu lực", Warning),
                 QrCheckInStatus.InvalidCode => ("Mã thẻ không hợp lệ", Error),
                 QrCheckInStatus.InvalidAccount => ("Tài khoản không hợp lệ", Error),
@@ -524,7 +524,8 @@ namespace QuanLyGym.UI.Forms.Admin
             foreach (var visit in today.Where(visit => visit.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
                 visit.Code.Contains(query, StringComparison.OrdinalIgnoreCase)))
             {
-                _history.Rows.Add(visit.Name, visit.Code, visit.Package, visit.Time.ToString("HH:mm:ss"), visit.Method, "Hợp lệ");
+                _history.Rows.Add(visit.Name, visit.Code, visit.Package, visit.Time.ToString("HH:mm:ss"), visit.Method,
+                    visit.Status == "Approved" ? "Hợp lệ" : "Không hợp lệ");
             }
             _empty.Text = _branch.SelectedIndex < 0 ? "Chọn chi nhánh để xem lịch sử." : today.Count == 0 ? "Chưa có lượt check-in nào hôm nay." : "Không tìm thấy lượt check-in phù hợp.";
             _empty.Visible = _history.Rows.Count == 0;

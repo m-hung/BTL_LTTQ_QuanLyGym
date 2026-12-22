@@ -297,12 +297,7 @@ namespace QuanLyGym.UI.Forms.Admin
             var footerY = 110;
             var footerH = 22;
 
-            if (Staff.Role == StaffRole.PT)
-            {
-                Txt(g, "★ " + Staff.Rating.ToString("0.0", CultureInfo.InvariantCulture), RatingFont,
-                    new Rectangle(14, footerY, 90, footerH), StaffTheme.Yellow);
-            }
-            else
+            if (Staff.Role != StaffRole.PT)
             {
                 Txt(g, "Vào làm " + Staff.JoinDate, SmallFont,
                     new Rectangle(14, footerY, 140, footerH), StaffTheme.Dim);

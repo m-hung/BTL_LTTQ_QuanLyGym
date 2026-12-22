@@ -23,5 +23,6 @@ namespace QuanLyGym.DAL.Entities
 
         public bool Status { get; set; } = true;
         public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime? LastLogin { get; set; }
     }
 }
