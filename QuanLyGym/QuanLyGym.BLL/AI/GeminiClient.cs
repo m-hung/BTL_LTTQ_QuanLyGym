@@ -6,7 +6,33 @@ namespace QuanLyGym.BLL.Services;
 internal sealed class GeminiClient(HttpClient http, string key)
 {
     private static readonly HttpClient Shared = new() { Timeout = TimeSpan.FromSeconds(35) };
+    private static readonly string[] DefaultModelChain =
+    [
+        "gemini-3-flash-preview",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest"
+    ];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> CooldownUntil = new();
+    private bool IsLiveClient => ReferenceEquals(http, Shared);
     internal GeminiClient(string key) : this(Shared, key) { }
+
+    internal string[] CandidateModels()
+    {
+        var configured = Environment.GetEnvironmentVariable("GEMINI_MODEL")?.Trim();
+        if (!string.IsNullOrEmpty(configured)) return [configured];
+        if (!IsLiveClient) return [DefaultModelChain[0]];
+        var now = DateTime.UtcNow;
+        var ready = DefaultModelChain.Where(m => !CooldownUntil.TryGetValue(m, out var until) || until <= now).ToArray();
+        return ready.Length > 0 ? ready : DefaultModelChain;
+    }
+
+    internal void MarkCooldown(string model, int? statusCode)
+    {
+        if (!IsLiveClient || string.IsNullOrEmpty(model)) return;
+        var duration = statusCode == 429 ? TimeSpan.FromMinutes(5) : TimeSpan.FromSeconds(45);
+        CooldownUntil[model] = DateTime.UtcNow.Add(duration);
+    }
 
     internal static string Prompt(string role) =>
         $"""
@@ -33,13 +59,19 @@ internal sealed class GeminiClient(HttpClient http, string key)
         return $" input={Count("promptTokenCount")} output={Count("candidatesTokenCount")} total={Count("totalTokenCount")}";
     }
 
-    internal async Task<JsonElement> SendAsync(object body, CancellationToken token, Guid? trace = null)
+    internal async Task<JsonElement> SendAsync(object body, CancellationToken token, Guid? trace = null) =>
+        (await SendWithModelAsync(body, token, trace, null)).Content;
+
+    internal async Task<(JsonElement Content, string Model)> SendWithModelAsync(
+        object body, CancellationToken token, Guid? trace = null, string? pinnedModel = null)
     {
         Guid requestId = trace ?? Guid.NewGuid();
-        var model = Environment.GetEnvironmentVariable("GEMINI_MODEL")?.Trim();
-        if (string.IsNullOrEmpty(model)) model = "gemini-flash-lite-latest";
+        string[] models = !string.IsNullOrEmpty(pinnedModel) ? [pinnedModel] : CandidateModels();
+        int maxAttempts = models.Length > 1 ? models.Length + 1 : 3;
+        int modelIndex = 0;
         for (int attempt = 0; ; attempt++)
         {
+            string model = models[Math.Min(modelIndex, models.Length - 1)];
             var timer = System.Diagnostics.Stopwatch.StartNew();
             using var request = new HttpRequestMessage(HttpMethod.Post,
                 $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent");
@@ -49,18 +81,29 @@ internal sealed class GeminiClient(HttpClient http, string key)
             {
                 using var response = await http.SendAsync(request, token);
                 if (!response.IsSuccessStatusCode)
-                    System.Diagnostics.Trace.WriteLine($"AI {requestId} attempt={attempt+1} http={(int)response.StatusCode} ms={timer.ElapsedMilliseconds}");
+                    System.Diagnostics.Trace.WriteLine($"AI {requestId} model={model} attempt={attempt+1} http={(int)response.StatusCode} ms={timer.ElapsedMilliseconds}");
                 response.EnsureSuccessStatusCode();
                 using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(token), cancellationToken: token);
-                System.Diagnostics.Trace.WriteLine($"AI {requestId} attempt={attempt+1} http={(int)response.StatusCode} ms={timer.ElapsedMilliseconds}{Usage(json.RootElement)}");
+                System.Diagnostics.Trace.WriteLine($"AI {requestId} model={model} attempt={attempt+1} http={(int)response.StatusCode} ms={timer.ElapsedMilliseconds}{Usage(json.RootElement)}");
                 var candidate = json.RootElement.GetProperty("candidates")[0];
                 if (candidate.TryGetProperty("finishReason", out var reason) && reason.GetString() != "STOP")
                     throw new JsonException();
-                return candidate.GetProperty("content").Clone();
+                return (candidate.GetProperty("content").Clone(), model);
             }
-            catch (HttpRequestException ex) when (attempt < 2 && (ex.StatusCode == null || (int)ex.StatusCode is 429 or >= 500))
+            catch (HttpRequestException ex) when (attempt < maxAttempts - 1 && (ex.StatusCode == null || (int)ex.StatusCode is 429 or >= 500 or 404))
             {
-                await Task.Delay(attempt == 0 ? 600 : 1800, token);
+                int? code = ex.StatusCode.HasValue ? (int)ex.StatusCode.Value : null;
+                if (models.Length > 1 && modelIndex < models.Length - 1)
+                {
+                    MarkCooldown(model, code);
+                    modelIndex++;
+                    await Task.Delay(150, token);
+                }
+                else
+                {
+                    if (code is 429 or >= 500) MarkCooldown(model, code);
+                    await Task.Delay(attempt == 0 ? 600 : 1800, token);
+                }
             }
         }
     }

@@ -25,9 +25,20 @@ internal sealed class ChatOrchestrator
         return !selfServiceHelp;
     }
 
-    private static bool HasUnverifiedNumbers(string text)
+    private static bool HasUnverifiedNumbers(string text, IReadOnlyList<string> facts)
     {
-        string cleaned = Regex.Replace(text, @"\b1[-–]1\b", "");
+        string allFacts = string.Join("\n", facts);
+        string cleaned = Regex.Replace(text, @"(?i)\b1[-–]1\b|\b(quận|cơ sở|chi nhánh|cn)\s*\d+\b|\b(thứ\s*[2-7]|t[2-7])\b", "");
+        cleaned = Regex.Replace(cleaned, @"(?i)\btháng\s*(1[0-2]|0?[1-9])(?:/(20\d{2}))?\b", m =>
+        {
+            int month = int.Parse(m.Groups[1].Value);
+            string yr = m.Groups[2].Value;
+            bool verifiedMonth = allFacts.Contains($"/{month:00}/") || allFacts.Contains($"{month:00}/");
+            bool verifiedYear = yr.Length == 0 || allFacts.Contains(yr);
+            return verifiedMonth && verifiedYear ? "tháng" : m.Value;
+        });
+        cleaned = Regex.Replace(cleaned, @"(?i)\bnăm\s*(20\d{2})\b", m =>
+            allFacts.Contains(m.Groups[1].Value) ? "năm" : m.Value);
         return Regex.IsMatch(cleaned, @"(?i)\d|%|₫|\b(đồng|VNĐ|VND|USD)\b");
     }
 
@@ -53,21 +64,22 @@ internal sealed class ChatOrchestrator
     internal static string Compose(string answer, IReadOnlyList<string> facts)
     {
         if (facts.Count == 0) return answer;
-        string fallback = string.Join("\n\n", facts);
-        if (string.IsNullOrWhiteSpace(answer) || Blocked(answer) || HasUnverifiedNumbers(answer))
+        string fallback = string.Join("\n\n", facts.Distinct());
+        if (string.IsNullOrWhiteSpace(answer) || Blocked(answer) || HasUnverifiedNumbers(answer, facts))
             return fallback;
 
         var used = new HashSet<int>();
+        var emittedText = new HashSet<string>();
         bool valid = true;
         string rendered = Regex.Replace(answer, @"(?m)^[ \t]*(?:[-*•][ \t]+)?(?:\*\*)?\[\[([A-L])\]\](?:\*\*)?[ \t]*\r?$", match =>
         {
             int index = match.Groups[1].Value[0] - 'A';
             if (index >= facts.Count || !used.Add(index)) { valid = false; return ""; }
-            return facts[index];
+            return emittedText.Add(facts[index]) ? facts[index] : "";
         });
         if (!valid || used.Count != facts.Count || rendered.Contains("[[") || rendered.Contains("]]"))
             return fallback;
-        return rendered.Trim();
+        return Regex.Replace(rendered, @"(\r?\n){3,}", "\n\n").Trim();
     }
 
     private static bool Sensitive(string input) =>
@@ -91,20 +103,26 @@ internal sealed class ChatOrchestrator
             messages.Add(Message("model",turn.Answer));
         }
         messages.Add(Message("user",question));
-        var instruction = GeminiClient.Prompt(role) + $"""
+        var baseInstruction = GeminiClient.Prompt(role) + $"""
             
             Giáo án đang chọn: {selected}. Khi Giáo án đang chọn là True hoặc người dùng hỏi về giáo án, lộ trình hay chế độ dinh dưỡng/thực đơn của giáo án, bắt buộc gọi get_my_training_plan.
             Ngày yyyy-MM-dd, from_date và to_date đều bao gồm, tuần từ thứ hai.
             Tuần này luôn tính trọn từ thứ hai đến chủ nhật kể cả các ngày đã qua, trừ khi hỏi rõ ngày cụ thể.
-            Tháng này là cả tháng trừ khi hỏi đến hôm nay. Chỉ dùng compare_previous_month nếu được yêu cầu so sánh, chọn trọn tháng.
+            Tháng này là cả tháng trừ khi hỏi đến hôm nay. Năm nay hoặc năm cụ thể tính từ 01-01 đến 12-31 của năm đó.
+            Chỉ dùng compare_previous_month=true nếu câu hỏi yêu cầu so sánh tăng/giảm/chênh lệch, và phải chọn trọn tháng.
             Mỗi công cụ lịch lớp PT hoặc giờ trống chỉ hỗ trợ tối đa bảy ngày, kỳ dài hơn phải hỏi lại.
             part_of_day dùng morning trước 12h, afternoon trước 18h hoặc evening. limit 1..20.
-            Nếu hỏi tiếp, dùng lại loại công cụ, thay kỳ. Mỗi công cụ chỉ gọi một lần với cùng tham số.
+            Nếu hỏi tiếp ("còn tháng trước...", "thế tuần sau...", "còn tháng 3..."), gọi lại ĐẦY ĐỦ các công cụ tương ứng của lượt ngay trước và thay kỳ thời gian mới.
+            Với Admin: chỉ truyền branch khi câu hỏi hiện tại nêu rõ tên chi nhánh, hoặc khi hỏi tiếp ("còn...", "thế...", "so với...") về cùng chủ đề vừa tra cứu. Nếu hỏi "chi nhánh nào...", "toàn hệ thống", hoặc chuyển sang chủ đề vận hành khác không nêu tên chi nhánh thì KHÔNG truyền tham số branch.
+            Mỗi công cụ chỉ gọi một lần với cùng tham số. Bắt buộc gọi công cụ để lấy dữ liệu trước khi trả lời.
+            """;
+        const string composeInstruction = """
+            
             Mỗi kết quả công cụ có display_ref (ví dụ [[A]]) đại diện cho đoạn dữ kiện hoàn chỉnh đã xác minh từ CSDL (nếu empty=true nghĩa là đoạn dữ kiện đó thông báo chưa có bản ghi phù hợp).
             Hãy mở đầu và chuyển ý thật tự nhiên, thân thiện bằng lời văn tiếng Việt rồi chèn ĐÚNG MỖI MÃ MỘT LẦN theo thứ tự hợp lý.
             Mỗi mã [[A]] bắt buộc ĐỨNG MỘT MÌNH TRÊN MỘT DÒNG, không đặt mã vào giữa câu, không thêm chữ hay dấu chấm câu trên cùng dòng với mã.
-            Trong phần lời dẫn của bạn: TUYỆT ĐỐI KHÔNG viết bất kỳ chữ số (0-9), số thứ tự, phần trăm (%), ký hiệu tiền tệ (VNĐ, đồng, ₫) hay ngày tháng vì mọi số liệu chính xác đã có sẵn trong mã [[A]].
-            Không lặp lại thông tin hoặc trạng thái trống đã có trong mã. Có thể thêm lời khuyên/gợi ý ngắn gọn, tự nhiên ở cuối dựa trên dữ liệu công khai nhận được.
+            Trong phần lời dẫn của bạn: TUYỆT ĐỐI KHÔNG viết các con số thống kê, số thứ tự (1, 2), phần trăm (%), ký hiệu tiền tệ (VNĐ, đồng, ₫) hay ngày tháng vì mọi số liệu chính xác đã có sẵn trong mã [[A]] (chỉ được nhắc tên riêng như Quận 1, Quận 7 nếu cần).
+            Không lặp lại thông tin hoặc trạng thái trống đã có trong mã. Có thể thêm nhận xét/gợi ý ngắn gọn, tự nhiên ở cuối dựa trên dữ liệu công khai nhận được.
             Với local_only=true chỉ viết lời dẫn chung rồi đặt mã, tuyệt đối không suy đoán nội dung riêng tư. Không dùng lại mã của lượt trước.
             """;
         bool incomplete = false;
@@ -113,39 +131,101 @@ internal sealed class ChatOrchestrator
         var topics = new List<string>();
         int rounds = Setting("ROUNDS",4,6), budget = Setting("CALLS",8,12);
         string Local() => string.Join("\n\n",facts);
+        bool asksConceptOrGuide = Regex.IsMatch(question,
+            @"(?i)\b(là gì|nghĩa là gì|làm sao|làm thế nào|như thế nào|cách nào|cách để|hướng dẫn|ở đâu trên|thao tác)\b") &&
+            !Regex.IsMatch(question,
+            @"(?i)\b(bao nhiêu|mấy|của (mình|tôi|em)|tháng (này|trước|\d)|tuần (này|sau|trước)|năm \d{4}|hôm nay|ngày mai|cao nhất|thấp nhất|bán chạy)\b");
+        bool asksSelectedPlanWithoutTool = selected && Regex.IsMatch(question,
+            @"(?i)giáo án|lộ trình|dinh dưỡng|thực đơn|chế độ ăn|lịch tập|bài tập|\bbuổi\s*\d+");
+        bool asksDataTopic = Regex.IsMatch(question,
+            @"(?i)doanh thu|gói (tập|mình|của|bán chạy)|bán chạy|hết hạn|lịch (PT|dạy|lớp)|tải lịch|tỷ lệ hủy|hủy lịch|điểm danh|check-?in|cao điểm|còn .*buổi PT|giá gói|sự cố|thiết bị|bảo trì|máy hỏng|vận hành|lớp nào|InBody|giáo án|lộ trình");
+        bool asksFollowUpTurn = turns.Count > 0 && Regex.IsMatch(question,
+            @"(?i)(^\s*(thế |vậy |vậy còn |thế còn )?(còn|thế)\b|\b(tháng|tuần|năm|kỳ)\s*(trước|sau|này|\d)|\bso với\b)");
+        string? pinnedModel = null;
+        bool retriedTurnWithBackupModel = false;
+        var initialMessagesCount = messages.Count;
         try
         {
             for (int round=0; round<=rounds; round++)
             {
                 token.ThrowIfCancellationRequested();
                 status?.Invoke("Đang soạn câu trả lời");
-                var content = await client.SendAsync(new {
-                    systemInstruction = new { parts = new[] { new { text = instruction } } },
-                    contents = messages, tools = new[] { new { functionDeclarations = tools.Select(t => t.Schema()) } },
-                    generationConfig = new { maxOutputTokens = Setting("TOKENS",4096,8192) }
-                },token,trace);
+                string instruction = round == 0 ? baseInstruction : baseInstruction + composeInstruction;
+                JsonElement content;
+                try
+                {
+                    var sent = await client.SendWithModelAsync(new {
+                        systemInstruction = new { parts = new[] { new { text = instruction } } },
+                        contents = messages, tools = new[] { new { functionDeclarations = tools.Select(t => t.Schema()) } },
+                        generationConfig = new { maxOutputTokens = Setting("TOKENS",4096,8192) }
+                    },token,trace,pinnedModel);
+                    content = sent.Content;
+                    pinnedModel ??= sent.Model;
+                }
+                catch (HttpRequestException ex) when (round > 0 && !retriedTurnWithBackupModel &&
+                    (ex.StatusCode == null || (int)ex.StatusCode is 429 or >= 500) && client.CandidateModels().Length > 1)
+                {
+                    client.MarkCooldown(pinnedModel ?? "", ex.StatusCode.HasValue ? (int)ex.StatusCode.Value : null);
+                    retriedTurnWithBackupModel = true;
+                    pinnedModel = null;
+                    incomplete = false;
+                    facts.Clear();
+                    seen.Clear();
+                    topics.Clear();
+                    budget = Setting("CALLS",8,12);
+                    while (messages.Count > initialMessagesCount) messages.RemoveAt(messages.Count - 1);
+                    round = -1;
+                    continue;
+                }
                 token.ThrowIfCancellationRequested();
                 var calls = content.GetProperty("parts").EnumerateArray().Where(p => p.TryGetProperty("functionCall",out _))
                     .Select(p => p.GetProperty("functionCall")).ToArray();
+                if (round == 0 && calls.Length == 0 && tools.Length > 0)
+                {
+                    string draft = "";
+                    try { draft = GeminiClient.Text(content); } catch (JsonException) { }
+                    bool hasRawPlaceholder = draft.Contains("[[") || draft.Contains("]]");
+                    bool needsToolCall = hasRawPlaceholder || asksSelectedPlanWithoutTool ||
+                        (!asksConceptOrGuide && !draft.Contains('?') && (asksDataTopic || asksFollowUpTurn));
+                    if (needsToolCall)
+                    {
+                        try
+                        {
+                            var forced = await client.SendWithModelAsync(new {
+                                systemInstruction = new { parts = new[] { new { text = baseInstruction } } },
+                                contents = messages,
+                                tools = new[] { new { functionDeclarations = tools.Select(t => t.Schema()) } },
+                                toolConfig = new { functionCallingConfig = new { mode = "ANY" } },
+                                generationConfig = new { maxOutputTokens = Setting("TOKENS",4096,8192) }
+                            },token,trace,pinnedModel);
+                            var forcedCalls = forced.Content.GetProperty("parts").EnumerateArray()
+                                .Where(p => p.TryGetProperty("functionCall",out _))
+                                .Select(p => p.GetProperty("functionCall")).ToArray();
+                            if (forcedCalls.Length > 0)
+                            {
+                                content = forced.Content;
+                                pinnedModel = forced.Model;
+                                calls = forcedCalls;
+                            }
+                        }
+                        catch (Exception) when (!token.IsCancellationRequested) { }
+                    }
+                }
                 Trace.WriteLine($"AI {trace} {role} round={round} calls={calls.Length} ms={timer.ElapsedMilliseconds}");
                 if (calls.Length == 0)
                 {
                     string answer = GeminiClient.Text(content);
-                    if (incomplete || Blocked(answer) || (facts.Count > 0 && HasUnverifiedNumbers(answer)))
+                    if (incomplete)
+                        return string.Join("\n\n", facts.Distinct());
+                    if (Blocked(answer) || (facts.Count > 0 && HasUnverifiedNumbers(answer, facts)))
                         answer = "";
-                    bool asksConceptOrGuide = Regex.IsMatch(question,
-                        @"(?i)\b(là gì|nghĩa là gì|làm sao|làm thế nào|như thế nào|cách nào|cách để|hướng dẫn|ở đâu trên|thao tác)\b") &&
-                        !Regex.IsMatch(question,
-                        @"(?i)\b(bao nhiêu|mấy|của (mình|tôi|em)|tháng (này|trước)|tuần (này|sau|trước)|hôm nay|ngày mai|cao nhất|thấp nhất|bán chạy)\b");
-                    bool asksSelectedPlanWithoutTool = selected && Regex.IsMatch(question,
-                        @"(?i)giáo án|lộ trình|dinh dưỡng|thực đơn|chế độ ăn|lịch tập|bài tập|\bbuổi\s*\d+");
-                    if (facts.Count == 0 && (answer.Length == 0 || asksSelectedPlanWithoutTool ||
-                        (!asksConceptOrGuide && !answer.Contains('?') && Regex.IsMatch(question,@"(?i)doanh thu|gói (tập|mình|của)|hết hạn|lịch (PT|dạy)|điểm danh|còn .*buổi PT|giá gói|sự cố|InBody|giáo án|lộ trình")) ||
+                    if (facts.Count == 0 && (answer.Length == 0 || answer.Contains("[[") || answer.Contains("]]") || asksSelectedPlanWithoutTool ||
+                        (!asksConceptOrGuide && !answer.Contains('?') && asksDataTopic) ||
                         Regex.IsMatch(answer,@"(?i)\d[\d., ]*(VNĐ|đồng|₫|buổi PT)|\d+/\d+/\d{2,}")))
                         return "Chưa xác minh được dữ liệu. Bạn vui lòng nêu rõ thông tin cần tra cứu.";
                     string rendered = Compose(answer, facts);
-                    var context = topics.Count == 0 ? answer : string.Join(", ",topics) + " " +
-                        (rendered == Local() ? "" : Regex.Replace(answer, @"\[\[[A-L]\]\]", "").Trim());
+                    var context = topics.Count == 0 ? answer :
+                        $"[Đã tra cứu công cụ ở lượt trước: {string.Join("; ", topics)}. Lượt tiếp theo nếu hỏi dữ liệu phải gọi lại công cụ.]";
                     var q = Sensitive(question) || role=="PT" ? "Hỏi tiếp về nội dung vừa tra cứu" : question;
                     if (!Sensitive(context) && q.Length + context.Length <= 3000)
                         turns.Enqueue((q,context));

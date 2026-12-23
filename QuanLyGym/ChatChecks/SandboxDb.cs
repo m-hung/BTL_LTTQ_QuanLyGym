@@ -105,6 +105,10 @@ internal sealed class SandboxDb : AppDbContext
             check(comparison.Local.Contains("+123") && comparison.Data!=null,"SQL A04 comparison");
             check((await Read(trainer,"PT","get_student_sessions",new { student_name="Demo" })).Local.Contains("4/7"),"SQL P03 student");
             check((await Read(trainer,"PT","get_student_sessions",new {})).Local.Contains("4/7"),"SQL P03 followup");
+            check((await Read(trainer,"PT","get_student_sessions",new { student_name="Demo" },"Bạn đó khi nào hết hạn gói và chỉ số tiến độ gần đây thế nào?")).Local.Contains("4/7"),"SQL P03 followup resolved name");
+            check((await Read(trainer,"PT","get_student_progress",new { student_name="Bạn đó" },"Bạn đó khi nào hết hạn gói và chỉ số tiến độ gần đây thế nào?")).Local.Contains("61"),"SQL P03 followup pronoun progress");
+            check((await Read(trainer,"PT","get_student_sessions",new { student_name="Demo" },"Còn học viên Unassigned thì sao?")).Error=="AMBIGUOUS","SQL P03 block context leak on switch");
+            check((await Read(trainer,"PT","get_student_sessions",new { student_name="Demo" })).Local.Contains("4/7"),"SQL P03 restore context");
             await WorkflowChecks.Run(member.AccountID,member.MemberID,pt.AccountID,pt.PTID,admin.AccountID,check);
             schedule.Status="Cancelled";
             await db.SaveChangesAsync();

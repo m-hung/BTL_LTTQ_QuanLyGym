@@ -23,7 +23,7 @@ internal sealed record Tool(string Role, string Name, string Description, string
         new("PT","get_trainer_classes","Lớp phụ trách, tối đa bảy ngày","from_date! to_date!"),
         new("PT","get_trainer_open_windows","Khoảng chưa có lịch, tối đa bảy ngày, không đảm bảo rảnh","from_date! to_date!"),
         new("PT","get_student_sessions","Buổi PT và hạn gói của học viên đã có ca hợp lệ, bỏ tên khi hỏi tiếp","student_name"),
-        new("PT","get_student_progress","Xem tiến độ học viên được phân công tại máy","student_name limit"),
+        new("PT","get_student_progress","Xem tiến độ học viên được phân công tại máy, bỏ tên khi hỏi tiếp","student_name limit"),
         new("Admin","get_branch_revenue","Giá trị đăng ký gói theo chi nhánh VNĐ. compare_previous_month cho so sánh tháng trước","branch from_date! to_date! compare_previous_month"),
         new("Admin","get_expiring_members","Hội viên và số gói sắp hết hạn trong 1 đến 90 ngày","branch days!"),
         new("Admin","get_popular_packages","Gói bán chạy theo lượt đăng ký","branch from_date! to_date! limit"),
@@ -86,6 +86,6 @@ internal sealed record Tool(string Role, string Name, string Description, string
         if (seen.Contains("session_number") && seen.Contains("date")) return false;
         if (!seen.Contains("from_date")) return true;
         int span = (args.GetProperty("to_date").GetDateTime() - args.GetProperty("from_date").GetDateTime()).Days;
-        return span >= 0 && span < (Name is "get_trainer_classes" or "get_trainer_open_windows" ? 7 : 366);
+        return span >= 0 && span < (Name is "get_trainer_classes" or "get_trainer_open_windows" ? 7 : 367);
     }
 }

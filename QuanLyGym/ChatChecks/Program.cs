@@ -20,6 +20,7 @@ Check(GeminiClient.Usage(JsonSerializer.SerializeToElement(new {}))=="","Telemet
 var today = new DateTime(2026,12,18);
 var month = new DateTime(2026,12,1);
 Check(GeminiChatSession.ReportEnd("Doanh thu tháng này?",month,today.AddDays(1),today)==month.AddMonths(1),"calendar month");
+Check(GeminiChatSession.ReportEnd("Doanh thu tháng này ở Quận 1?",month,today.AddDays(1),today)==month.AddMonths(1),"calendar month with numbered district");
 Check(GeminiChatSession.ReportEnd("Doanh thu tháng này đến hôm nay?",month,today.AddDays(1),today)==today.AddDays(1),"month to date");
 var shortWeek=JsonSerializer.SerializeToElement(new {from_date="2026-12-18",to_date="2026-12-20",part_of_day="evening"});
 var wholeWeek=GeminiChatSession.CalendarArguments("Còn tuần này?",shortWeek,today);
@@ -65,7 +66,7 @@ Check(count==3 && answer.Contains("4 buổi") && !answer.Contains("99"),"multi-s
 Check(fake.Bodies[1].Contains("signature") && fake.Bodies[1].Contains("functionResponse") && fake.Bodies[1].Contains("\"id\":\"b\""),"call pairing");
 Model(new {text="Xin chào"});
 await Ask();
-Check(fake.Bodies.Last().Contains("get_my_memberships ") && !fake.Bodies.Last().Contains("\"remaining\":4"),"memory");
+Check(fake.Bodies.Last().Contains("get_my_memberships") && !fake.Bodies.Last().Contains("\"remaining\":4"),"memory");
 chat.Clear();
 Model(new {text="Xin chào"});
 await Ask();

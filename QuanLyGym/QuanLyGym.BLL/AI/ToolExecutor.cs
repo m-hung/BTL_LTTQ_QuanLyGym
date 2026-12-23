@@ -13,7 +13,8 @@ public sealed partial class GeminiChatSession
     {
         var month = new DateTime(today.Year, today.Month, 1);
         if (from != month || exclusiveEnd != today.AddDays(1)) return exclusiveEnd;
-        var text = NormalizeStaffText(question);
+        var text = System.Text.RegularExpressions.Regex.Replace(
+            NormalizeStaffText(question), @"\b(quan|co so|chi nhanh|cn)\s*\d+\b", "");
         return text.Contains("thang nay") &&
             !System.Text.RegularExpressions.Regex.IsMatch(text, @"\b(den|toi|tinh|ngay|hien tai|hom nay|tu dau|nay la|\d+)\b")
             ? month.AddMonths(1) : exclusiveEnd;
@@ -97,7 +98,8 @@ public sealed partial class GeminiChatSession
                     string balance = !p.IsPTPackage ? "Gói này không kèm PT." :
                         p.Current ? $"Bạn còn {p.Remaining}/{p.TotalPTSessions} buổi PT." :
                         $"{p.Remaining}/{p.TotalPTSessions} buổi PT chưa dùng.";
-                    return $"Gói {p.PackageName}{place} {validity}. {balance}";
+                    string pkgTitle = p.PackageName.StartsWith("Gói ", StringComparison.OrdinalIgnoreCase) ? p.PackageName : $"Gói {p.PackageName}";
+                    return $"{pkgTitle}{place} {validity}. {balance}";
                 }, true);
             }
             case "get_available_packages":
@@ -181,19 +183,37 @@ public sealed partial class GeminiChatSession
                     var name=Str("student_name");
                     if (name!=null)
                     {
-                        lastStudent=null;
                         string normalizedName = NormalizeStaffText(name);
-                        if (!HasName(NormalizeStaffText(question),normalizedName))
-                            return new("Hãy nhập đầy đủ tên học viên.",null,"AMBIGUOUS");
-                        var assigned=await db.Schedules.Where(s=>s.PTID==TrainerId)
-                            .Select(s=>new { s.MemberID,s.Status,FullName=s.Member!.FullName }).Distinct().ReadCompleteAsync(token,500);
-                        var validStudents=assigned.Where(s=>PTScheduleStatus.IsApproved(s.Status)||PTScheduleStatus.IsCompleted(s.Status))
-                            .Select(s=>new { s.MemberID,s.FullName }).DistinctBy(s=>s.MemberID).ToList();
-                        var exact=validStudents.Where(s=>NormalizeStaffText(s.FullName)==normalizedName).ToArray();
-                        var matched=exact.Length>0 ? exact : validStudents.Where(s=>HasName(NormalizeStaffText(s.FullName),normalizedName)).ToArray();
-                        if (matched.Length>1)
-                            return new($"Có nhiều học viên trùng tên ({string.Join(", ",matched.Select(m=>m.FullName))}). Bạn vui lòng nhập đầy đủ họ tên nhé.",null,"AMBIGUOUS");
-                        if (matched.Length==1) lastStudent=matched[0].MemberID;
+                        string normalizedQuestion = NormalizeStaffText(question);
+                        bool isPronoun = System.Text.RegularExpressions.Regex.IsMatch(
+                            normalizedName, @"^(ban|hoc vien|hv|anh|chi|em|nguoi)(\s+(do|nay|ay|vua roi))?$");
+                        if (!(isPronoun && lastStudent != null))
+                        {
+                            var assigned=await db.Schedules.Where(s=>s.PTID==TrainerId)
+                                .Select(s=>new { s.MemberID,s.Status,FullName=s.Member!.FullName }).Distinct().ReadCompleteAsync(token,500);
+                            var validStudents=assigned.Where(s=>PTScheduleStatus.IsApproved(s.Status)||PTScheduleStatus.IsCompleted(s.Status))
+                                .Select(s=>new { s.MemberID,s.FullName }).DistinctBy(s=>s.MemberID).ToList();
+                            var exact=validStudents.Where(s=>NormalizeStaffText(s.FullName)==normalizedName).ToArray();
+                            var matched=exact.Length>0 ? exact : validStudents.Where(s=>HasName(NormalizeStaffText(s.FullName),normalizedName)).ToArray();
+
+                            bool nameInQuestion = HasName(normalizedQuestion,normalizedName) ||
+                                (matched.Length==1 && NormalizeStaffText(matched[0].FullName).Split(' ',StringSplitOptions.RemoveEmptyEntries)
+                                    .Where(w=>w.Length>=2 && !w.StartsWith('(')).Any(w=>HasName(normalizedQuestion,w)));
+                            bool asksFollowUp = !System.Text.RegularExpressions.Regex.IsMatch(
+                                normalizedQuestion, @"\bhoc vien\s+(?!(do|nay|ay|vua roi)\b)[a-z]{2,}");
+                            bool matchesCurrentContext = lastStudent != null && asksFollowUp &&
+                                matched.Length == 1 && matched[0].MemberID == lastStudent.Value;
+
+                            if (!nameInQuestion && !matchesCurrentContext)
+                            {
+                                lastStudent = null;
+                                return new("Hãy nhập đầy đủ tên học viên.",null,"AMBIGUOUS");
+                            }
+                            lastStudent = null;
+                            if (matched.Length>1)
+                                return new($"Có nhiều học viên trùng tên ({string.Join(", ",matched.Select(m=>m.FullName))}). Bạn vui lòng nhập đầy đủ họ tên nhé.",null,"AMBIGUOUS");
+                            if (matched.Length==1) lastStudent=matched[0].MemberID;
+                        }
                     }
                     if (lastStudent==null) return new("Cần xác định duy nhất một học viên có ca đã xác nhận hoặc hoàn thành. Hãy nhập họ tên đầy đủ.",null,"AMBIGUOUS");
                     owner=lastStudent.Value;
@@ -207,15 +227,23 @@ public sealed partial class GeminiChatSession
                     {
                         var plans=await Memberships(db,owner).ReadCompleteAsync(token,100);
                         return Rows(plans.Where(p=>p.IsPTPackage && p.Current).ToList(),
-                            p=>$"Học viên còn {p.Remaining}/{p.TotalPTSessions} buổi PT trong gói {p.PackageName}, có hiệu lực đến {p.EndDate:dd/MM/yyyy}.");
+                            p =>
+                            {
+                                string pkgLabel = p.PackageName.StartsWith("Gói ", StringComparison.OrdinalIgnoreCase) ? p.PackageName : $"gói {p.PackageName}";
+                                return $"Học viên còn {p.Remaining}/{p.TotalPTSessions} buổi PT trong {pkgLabel}, có hiệu lực đến {p.EndDate:dd/MM/yyyy}.";
+                            });
                     }
                 }
                 var records=await db.Progresses.Where(p=>p.MemberID==owner).OrderByDescending(p=>p.RecordDate).ThenByDescending(p=>p.ProgressID)
                     .Select(p=>new { p.RecordDate,p.Weight,p.BMI,p.BodyFat,p.MuscleMass }).Take(Int("limit",5)).ToListAsync(token);
+                if (records.Count == 0)
+                    return new(role == "PT" ? "Học viên này hiện chưa có bản ghi đo chỉ số thể chất (InBody)." : "Bạn hiện chưa có bản ghi đo chỉ số thể chất (InBody).", null, "EMPTY");
                 var measurements = Rows(records,p=>$"{p.RecordDate:dd/MM/yyyy} · {p.Weight} kg · BMI {p.BMI} · mỡ {p.BodyFat}% · cơ {p.MuscleMass} kg");
-                if (records.Count < 2 || role != "Member") return measurements;
+                if (records.Count < 2) return measurements;
                 var first = records[^1];
                 var last = records[0];
+                if (role != "Member")
+                    return new(measurements.Local + $"\nThay đổi từ lần đầu đến gần nhất: cân nặng {last.Weight-first.Weight:+0.##;-0.##;0} kg, cơ {last.MuscleMass-first.MuscleMass:+0.##;-0.##;0} kg, mỡ {last.BodyFat-first.BodyFat:+0.##;-0.##;0} điểm %.");
                 var visits = await CountCheckInsAsync(db, first.RecordDate.Date, last.RecordDate.Date.AddDays(1), token);
                 return new(measurements.Local + $"\nThay đổi từ lần đầu đến lần cuối: cân nặng {last.Weight-first.Weight:+0.##;-0.##;0} kg, cơ {last.MuscleMass-first.MuscleMass:+0.##;-0.##;0} kg, mỡ {last.BodyFat-first.BodyFat:+0.##;-0.##;0} điểm %. Điểm danh đã duyệt: {visits}.");
             }
@@ -226,9 +254,26 @@ public sealed partial class GeminiChatSession
             default:
                 if (role!="Admin") throw new UnauthorizedAccessException();
                 string action=tool.Name=="get_open_incidents"?"incidents":tool.Name[4..];
+                string normalizedAdminQ = NormalizeStaffText(question);
+                string? effectiveBranch = branch;
+                if (effectiveBranch != null && question != "Demo")
+                {
+                    string normBranch = NormalizeStaffText(effectiveBranch);
+                    bool isAllScope = System.Text.RegularExpressions.Regex.IsMatch(
+                        normBranch, @"^(toan he thong|he thong|tat ca(\s+chi nhanh|\s+co so)?|all|chung)$");
+                    bool asksWhichBranch = System.Text.RegularExpressions.Regex.IsMatch(
+                        normalizedAdminQ, @"\b(chi nhanh|co so)\s+nao\b|\btoan he thong\b|\btat ca\s+(chi nhanh|co so)\b");
+                    bool mentionsBranchInQ = HasName(normalizedAdminQ, normBranch) ||
+                        HasName(normalizedAdminQ, System.Text.RegularExpressions.Regex.Replace(normBranch, @"^(quanlygym|gymfit|chi nhanh|co so)\s+", "")) ||
+                        System.Text.RegularExpressions.Regex.IsMatch(normalizedAdminQ, @"\b(quan|co so|chi nhanh|cn)\s+[a-z0-9]+\b");
+                    bool isFollowUpQ = System.Text.RegularExpressions.Regex.IsMatch(
+                        normalizedAdminQ, @"(^\s*(the |vay |vay con |the con )?(con|the)\b|\bso voi\b|\b(chi nhanh|co so)\s+(do|nay|ay)\b|\b(o|tai)\s+do\b)");
+                    if (isAllScope || asksWhichBranch || (!mentionsBranchInQ && !isFollowUpQ))
+                        effectiveBranch = null;
+                }
                 object? aggregate = null;
-                var intent=new StaffIntent(action,Branch:branch,Days:Int("days",7),Range:(from,to),Limit:limit,Compare:Flag("compare_previous_month") && RequestsComparison(question), Publish:value=>aggregate=value);
-                string report = await ReadAdminMetricsAsync(db,intent,NormalizeStaffText(branch??""),"",token);
+                var intent=new StaffIntent(action,Branch:effectiveBranch,Days:Int("days",7),Range:(from,to),Limit:limit,Compare:Flag("compare_previous_month") && RequestsComparison(question), Publish:value=>aggregate=value);
+                string report = await ReadAdminMetricsAsync(db,intent,NormalizeStaffText(effectiveBranch ?? ""),"",token);
                 return new(report,aggregate);
         }
     }

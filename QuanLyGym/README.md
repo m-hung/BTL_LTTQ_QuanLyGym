@@ -8,7 +8,7 @@ dotnet build --no-restore
 dotnet run --project QuanLyGym.UI --no-build
 ```
 
-Đặt `GEMINI_API_KEY` trong môi trường người dùng trước khi mở ứng dụng và khởi động lại IDE nếu cần. Không lưu khóa vào Git. `GEMINI_MODEL` tùy chọn, mặc định `gemini-flash-lite-latest`. Chọn model hỗ trợ generateContent, Function Calling và JSON cho giáo án. Alias có thể thay đổi. Với bản phân phối nên dùng proxy phía server để quản lý khóa. Tham khảo [REST](https://ai.google.dev/api/generate-content), [công cụ](https://ai.google.dev/gemini-api/docs/function-calling) và [đầu ra JSON](https://ai.google.dev/gemini-api/docs/structured-output).
+Đặt `GEMINI_API_KEY` trong môi trường người dùng trước khi mở ứng dụng và khởi động lại IDE nếu cần. Không lưu khóa vào Git. `GEMINI_MODEL` tùy chọn, mặc định `gemini-3-flash-preview`. Chọn model hỗ trợ generateContent, Function Calling và JSON cho giáo án. Alias có thể thay đổi. Với bản phân phối nên dùng proxy phía server để quản lý khóa. Tham khảo [REST](https://ai.google.dev/api/generate-content), [công cụ](https://ai.google.dev/gemini-api/docs/function-calling) và [đầu ra JSON](https://ai.google.dev/gemini-api/docs/structured-output).
 
 ## Luồng và quyền riêng tư
 

@@ -84,16 +84,19 @@ public sealed partial class GeminiChatSession
 
     private async Task<string> ReadAdminMetricsAsync(AppDbContext db, StaffIntent intent, string question, string key, CancellationToken token)
     {
+        string? rawBranch = intent.Branch;
+        if (rawBranch != null && Regex.IsMatch(NormalizeStaffText(rawBranch), @"^(toan he thong|he thong|tat ca(\s+chi nhanh|\s+co so)?|all|chung)$"))
+            rawBranch = null;
         var branches = await db.Branches.Select(b => new { b.BranchID, b.BranchName }).ReadCompleteAsync(token);
         var named = branches.Where(b =>
             HasName(question, NormalizeStaffText(b.BranchName)) ||
             HasName(question, Regex.Replace(NormalizeStaffText(b.BranchName), @"^(quanlygym|gymfit|chi nhanh)\s+", "")) ||
-            (intent.Branch != null && NormalizeStaffText(b.BranchName) == NormalizeStaffText(intent.Branch)))
+            (rawBranch != null && NormalizeStaffText(b.BranchName) == NormalizeStaffText(rawBranch)))
             .ToList();
-        if (named.Count == 0 && intent.Branch != null)
-            named = branches.Where(b => HasName(NormalizeStaffText(b.BranchName), NormalizeStaffText(intent.Branch))).ToList();
+        if (named.Count == 0 && rawBranch != null)
+            named = branches.Where(b => HasName(NormalizeStaffText(b.BranchName), NormalizeStaffText(rawBranch))).ToList();
         if (named.Count > 1) return "Bạn muốn xem chi nhánh nào? Hãy nhập một tên chi nhánh cụ thể.";
-        if (named.Count == 0 && (intent.Branch != null || Regex.IsMatch(question, @"\b(?:quan|co so)\s+\d+\b|\b(?:tai|o|cua) chi nhanh\b(?! (?:nao|bat ky))")))
+        if (named.Count == 0 && (rawBranch != null || Regex.IsMatch(question, @"\b(?:quan|co so)\s+\d+\b|\b(?:tai|o|cua) chi nhanh\b(?! (?:nao|bat ky))")))
             return "Chưa xác định được chi nhánh. Hãy nhập tên chi nhánh trong hệ thống.";
         var branch = named.FirstOrDefault();
         var query = db.Memberships.AsNoTracking();
@@ -132,7 +135,7 @@ public sealed partial class GeminiChatSession
         var heading = $"Giá trị đăng ký gói (không phải xác nhận thanh toán) · {scope} · {FormatPeriod(from, to)}";
         if (revenue.Count == 0 && !intent.Compare) return heading + "\nKhông có lượt đăng ký gói trong kỳ.";
         var rows = revenue.Select(r => $"{branches.FirstOrDefault(b => b.BranchID == r.BranchId)?.BranchName ?? "Chưa gán chi nhánh"}: {r.Amount:#,##0.##} VNĐ");
-        string result = heading + "\n" + string.Join("\n", rows);
+        string result = heading + "\n" + (revenue.Count == 0 ? "Không có lượt đăng ký gói trong kỳ." : string.Join("\n", rows));
         if (!intent.Compare)
         {
             intent.Publish?.Invoke(new { scope, from, endExclusive=to, unit="VNĐ", metric="Giá trị đăng ký",
@@ -173,8 +176,15 @@ public sealed partial class GeminiChatSession
     {
         var scheduled = await db.Schedules.Where(s => s.PTID == TrainerId)
             .Select(s => new { s.MemberID, s.Status, Name = s.Member!.FullName }).Distinct().ReadCompleteAsync(token, 10000);
-        var matches = scheduled.Where(s => PTScheduleStatus.IsApproved(s.Status) || PTScheduleStatus.IsCompleted(s.Status))
-            .Where(s => HasName(question, NormalizeStaffText(s.Name))).DistinctBy(s => s.MemberID).ToList();
+        var valid = scheduled.Where(s => PTScheduleStatus.IsApproved(s.Status) || PTScheduleStatus.IsCompleted(s.Status))
+            .DistinctBy(s => s.MemberID).ToList();
+        var matches = valid.Where(s => HasName(question, NormalizeStaffText(s.Name))).ToList();
+        if (matches.Count == 0)
+        {
+            matches = valid.Where(s => NormalizeStaffText(s.Name).Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(w => w.Length >= 2 && !w.StartsWith('(') && w is not ("hoc" or "vien" or "ban" or "con" or "may" or "bao" or "nhieu" or "buoi" or "pt"))
+                .Any(w => HasName(question, w))).ToList();
+        }
         if (matches.Count != 1)
             return matches.Count == 0
                 ? "Hãy nhập họ tên đầy đủ của học viên đã có ca xác nhận hoặc hoàn thành với bạn."
