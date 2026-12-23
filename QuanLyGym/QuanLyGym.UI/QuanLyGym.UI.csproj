@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ChatChecks" />
     <ProjectReference Include="..\QuanLyGym.BLL\QuanLyGym.BLL.csproj" />
     <ProjectReference Include="..\QuanLyGym.DAL\QuanLyGym.DAL.csproj" />
   </ItemGroup>
@@ -37,4 +38,10 @@
     </None>
   </ItemGroup>
 
+  <!-- WebView2 imports both desktop adapters. Only the WinForms control is used here. -->
+  <Target Name="ExcludeUnusedWebViewWpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
 </Project>
