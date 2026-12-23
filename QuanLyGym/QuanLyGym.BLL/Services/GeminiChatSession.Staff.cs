@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using QuanLyGym.BLL.Helpers;
@@ -9,42 +8,28 @@ namespace QuanLyGym.BLL.Services;
 
 public sealed partial class GeminiChatSession
 {
-    private sealed record StaffIntent(string? Action, string? Period = null, string? Branch = null, int? Days = null);
+    private sealed record StaffIntent(string? Action, string? Period = null, string? Branch = null, int? Days = null,
+        (DateTime From, DateTime To)? Range = null, int Limit = 10, bool Compare = false, Action<object>? Publish = null);
+
+    private static bool RequestsAdminData(string q) =>
+        Regex.IsMatch(q, @"\b(doanh thu|loi nhuan|thu nhap he thong|bao cao tai chinh|so lieu van hanh)\b");
 
     private async Task<string> ReplyAsStaffAsync(string question, string key, CancellationToken token)
     {
-        using var db = new AppDbContext();
+        using var db = OpenChatDb();
         if (!await db.Accounts.AnyAsync(a => a.AccountID == accountId && a.Status && a.Role == role, token))
             return "Vai trò trong phiên không khớp với tài khoản đang hoạt động. Vui lòng đăng nhập lại.";
         if (role == "PT" && !await db.PTs.AnyAsync(p => p.PTID == TrainerId && p.AccountID == accountId && p.Status, token))
             return "Không xác minh được hồ sơ PT của phiên này. Vui lòng đăng nhập lại.";
 
         var q = NormalizeStaffText(question);
-        // Refuse cross-role analytics before any PT query or model call.
-        if (role == "PT" && Regex.IsMatch(q, @"\b(doanh thu|loi nhuan|thu nhap he thong|bao cao tai chinh|so lieu van hanh)\b"))
-            return "Tài khoản PT chỉ tra cứu lịch dạy và học viên mình phụ trách.";
-
         var intent = MatchStaffIntent(q);
-        if (intent.Action == null && !string.IsNullOrWhiteSpace(key))
+        if (role == "Admin" && intent.Action == "class_fill" && q.Contains("cao diem"))
         {
-            string actions = role == "Admin"
-                ? "branch_revenue, expiring_members, popular_packages (gói bán chạy), equipment_alerts (thiết bị hỏng hoặc đến hạn), incidents (sự cố chưa xử lý), pt_load (tải lịch PT), pt_cancellations (tỷ lệ hủy), class_fill (lớp ít học viên), checkin_peaks (giờ cao điểm), operations_summary (tóm tắt hôm nay)"
-                : "teaching_schedule (lịch dạy cá nhân), remaining_sessions (số buổi PT còn lại của học viên được nêu trong câu hỏi), class_schedule (lớp nhóm tôi phụ trách), open_windows (khoảng chưa có lịch trong giờ mở cửa)";
-            try
-            {
-                var result = await GenerateAsync(key,
-                    $"Chỉ phân loại câu hỏi theo các hành động {actions}. Trả JSON action, period, branch, days. " +
-                    "period chỉ nhận today, tomorrow, this_week, next_week, last_week, this_month, last_month. " +
-                    "branch là tên chi nhánh được nêu rõ hoặc null. days là số ngày hỏi về hết hạn hoặc null. " +
-                    "Ngoài phạm vi dùng action unsupported. Không tạo SQL, không trả lời câu hỏi.",
-                    JsonSerializer.Serialize(new { question }), token, jsonResponse: true);
-                intent = JsonSerializer.Deserialize<StaffIntent>(result, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? intent;
-            }
-            catch (JsonException) { /* Invalid model output has no executable action. */ }
+            var fill = await ReadAdminMetricsAsync(db,intent,q,key,token);
+            var peaks = await ReadAdminMetricsAsync(db,intent with { Action = "checkin_peaks" },q,key,token);
+            return fill + "\n\n" + peaks;
         }
-
-        if (intent.Period is not (null or "today" or "tomorrow" or "this_week" or "next_week" or "last_week" or "this_month" or "last_month"))
-            return "Hãy nêu rõ khoảng thời gian, chẳng hạn hôm nay, tuần này, tháng này hoặc tháng trước.";
 
         return (role, intent.Action) switch
         {
@@ -72,7 +57,7 @@ public sealed partial class GeminiChatSession
             if (q.Contains("su co") && (q.Contains("chua xu ly") || q.Contains("ton dong"))) return new StaffIntent("incidents");
             if (q.Contains("huy lich") || q.Contains("ti le huy") || q.Contains("ty le huy")) return new StaffIntent("pt_cancellations", period);
             if (q.Contains("qua tai") || q.Contains("tai lich")) return new StaffIntent("pt_load", period);
-            if (q.Contains("lop") && (q.Contains("it hoc vien") || q.Contains("lap day"))) return new StaffIntent("class_fill");
+            if (q.Contains("lop") && (q.Contains("it hoc vien") || q.Contains("lap day"))) return new StaffIntent("class_fill", period);
             if (q.Contains("cao diem")) return new StaffIntent("checkin_peaks", period);
             if (q.Contains("het han"))
             {
@@ -99,14 +84,19 @@ public sealed partial class GeminiChatSession
 
     private async Task<string> ReadAdminMetricsAsync(AppDbContext db, StaffIntent intent, string question, string key, CancellationToken token)
     {
-        var branches = await db.Branches.Select(b => new { b.BranchID, b.BranchName }).ToListAsync(token);
+        string? rawBranch = intent.Branch;
+        if (rawBranch != null && Regex.IsMatch(NormalizeStaffText(rawBranch), @"^(toan he thong|he thong|tat ca(\s+chi nhanh|\s+co so)?|all|chung)$"))
+            rawBranch = null;
+        var branches = await db.Branches.Select(b => new { b.BranchID, b.BranchName }).ReadCompleteAsync(token);
         var named = branches.Where(b =>
             HasName(question, NormalizeStaffText(b.BranchName)) ||
             HasName(question, Regex.Replace(NormalizeStaffText(b.BranchName), @"^(quanlygym|gymfit|chi nhanh)\s+", "")) ||
-            (intent.Branch != null && NormalizeStaffText(b.BranchName) == NormalizeStaffText(intent.Branch)))
+            (rawBranch != null && NormalizeStaffText(b.BranchName) == NormalizeStaffText(rawBranch)))
             .ToList();
+        if (named.Count == 0 && rawBranch != null)
+            named = branches.Where(b => HasName(NormalizeStaffText(b.BranchName), NormalizeStaffText(rawBranch))).ToList();
         if (named.Count > 1) return "Bạn muốn xem chi nhánh nào? Hãy nhập một tên chi nhánh cụ thể.";
-        if (named.Count == 0 && (intent.Branch != null || Regex.IsMatch(question, @"\b(?:quan|co so)\s+\d+\b|\b(?:tai|o|cua) chi nhanh\b(?! (?:nao|bat ky))")))
+        if (named.Count == 0 && (rawBranch != null || Regex.IsMatch(question, @"\b(?:quan|co so)\s+\d+\b|\b(?:tai|o|cua) chi nhanh\b(?! (?:nao|bat ky))")))
             return "Chưa xác định được chi nhánh. Hãy nhập tên chi nhánh trong hệ thống.";
         var branch = named.FirstOrDefault();
         var query = db.Memberships.AsNoTracking();
@@ -125,20 +115,41 @@ public sealed partial class GeminiChatSession
             var active = query.Where(m => m.Status == "Active" && m.StartDate < start.AddDays(1) && m.EndDate >= start && m.EndDate < end);
             int members = await active.Select(m => m.MemberID).Distinct().CountAsync(token);
             int registrations = await active.CountAsync(token);
-            return $"{scope} · {FormatPeriod(start, end)}\n{members} hội viên có gói sắp hết hạn ({registrations} lượt đăng ký).";
+            intent.Publish?.Invoke(new { scope, start, endExclusive=end, members, registrations });
+            var details = registrations == 0 ? [] : await active.OrderBy(m => m.EndDate).ThenBy(m => m.MembershipID)
+                .Take(Math.Min(intent.Limit, 10))
+                .Select(m => new { Member = m.Member!.FullName, Package = m.Package!.PackageName, Branch = m.Branch!.BranchName, m.EndDate })
+                .ToListAsync(token);
+            string list = details.Count == 0 ? "" : "\n" + string.Join("\n", details.Select(d =>
+                $"- {d.Member} · {d.Package}" + (branch == null && d.Branch != null ? $" ({d.Branch})" : "") + $" · hết hạn {d.EndDate:dd/MM/yyyy}"));
+            return $"{scope} · {FormatPeriod(start, end)}\n{members} hội viên có gói sắp hết hạn ({registrations} lượt đăng ký)." + list;
         }
 
-        var (from, to) = StaffPeriod(intent.Period ?? "this_month");
+        var (from, to) = intent.Range ?? StaffPeriod(intent.Period ?? "this_month");
         var revenue = await query
             .Where(m => (m.RegisterDate == default ? m.CreatedAt : m.RegisterDate) >= from &&
                         (m.RegisterDate == default ? m.CreatedAt : m.RegisterDate) < to)
             .GroupBy(m => m.BranchID)
             .Select(group => new { BranchId = group.Key, Amount = group.Sum(m => m.PriceAtPurchase > 0 ? m.PriceAtPurchase : m.Price) })
-            .OrderByDescending(x => x.Amount).ThenBy(x => x.BranchId).ToListAsync(token);
-        var heading = $"Doanh thu gói tập · {scope} · {FormatPeriod(from, to)}";
-        if (revenue.Count == 0) return heading + "\nKhông có lượt đăng ký gói trong kỳ.";
-        var rows = revenue.Select(r => $"{branches.FirstOrDefault(b => b.BranchID == r.BranchId)?.BranchName ?? "Chưa gán chi nhánh"}: {r.Amount:N0} VNĐ");
-        return heading + "\n" + string.Join("\n", rows);
+            .OrderByDescending(x => x.Amount).ThenBy(x => x.BranchId).ReadCompleteAsync(token);
+        var heading = $"Giá trị đăng ký gói (không phải xác nhận thanh toán) · {scope} · {FormatPeriod(from, to)}";
+        if (revenue.Count == 0 && !intent.Compare) return heading + "\nKhông có lượt đăng ký gói trong kỳ.";
+        var rows = revenue.Select(r => $"{branches.FirstOrDefault(b => b.BranchID == r.BranchId)?.BranchName ?? "Chưa gán chi nhánh"}: {r.Amount:#,##0.##} VNĐ");
+        string result = heading + "\n" + (revenue.Count == 0 ? "Không có lượt đăng ký gói trong kỳ." : string.Join("\n", rows));
+        if (!intent.Compare)
+        {
+            intent.Publish?.Invoke(new { scope, from, endExclusive=to, unit="VNĐ", metric="Giá trị đăng ký",
+                rows = revenue.Take(20).Select(r => new { branch=branches.FirstOrDefault(b => b.BranchID == r.BranchId)?.BranchName,r.Amount }) });
+            return result;
+        }
+        if (from.Day != 1 || to != from.AddMonths(1)) return result + "\nCần chọn một tháng đầy đủ để so sánh.";
+        var previous = from.AddMonths(-1);
+        var prior = await query.Where(m => (m.RegisterDate == default ? m.CreatedAt : m.RegisterDate) >= previous &&
+            (m.RegisterDate == default ? m.CreatedAt : m.RegisterDate) < from)
+            .SumAsync(m => m.PriceAtPurchase > 0 ? m.PriceAtPurchase : m.Price, token);
+        var total = revenue.Sum(r => r.Amount);
+        intent.Publish?.Invoke(new { scope, from, endExclusive=to, total, previous, prior, delta=total-prior, unit="VNĐ" });
+        return result + $"\nTổng {scope}: {total:#,##0.##} VNĐ · tháng {previous:MM/yyyy}: {prior:#,##0.##} VNĐ · chênh lệch {total-prior:+#,##0.##;-#,##0.##;0} VNĐ";
     }
 
     private async Task<string> ReadTeachingScheduleAsync(AppDbContext db, string? period, CancellationToken token)
@@ -147,7 +158,7 @@ public sealed partial class GeminiChatSession
         var schedules = await db.Schedules.Where(s => s.PTID == TrainerId && s.TrainingDate >= from && s.TrainingDate < to)
             .OrderBy(s => s.TrainingDate).ThenBy(s => s.StartTime)
             .Select(s => new { s.TrainingDate, s.StartTime, s.EndTime, s.Status, Student = s.Member!.FullName, Room = s.Room!.RoomName })
-            .ToListAsync(token);
+            .ReadCompleteAsync(token);
         var rows = schedules.Where(s => !PTScheduleStatus.IsCancelled(s.Status))
             .Select(s => $"{s.TrainingDate:dd/MM} {s.StartTime:hh\\:mm}–{s.EndTime:hh\\:mm} · {s.Student} · {s.Room} · " +
                 (PTScheduleStatus.IsCompleted(s.Status) ? "Đã hoàn thành" :
@@ -164,9 +175,16 @@ public sealed partial class GeminiChatSession
     private async Task<string> ReadStudentSessionsAsync(AppDbContext db, string question, CancellationToken token)
     {
         var scheduled = await db.Schedules.Where(s => s.PTID == TrainerId)
-            .Select(s => new { s.MemberID, s.Status, Name = s.Member!.FullName }).Distinct().ToListAsync(token);
-        var matches = scheduled.Where(s => PTScheduleStatus.IsApproved(s.Status) || PTScheduleStatus.IsCompleted(s.Status))
-            .Where(s => HasName(question, NormalizeStaffText(s.Name))).DistinctBy(s => s.MemberID).ToList();
+            .Select(s => new { s.MemberID, s.Status, Name = s.Member!.FullName }).Distinct().ReadCompleteAsync(token, 10000);
+        var valid = scheduled.Where(s => PTScheduleStatus.IsApproved(s.Status) || PTScheduleStatus.IsCompleted(s.Status))
+            .DistinctBy(s => s.MemberID).ToList();
+        var matches = valid.Where(s => HasName(question, NormalizeStaffText(s.Name))).ToList();
+        if (matches.Count == 0)
+        {
+            matches = valid.Where(s => NormalizeStaffText(s.Name).Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(w => w.Length >= 2 && !w.StartsWith('(') && w is not ("hoc" or "vien" or "ban" or "con" or "may" or "bao" or "nhieu" or "buoi" or "pt"))
+                .Any(w => HasName(question, w))).ToList();
+        }
         if (matches.Count != 1)
             return matches.Count == 0
                 ? "Hãy nhập họ tên đầy đủ của học viên đã có ca xác nhận hoặc hoàn thành với bạn."
@@ -177,7 +195,7 @@ public sealed partial class GeminiChatSession
             .Where(m => m.MemberID == student.MemberID && m.Status == "Active" && m.Package!.IsPTPackage &&
                 m.StartDate < today.AddDays(1) && m.EndDate >= today)
             .Select(m => new { m.Package!.PackageName, m.Package.TotalPTSessions, m.UsedPTSessions, m.EndDate })
-            .ToListAsync(token);
+            .ReadCompleteAsync(token);
         if (plans.Count == 0) return $"{student.Name} hiện không có gói kèm PT còn hiệu lực.";
         return $"{student.Name} · Số buổi còn lại theo gói\n" + string.Join("\n", plans.Select(p =>
             $"{p.PackageName}: còn {Math.Max(0, p.TotalPTSessions - p.UsedPTSessions)}/{p.TotalPTSessions} buổi PT · đến {p.EndDate:dd/MM/yyyy}"));

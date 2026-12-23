@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using QuanLyGym.BLL.Models;
 using QuanLyGym.DAL;
 
@@ -23,6 +23,11 @@ namespace QuanLyGym.BLL.Services
     /// Xử lý nghiệp vụ đăng nhập.
     public class AuthService
     {
+        private readonly Func<AppDbContext> openDatabase;
+
+        public AuthService() : this(() => new AppDbContext()) { }
+        internal AuthService(Func<AppDbContext> openDatabase) => this.openDatabase = openDatabase;
+
         // Chuỗi băm giả để tốn thời gian tương đương khi tên đăng nhập không tồn tại
         private static readonly string DummyHash = PasswordHasher.Hash("dummy-password");
 
@@ -32,7 +37,7 @@ namespace QuanLyGym.BLL.Services
 
         public LoginResult Login(string username, string password)
         {
-            using var db = new AppDbContext();
+            using var db = openDatabase();
 
             // Tìm theo tên đăng nhập rồi mới so mật khẩu (mật khẩu được lưu dạng băm)
             var account = db.Accounts.FirstOrDefault(a => a.Username == username);
@@ -126,7 +131,7 @@ namespace QuanLyGym.BLL.Services
 
             try
             {
-                using var db = new AppDbContext();
+                using var db = openDatabase();
                 var account = db.Accounts.FirstOrDefault(a => a.AccountID == accountId);
                 if (account == null)
                     return ServiceResult.Fail("Không tìm thấy tài khoản trong hệ thống.");
@@ -162,7 +167,7 @@ namespace QuanLyGym.BLL.Services
             string e = (email ?? "").Trim().ToLowerInvariant();
             if (e == "") return false;
 
-            using var db = new AppDbContext();
+            using var db = openDatabase();
             return db.Accounts.Any(a => a.Email != null && a.Email.ToLower() == e
                                         && (excludeAccountId == null || a.AccountID != excludeAccountId));
         }

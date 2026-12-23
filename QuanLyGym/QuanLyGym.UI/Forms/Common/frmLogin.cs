@@ -8,10 +8,13 @@ namespace QuanLyGym.UI.Forms.Common
         private static readonly Color MauVienThuong = Color.FromArgb(203, 213, 225);
         private static readonly Color MauVienFocus = Color.FromArgb(249, 115, 22);
 
-        private readonly AuthService _authService = new AuthService();
+        private readonly AuthService _authService;
 
-        public frmLogin()
+        public frmLogin() : this(new AuthService()) { }
+
+        internal frmLogin(AuthService authService)
         {
+            _authService = authService;
             InitializeComponent();
         }
 

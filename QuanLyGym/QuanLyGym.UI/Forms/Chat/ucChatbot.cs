@@ -20,7 +20,11 @@ namespace QuanLyGym.UI.Forms.Chat
         private int _dotCount = 0;
 
         // Service xử lý nghiệp vụ kết nối SQL Server Database & BMI
-        private readonly GeminiChatSession _session = new(Helpers.UserSession.Role, Helpers.UserSession.AccountID, Services.MemberService.Instance.CurrentMemberId);
+        private string _loadingText = "Đang xử lý";
+        private readonly int _account = Helpers.UserSession.AccountID;
+        private readonly string _role = Helpers.UserSession.Role;
+        private bool SameSession => _account == Helpers.UserSession.AccountID && _role == Helpers.UserSession.Role && !Helpers.UserSession.IsLoggingOut;
+        private readonly GeminiChatSession _session;
         private readonly CancellationTokenSource _lifetime = new();
         private readonly Font _textFont = new("Segoe UI", 9.75F, FontStyle.Regular);
         private readonly Font _boldFont = new("Segoe UI", 9.75F, FontStyle.Bold);
@@ -40,39 +44,60 @@ namespace QuanLyGym.UI.Forms.Chat
         internal void UseTrainingPlan(int planId)
         {
             _session.SelectedPlanId = planId;
-            AddMessage("Bạn có thể hỏi về lịch tập hoặc bài thay thế cho giáo án đã chọn.", false);
+            AddMessage("Bạn có thể hỏi về lịch tập, chế độ dinh dưỡng hoặc bài thay thế cho giáo án đã chọn.", false);
         }
-        public ucChatbot()
+        public ucChatbot() : this(new GeminiChatSession(Helpers.UserSession.Role, Helpers.UserSession.AccountID, Services.MemberService.Instance.CurrentMemberId)) { }
+
+        internal ucChatbot(GeminiChatSession session)
         {
+            _session = session;
             InitializeComponent();
-            _session.ConfirmPlanSharing = () => MessageBox.Show(this,
-                "Gửi nội dung lịch tập đã chọn đến Trợ lý AI trực tuyến để nhận gợi ý?",
-                "Hỏi về giáo án", MessageBoxButtons.YesNo) == DialogResult.Yes;
-            Disposed += (_, _) =>
+            DisplayMode();
+            _session.ProgressChanged = message =>
             {
+                if (IsDisposed || Disposing || !SameSession) return;
+                _loadingText = message;
+                lblLoading.Text = message + "…";
+            };
+            _session.ConfirmOnline = () => SameSession && !IsDisposed && !Disposing;
+            _session.ConfirmPlanSharing = () => SameSession && !IsDisposed && !Disposing;
+            Disposed += ReleaseChat;
+            void ReleaseChat(object? sender, EventArgs args)
+            {
+                Disposed -= ReleaseChat;
                 _lifetime.Cancel();
+                _session.Clear();
+                _session.ProgressChanged = null;
+                _session.ConfirmPlanSharing = null;
+                _session.ConfirmOnline = null;
                 _lifetime.Dispose();
                 _textFont.Dispose();
                 _boldFont.Dispose();
                 _metaFont.Dispose();
                 _senderFont.Dispose();
-            };
+            }
 
             // Bật DoubleBuffered cho container để cuộn mượt mà và chống giật nháy hình (flicker)
             EnableDoubleBuffering(pnlChatContainer);
+        }
+
+        private void DisplayMode(string? mode = null)
+        {
+            lblStatus.Visible = false;
+            lblStatus.Text = string.Empty;
+            lblSubtitle.Left = lblTitle.Left + 2;
         }
 
         private void ucChatbot_Load(object sender, EventArgs e)
         {
             lblSubtitle.Text = Helpers.UserSession.Role switch
             {
-                Helpers.UserSession.ROLE_ADMIN => "|   Tra cứu doanh thu, thiết bị, sự cố & vận hành",
-                Helpers.UserSession.ROLE_PT => "|   Tra cứu lịch dạy, lớp phụ trách & học viên",
-                _ => "|   Tư vấn bài tập, dinh dưỡng & thông tin phòng tập"
+                Helpers.UserSession.ROLE_ADMIN => "Tra cứu doanh thu, thiết bị, sự cố & vận hành",
+                Helpers.UserSession.ROLE_PT => "Tra cứu lịch dạy, lớp phụ trách & học viên",
+                _ => "Tư vấn bài tập, dinh dưỡng & thông tin phòng tập"
             };
 
-            // Định vị subtitle luôn cách nhãn trạng thái 8px, chống đè chữ ở mọi tỷ lệ DPI màn hình
-            lblSubtitle.Left = lblStatus.Right + 8;
+            DisplayMode();
 
             // Hiển thị tin nhắn chào mừng ban đầu từ Trợ lý AI
             DisplayInitialGreeting();
@@ -172,6 +197,13 @@ namespace QuanLyGym.UI.Forms.Chat
             {
                 // 7. Gọi hàm xử lý AI bất đồng bộ (Non-blocking UI)
                 string aiResponse;
+                if (!SameSession)
+                {
+                    _session.Clear();
+                    SetLoadingState(false);
+                    AddMessage("Phiên đăng nhập đã thay đổi. Vui lòng mở lại cửa sổ Trợ lý AI.", isUser: false);
+                    return;
+                }
                 if (CustomAiHandler != null)
                 {
                     aiResponse = await CustomAiHandler(query);
@@ -182,6 +214,14 @@ namespace QuanLyGym.UI.Forms.Chat
                 }
 
                 if (IsDisposed || Disposing) return;
+                if (!SameSession)
+                {
+                    _session.Clear();
+                    SetLoadingState(false);
+                    AddMessage("Phiên đăng nhập đã thay đổi. Vui lòng mở lại cửa sổ Trợ lý AI.", isUser: false);
+                    return;
+                }
+                if (CustomAiHandler == null) DisplayMode(_session.LastMode);
                 // 8. Tắt trạng thái Loading
                 SetLoadingState(false);
 
@@ -189,15 +229,16 @@ namespace QuanLyGym.UI.Forms.Chat
                 AddMessage(aiResponse, isUser: false);
             }
             catch (Exception) when (IsDisposed || Disposing) { }
-            catch (Exception ex)
+            catch (Exception)
             {
                 SetLoadingState(false);
-                AddMessage($"❌ Đã xảy ra lỗi khi kết nối với AI: {ex.Message}", isUser: false);
+                AddMessage("Chưa xử lý được câu hỏi. Vui lòng thử lại.", isUser: false);
             }
             finally
             {
                 // 10. Mở lại tương tác nhập liệu và cuộn xuống cuối
                 if (!IsDisposed && !Disposing) {
+                SetLoadingState(false);
                 SetInputState(isProcessing: false);
                 ScrollToBottom();
                 txtMessageInput.Focus();
@@ -393,7 +434,8 @@ namespace QuanLyGym.UI.Forms.Chat
             if (isLoading)
             {
                 _dotCount = 0;
-                lblLoading.Text = "🤖 AI đang suy nghĩ.";
+                _loadingText = "Đang xử lý";
+                lblLoading.Text = _loadingText + "…";
                 timerLoadingDots.Start();
             }
             else
@@ -406,7 +448,7 @@ namespace QuanLyGym.UI.Forms.Chat
         {
             _dotCount = (_dotCount + 1) % 4;
             string dots = new string('.', _dotCount + 1);
-            lblLoading.Text = $"🤖 AI đang suy nghĩ{dots}";
+            lblLoading.Text = _loadingText + dots;
         }
 
         /// <summary>
@@ -444,7 +486,8 @@ namespace QuanLyGym.UI.Forms.Chat
             {
                 _session.Clear();
 
-                pnlChatContainer.Controls.Clear();
+                DisplayMode();
+                foreach (var bubble in pnlChatContainer.Controls.Cast<Control>().ToArray()) bubble.Dispose();
                 _currentContentHeight = 12;
                 DisplayInitialGreeting();
                 txtMessageInput.Clear();
