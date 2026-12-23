@@ -82,6 +82,16 @@ namespace QuanLyGym.UI.Forms.Admin
             public bool IsVip => Tier.Contains("Kim Cương", StringComparison.OrdinalIgnoreCase) || Tier.Contains("Diamond", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static bool IsMembershipSuspended(string? status)
+        {
+            if (string.IsNullOrWhiteSpace(status)) return false;
+            string s = status.Trim();
+            return s.Equals("Suspended", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("Tạm khóa", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("Locked", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("Inactive", StringComparison.OrdinalIgnoreCase);
+        }
+
         private readonly List<MemberItem> _members = new();
 
         // UI Controls
@@ -231,7 +241,7 @@ namespace QuanLyGym.UI.Forms.Admin
                         PaidAmount = membership != null ? (membership.PriceAtPurchase > 0 ? membership.PriceAtPurchase : membership.Price) : 0,
                         TotalCheckIns = visit.Count,
                         LastCheckIn = visit.Last == default ? null : visit.Last,
-                        _isSuspended = membership != null && !string.Equals(membership.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                        _isSuspended = membership != null && IsMembershipSuspended(membership.Status)
                     });
                 }
             }

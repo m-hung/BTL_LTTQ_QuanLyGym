@@ -178,6 +178,14 @@ namespace QuanLyGym.DAL.Migrations
                 column: "LastLogin",
                 value: null);
 
+            migrationBuilder.AddColumn<string>(
+                name: "Supplier",
+                table: "Equipments",
+                type: "nvarchar(200)",
+                maxLength: 200,
+                nullable: false,
+                defaultValue: "");
+
             migrationBuilder.UpdateData(
                 table: "Equipments",
                 keyColumn: "EquipmentID",
