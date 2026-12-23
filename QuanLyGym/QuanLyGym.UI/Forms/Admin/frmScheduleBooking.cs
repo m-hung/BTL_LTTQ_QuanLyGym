@@ -205,7 +205,9 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = ItemBg,
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9.5F),
-                DropDownStyle = ComboBoxStyle.DropDownList,
+                DropDownStyle = ComboBoxStyle.DropDown,
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend,
+                AutoCompleteSource = AutoCompleteSource.ListItems,
                 FlatStyle = FlatStyle.Flat
             };
             foreach (var m in _members)
@@ -227,7 +229,9 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = ItemBg,
                 ForeColor = Cyan,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-                DropDownStyle = ComboBoxStyle.DropDownList,
+                DropDownStyle = ComboBoxStyle.DropDown,
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend,
+                AutoCompleteSource = AutoCompleteSource.ListItems,
                 FlatStyle = FlatStyle.Flat
             };
             foreach (var pt in _pts)
@@ -262,7 +266,9 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = ItemBg,
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9.5F),
-                DropDownStyle = ComboBoxStyle.DropDownList,
+                DropDownStyle = ComboBoxStyle.DropDown,
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend,
+                AutoCompleteSource = AutoCompleteSource.ListItems,
                 FlatStyle = FlatStyle.Flat
             };
             _cboTimeSlot.Items.AddRange(_presetSlots);
@@ -282,7 +288,9 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = ItemBg,
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9.5F),
-                DropDownStyle = ComboBoxStyle.DropDownList,
+                DropDownStyle = ComboBoxStyle.DropDown,
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend,
+                AutoCompleteSource = AutoCompleteSource.ListItems,
                 FlatStyle = FlatStyle.Flat
             };
             foreach (var r in _rooms)
@@ -299,7 +307,9 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = ItemBg,
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9.5F),
-                DropDownStyle = ComboBoxStyle.DropDownList,
+                DropDownStyle = ComboBoxStyle.DropDown,
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend,
+                AutoCompleteSource = AutoCompleteSource.ListItems,
                 FlatStyle = FlatStyle.Flat
             };
             _cboStatus.Items.AddRange(new object[]
@@ -310,6 +320,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 "Đã hủy"
             });
             _cboStatus.SelectedIndex = 0;
+            _cboStatus.Enabled = false;
             pnlBody.Controls.Add(_cboStatus);
             y += 48;
 
@@ -441,7 +452,13 @@ namespace QuanLyGym.UI.Forms.Admin
 
         private void BtnSave_Click(object? sender, EventArgs e)
         {
-            if (_cboMember.SelectedIndex < 0 || _members.Count == 0)
+            int memberIdx = _cboMember.SelectedIndex;
+            if (memberIdx < 0 && !string.IsNullOrWhiteSpace(_cboMember.Text))
+            {
+                string typed = _cboMember.Text.Trim();
+                memberIdx = _members.FindIndex(m => string.Equals(m.DisplayText, typed, StringComparison.OrdinalIgnoreCase));
+            }
+            if (memberIdx < 0 || _members.Count == 0)
             {
                 MessageBox.Show("Vui lòng chọn hội viên tham gia buổi tập.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -460,7 +477,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 return;
             }
 
-            var selectedMember = _members[_cboMember.SelectedIndex];
+            var selectedMember = _members[memberIdx];
             var selectedPT = _pts[_cboPT.SelectedIndex];
             var selectedRoom = _rooms.Count > 0 && _cboRoom.SelectedIndex >= 0 ? _rooms[_cboRoom.SelectedIndex] : null;
 

@@ -9,7 +9,7 @@ namespace QuanLyGym.BLL.Services
         public override string ToString() => Name;
     }
 
-    public sealed record QrCheckInVisit(string Name, string Code, string Package, DateTime Time, string Method);
+    public sealed record QrCheckInVisit(string Name, string Code, string Package, DateTime Time, string Method, string Status = "Approved");
 
     public enum QrCheckInStatus { Accepted, InvalidCode, InvalidAccount, InvalidBranch, InvalidMembership, WrongBranch, Duplicate, ExpiredMembership, NoMembership }
 
@@ -41,10 +41,10 @@ namespace QuanLyGym.BLL.Services
                 .Where(row => row.BranchID == branchId && row.CheckInTime >= today && row.CheckInTime < tomorrow &&
                     (row.Method == CameraMethod || row.Method == ManualMethod))
                 .OrderByDescending(row => row.CheckInTime).ThenByDescending(row => row.CheckInID)
-                .Select(row => new { row.Member!.FullName, row.Member.QrCardId, row.Note, row.CheckInTime, row.Method })
+                .Select(row => new { row.Member!.FullName, row.Member.QrCardId, row.Note, row.CheckInTime, row.Method, row.Status })
                 .ToListAsync();
             return rows.Select(row => new QrCheckInVisit(row.FullName, FormatCode(row.QrCardId), row.Note,
-                row.CheckInTime, row.Method!)).ToList();
+                row.CheckInTime, row.Method!, row.Status ?? "Approved")).ToList();
         }
 
         public async Task<QrCheckInResult> CheckInAsync(int adminId, int branchId, string input, bool fromCamera)
@@ -116,17 +116,44 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
                     .Select(item => new { item.EndDate, PackageName = item.Package!.PackageName })
                     .FirstOrDefaultAsync();
                 if (latest == null)
-                    return new(QrCheckInStatus.NoMembership, "Hội viên cần đăng ký gói tập trước khi vào.", Member: memberDetails);
+                {
+                    const string note = "Chưa có gói tập";
+                    db.CheckIns.Add(new CheckIn
+                    {
+                        MemberID = memberId,
+                        BranchID = branchId,
+                        CheckInTime = now,
+                        Status = "Rejected",
+                        Method = method,
+                        Note = note
+                    });
+                    await db.SaveChangesAsync();
+                    await transaction.CommitAsync();
+                    var rejectedVisit = new QrCheckInVisit(lookup.MemberName!, FormatCode(cardId), note, now, method, "Rejected");
+                    return new(QrCheckInStatus.NoMembership, "Hội viên cần đăng ký gói tập trước khi vào.", rejectedVisit, memberDetails);
+                }
 
                 memberDetails = memberDetails with { Package = latest.PackageName, EndDate = latest.EndDate };
-                return latest.EndDate < today
-                    ? new(QrCheckInStatus.ExpiredMembership, "Hướng dẫn hội viên gia hạn gói tập.", Member: memberDetails)
-                    : new(QrCheckInStatus.InvalidMembership, "Gói tập chưa bắt đầu hoặc hiện không hoạt động.", Member: memberDetails);
+                bool isExpired = latest.EndDate < today;
+                string invalidNote = isExpired ? $"{latest.PackageName} (Hết hạn)" : $"{latest.PackageName} (Không hợp lệ)";
+                db.CheckIns.Add(new CheckIn
+                {
+                    MemberID = memberId,
+                    BranchID = branchId,
+                    CheckInTime = now,
+                    Status = "Rejected",
+                    Method = method,
+                    Note = invalidNote
+                });
+                await db.SaveChangesAsync();
+                await transaction.CommitAsync();
+                var invalidVisit = new QrCheckInVisit(lookup.MemberName!, FormatCode(cardId), invalidNote, now, method, "Rejected");
+                return isExpired
+                    ? new(QrCheckInStatus.ExpiredMembership, "Hướng dẫn hội viên gia hạn gói tập.", invalidVisit, memberDetails)
+                    : new(QrCheckInStatus.InvalidMembership, "Gói tập chưa bắt đầu hoặc hiện không hoạt động.", invalidVisit, memberDetails);
             }
 
             memberDetails = memberDetails with { Package = membership.PackageName, EndDate = membership.EndDate };
-            if (!membership.AtBranch)
-                return new(QrCheckInStatus.WrongBranch, $"Gói tập không dùng tại {lookup.BranchName}.", Member: memberDetails);
             if (membership.Previous is DateTime recent)
                 return new(QrCheckInStatus.Duplicate, $"Đã vào cửa lúc {recent:HH:mm:ss}. Vui lòng đợi đủ 5 phút.", Member: memberDetails);
 

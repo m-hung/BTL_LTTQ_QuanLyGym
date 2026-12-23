@@ -378,6 +378,8 @@ namespace QuanLyGym.BLL.Services
                 }
             }
 
+            AutoCompleteOverdueSchedules(db);
+
             // Sắp xếp: Ngày mới nhất lên đầu, sau đó theo giờ bắt đầu
             var rawList = query
                 .OrderByDescending(s => s.TrainingDate)
@@ -410,6 +412,29 @@ namespace QuanLyGym.BLL.Services
             }
 
             return result;
+        }
+
+        private static void AutoCompleteOverdueSchedules(AppDbContext db)
+        {
+            var cutoff = DateTime.Now.AddHours(-24);
+            var candidates = db.Schedules
+                .Where(s => s.Status == "Đã duyệt" || s.Status == "Approved" || s.Status == "Scheduled" || s.Status == "Confirmed")
+                .ToList();
+
+            bool changed = false;
+            foreach (var s in candidates)
+            {
+                if (s.TrainingDate.Date + s.EndTime <= cutoff)
+                {
+                    s.Status = "Hoàn thành";
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                db.SaveChanges();
+            }
         }
 
         public static string NormalizeStatus(string? status)

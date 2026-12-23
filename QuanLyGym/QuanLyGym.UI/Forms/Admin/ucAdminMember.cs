@@ -78,8 +78,18 @@ namespace QuanLyGym.UI.Forms.Admin
 
             public bool IsNew => (DateTime.Today - RegisterDate.Date).TotalDays <= 30;
             public bool IsExpiring => !_isSuspended && DaysRemaining > 0 && DaysRemaining <= 15;
-            public bool IsExpired => !_isSuspended && DaysRemaining <= 0;
-            public bool IsVip => Tier == "Platinum" || Tier == "VIP Diamond";
+            public bool IsExpired => !_isSuspended && EndDate != DateTime.MinValue && DaysRemaining <= 0;
+            public bool IsVip => Tier.Contains("Kim Cương", StringComparison.OrdinalIgnoreCase) || Tier.Contains("Diamond", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsMembershipSuspended(string? status)
+        {
+            if (string.IsNullOrWhiteSpace(status)) return false;
+            string s = status.Trim();
+            return s.Equals("Suspended", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("Tạm khóa", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("Locked", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("Inactive", StringComparison.OrdinalIgnoreCase);
         }
 
         private readonly List<MemberItem> _members = new();
@@ -96,8 +106,8 @@ namespace QuanLyGym.UI.Forms.Admin
         private Button _btnQuickNew = null!;
         private Button _btnQuickExpiring = null!;
         private Button _btnQuickVip = null!;
-        private Button _btnQuickExpired = null!;
         private int _quickFilterMode = 0; // 0: All, 1: New, 2: Expiring, 3: VIP, 4: Expired
+        private HashSet<int> _activeDiamondMemberIds = new();
 
         // Toolbar
         private TextBox _txtSearch = null!;
@@ -154,6 +164,38 @@ namespace QuanLyGym.UI.Forms.Admin
                         .ThenByDescending(m => m.RegisterDate)
                         .ThenByDescending(m => m.EndDate)
                         .ToList();
+
+                    DateTime today = DateTime.Today;
+                    _activeDiamondMemberIds = memberships
+                        .Where(ms => ms.Package != null
+                            && (ms.Package.PackageName.Contains("Kim Cương", StringComparison.OrdinalIgnoreCase)
+                                || ms.Package.PackageName.Contains("Diamond", StringComparison.OrdinalIgnoreCase))
+                            && (string.Equals(ms.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(ms.Status, "Đang hoạt động", StringComparison.OrdinalIgnoreCase))
+                            && ms.EndDate >= today)
+                        .Select(ms => ms.MemberID)
+                        .ToHashSet();
+
+                    var realTiers = db.Packages.AsNoTracking()
+                        .Where(p => p.Status)
+                        .OrderBy(p => p.PackageID)
+                        .Select(p => p.PackageName)
+                        .Distinct()
+                        .ToList();
+                    if (_ddTier != null && realTiers.Count > 0)
+                    {
+                        _ddTier.SetItems(new[] { "Tất cả hạng thẻ" }.Concat(realTiers));
+                    }
+
+                    var realBranches = db.Branches.AsNoTracking()
+                        .OrderBy(b => b.BranchID)
+                        .Select(b => b.BranchName)
+                        .Distinct()
+                        .ToList();
+                    if (_ddBranch != null && realBranches.Count > 0)
+                    {
+                        _ddBranch.SetItems(new[] { "Tất cả chi nhánh" }.Concat(realBranches));
+                    }
                 }
                 catch (Exception membershipEx)
                 {
@@ -177,16 +219,13 @@ namespace QuanLyGym.UI.Forms.Admin
                     var membership = memberships.FirstOrDefault(m => m.MemberID == member.MemberID);
                     var branch = membership?.Branch ?? member.Branch;
                     var packageName = membership?.Package?.PackageName ?? "Chưa đăng ký gói";
-                    var tier = packageName.IndexOf("platinum", StringComparison.OrdinalIgnoreCase) >= 0 ? "Platinum"
-                        : packageName.IndexOf("diamond", StringComparison.OrdinalIgnoreCase) >= 0 ? "VIP Diamond"
-                        : packageName.IndexOf("gold", StringComparison.OrdinalIgnoreCase) >= 0 ? "Gold"
-                        : packageName.IndexOf("silver", StringComparison.OrdinalIgnoreCase) >= 0 ? "Silver" : "Classic";
+                    var tier = membership?.Package?.PackageName ?? "Chưa có gói";
                     checkIns.TryGetValue(member.MemberID, out var visit);
 
                     _members.Add(new MemberItem
                     {
                         Id = member.MemberID,
-                        Code = $"HV-{member.MemberID:D3}",
+                        Code = !string.IsNullOrWhiteSpace(member.MemberCode) ? member.MemberCode : $"HV{member.MemberID:D5}",
                         FullName = member.FullName,
                         Gender = member.Gender,
                         DateOfBirth = member.DateOfBirth,
@@ -202,7 +241,7 @@ namespace QuanLyGym.UI.Forms.Admin
                         PaidAmount = membership != null ? (membership.PriceAtPurchase > 0 ? membership.PriceAtPurchase : membership.Price) : 0,
                         TotalCheckIns = visit.Count,
                         LastCheckIn = visit.Last == default ? null : visit.Last,
-                        _isSuspended = membership != null && !string.Equals(membership.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                        _isSuspended = membership != null && IsMembershipSuspended(membership.Status)
                     });
                 }
             }
@@ -660,24 +699,6 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = Color.Transparent
             };
 
-            var btnPricing = new Button
-            {
-                Text = "⭐  Bảng giá & Hạng thẻ",
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                ForeColor = Gold,
-                BackColor = Color.FromArgb(38, 35, 20),
-                Size = new Size(180, 36),
-                Margin = new Padding(0, 3, 10, 0),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand
-            };
-            btnPricing.FlatAppearance.BorderColor = Gold;
-            btnPricing.Click += (s, e) =>
-            {
-                using var dlg = new frmMembershipPricing();
-                dlg.ShowDialog(this);
-            };
-
             var btnAddMember = new Button
             {
                 Text = "➕  Đăng ký hội viên mới",
@@ -685,33 +706,14 @@ namespace QuanLyGym.UI.Forms.Admin
                 ForeColor = Color.White,
                 BackColor = Orange,
                 Size = new Size(190, 36),
-                Margin = new Padding(0, 3, 10, 0),
+                Margin = new Padding(0, 3, 0, 0),
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand
             };
             btnAddMember.FlatAppearance.BorderSize = 0;
             btnAddMember.Click += BtnAddMember_Click;
 
-            var btnExport = new Button
-            {
-                Text = "📥  Xuất báo cáo",
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                ForeColor = TextColor,
-                BackColor = Color.FromArgb(39, 39, 42),
-                Size = new Size(130, 36),
-                Margin = new Padding(0, 3, 0, 0),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand
-            };
-            btnExport.FlatAppearance.BorderColor = Color.FromArgb(63, 63, 70);
-            btnExport.Click += (s, e) =>
-            {
-                MessageBox.Show($"Đã xuất danh sách {_members.Count} hội viên ra báo cáo Excel thành công!", "Xuất báo cáo", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            };
-
-            flpActions.Controls.Add(btnPricing);
             flpActions.Controls.Add(btnAddMember);
-            flpActions.Controls.Add(btnExport);
 
             pnl.Controls.Add(lblTitle);
             pnl.Controls.Add(lblSubtitle);
@@ -744,10 +746,10 @@ namespace QuanLyGym.UI.Forms.Admin
             for (int i = 0; i < 5; i++) tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
 
             tbl.Controls.Add(CreateKpiCard("👥  TỔNG HỘI VIÊN", out _lblKpiTotalVal, Blue), 0, 0);
-            tbl.Controls.Add(CreateKpiCard("🟢  ĐANG HOẠT ĐỘNG", out _lblKpiActiveVal, Green), 1, 0);
+            tbl.Controls.Add(CreateKpiCard("🟢  GÓI CÒN HẠN", out _lblKpiActiveVal, Green), 1, 0);
             tbl.Controls.Add(CreateKpiCard("⏳  SẮP HẾT HẠN (≤ 15 NGÀY)", out _lblKpiExpiringVal, Orange), 2, 0);
             tbl.Controls.Add(CreateKpiCard("🆕  HỘI VIÊN MỚI (30 NGÀY)", out _lblKpiNewVal, Cyan), 3, 0);
-            tbl.Controls.Add(CreateKpiCard("💎  VIP & DIAMOND", out _lblKpiVipVal, Purple), 4, 0);
+            tbl.Controls.Add(CreateKpiCard("💎  KIM CƯƠNG", out _lblKpiVipVal, Purple), 4, 0);
 
             pnlWrapper.Controls.Add(tbl);
             return pnlWrapper;
@@ -818,20 +820,17 @@ namespace QuanLyGym.UI.Forms.Admin
             _btnQuickAll = CreateQuickTabBtn("📋  Tất cả hội viên", 0, Orange);
             _btnQuickNew = CreateQuickTabBtn("🆕  Hội viên mới", 1, Cyan);
             _btnQuickExpiring = CreateQuickTabBtn("⏳  Sắp hết hạn thẻ", 2, Orange);
-            _btnQuickVip = CreateQuickTabBtn("💎  Hội viên VIP", 3, Purple);
-            _btnQuickExpired = CreateQuickTabBtn("⛔  Đã hết hạn / Bảo lưu", 4, Red);
+            _btnQuickVip = CreateQuickTabBtn("💎  Hội viên Kim Cương", 3, Purple);
 
             _btnQuickAll.Click += (s, e) => SetQuickFilter(0);
             _btnQuickNew.Click += (s, e) => SetQuickFilter(1);
             _btnQuickExpiring.Click += (s, e) => SetQuickFilter(2);
             _btnQuickVip.Click += (s, e) => SetQuickFilter(3);
-            _btnQuickExpired.Click += (s, e) => SetQuickFilter(4);
 
             flp.Controls.Add(_btnQuickAll);
             flp.Controls.Add(_btnQuickNew);
             flp.Controls.Add(_btnQuickExpiring);
             flp.Controls.Add(_btnQuickVip);
-            flp.Controls.Add(_btnQuickExpired);
 
             pnl.Controls.Add(flp);
             return pnl;
@@ -867,7 +866,6 @@ namespace QuanLyGym.UI.Forms.Admin
             UpdateQuickBtnState(_btnQuickNew, 1, Cyan);
             UpdateQuickBtnState(_btnQuickExpiring, 2, Orange);
             UpdateQuickBtnState(_btnQuickVip, 3, Purple);
-            UpdateQuickBtnState(_btnQuickExpired, 4, Red);
 
             RefreshDataGrid();
         }
@@ -1073,10 +1071,6 @@ namespace QuanLyGym.UI.Forms.Admin
             dgv.Columns["Duration"]!.MinimumWidth = 170;
             dgv.Columns["Duration"]!.FillWeight = 14;
 
-            dgv.Columns.Add("PT", "HLV kèm");
-            dgv.Columns["PT"]!.MinimumWidth = 115;
-            dgv.Columns["PT"]!.FillWeight = 9;
-
             dgv.Columns.Add("Status", "Trạng thái");
             dgv.Columns["Status"]!.MinimumWidth = 105;
             dgv.Columns["Status"]!.FillWeight = 8;
@@ -1093,19 +1087,6 @@ namespace QuanLyGym.UI.Forms.Admin
                 FlatStyle = FlatStyle.Flat
             };
             dgv.Columns.Add(colView);
-
-            // Nút Thao tác 2: Nâng cấp / Gia hạn
-            var colUpgrade = new DataGridViewButtonColumn
-            {
-                Name = "ColUpgrade",
-                HeaderText = "Hạng thẻ",
-                Text = "⚡ Nâng cấp",
-                UseColumnTextForButtonValue = true,
-                MinimumWidth = 85,
-                FillWeight = 7,
-                FlatStyle = FlatStyle.Flat
-            };
-            dgv.Columns.Add(colUpgrade);
 
             // Nút Thao tác 3: Xóa
             var colDelete = new DataGridViewButtonColumn
@@ -1130,10 +1111,6 @@ namespace QuanLyGym.UI.Forms.Admin
                 if (e.ColumnIndex == dgv.Columns["ColView"]!.Index)
                 {
                     OpenMemberDetail(member);
-                }
-                else if (e.ColumnIndex == dgv.Columns["ColUpgrade"]!.Index)
-                {
-                    OpenMemberUpgrade(member);
                 }
                 else if (e.ColumnIndex == dgv.Columns["ColDelete"]!.Index)
                 {
@@ -1185,7 +1162,7 @@ namespace QuanLyGym.UI.Forms.Admin
             // 1. Quick Filter Tabs
             if (_quickFilterMode == 1) query = query.Where(m => m.IsNew);
             else if (_quickFilterMode == 2) query = query.Where(m => m.IsExpiring);
-            else if (_quickFilterMode == 3) query = query.Where(m => m.IsVip);
+            else if (_quickFilterMode == 3) query = query.Where(m => _activeDiamondMemberIds.Contains(m.Id));
             else if (_quickFilterMode == 4) query = query.Where(m => m.IsExpired || m._isSuspended);
 
             // 2. Search Text
@@ -1238,8 +1215,16 @@ namespace QuanLyGym.UI.Forms.Admin
                 int age = DateTime.Today.Year - m.DateOfBirth.Year;
                 string genderAge = $"{m.Gender} ({age}t)";
 
-                string remainText = m.DaysRemaining > 0 ? $" (Còn {m.DaysRemaining} ngày)" : " (Hết hạn)";
-                string durStr = $"{m.EndDate:dd/MM/yyyy}{remainText}";
+                string durStr;
+                if (m.EndDate == DateTime.MinValue)
+                {
+                    durStr = "Chưa có gói";
+                }
+                else
+                {
+                    string remainText = m.DaysRemaining > 0 ? $" (Còn {m.DaysRemaining} ngày)" : " (Hết hạn)";
+                    durStr = $"{m.EndDate:dd/MM/yyyy}{remainText}";
+                }
 
                 int rIdx = _grid.Rows.Add(
                     m.Code,
@@ -1250,7 +1235,6 @@ namespace QuanLyGym.UI.Forms.Admin
                     m.Tier,
                     m.RegisterDate.ToString("dd/MM/yyyy"),
                     durStr,
-                    m.AssignedPt,
                     m.StatusText
                 );
 
@@ -1258,17 +1242,19 @@ namespace QuanLyGym.UI.Forms.Admin
                 row.Tag = m;
 
                 // Color coding for Tier
-                if (m.Tier == "VIP Diamond") row.Cells["Tier"].Style.ForeColor = Orange;
-                else if (m.Tier == "Platinum") row.Cells["Tier"].Style.ForeColor = Purple;
-                else if (m.Tier == "Gold") row.Cells["Tier"].Style.ForeColor = Gold;
-                else if (m.Tier == "Silver") row.Cells["Tier"].Style.ForeColor = Cyan;
+                if (m.Tier == "Chưa có gói") row.Cells["Tier"].Style.ForeColor = MutedColor;
+                else if (m.Tier.Contains("Kim Cương", StringComparison.OrdinalIgnoreCase) || m.Tier.Contains("Diamond", StringComparison.OrdinalIgnoreCase)) row.Cells["Tier"].Style.ForeColor = Orange;
+                else if (m.Tier.Contains("Platinum", StringComparison.OrdinalIgnoreCase)) row.Cells["Tier"].Style.ForeColor = Purple;
+                else if (m.Tier.Contains("Vàng", StringComparison.OrdinalIgnoreCase) || m.Tier.Contains("Gold", StringComparison.OrdinalIgnoreCase)) row.Cells["Tier"].Style.ForeColor = Gold;
+                else if (m.Tier.Contains("Bạc", StringComparison.OrdinalIgnoreCase) || m.Tier.Contains("Silver", StringComparison.OrdinalIgnoreCase)) row.Cells["Tier"].Style.ForeColor = Cyan;
                 else row.Cells["Tier"].Style.ForeColor = Blue;
 
                 // Ngày đăng ký
                 row.Cells["RegisterDate"].Style.ForeColor = MutedColor;
 
                 // Color coding for Duration / Remaining days
-                if (m.DaysRemaining <= 0) row.Cells["Duration"].Style.ForeColor = Red;
+                if (m.EndDate == DateTime.MinValue) row.Cells["Duration"].Style.ForeColor = MutedColor;
+                else if (m.DaysRemaining <= 0) row.Cells["Duration"].Style.ForeColor = Red;
                 else if (m.DaysRemaining <= 15) row.Cells["Duration"].Style.ForeColor = Orange;
                 else row.Cells["Duration"].Style.ForeColor = Green;
 
@@ -1286,21 +1272,19 @@ namespace QuanLyGym.UI.Forms.Admin
             int active = _members.Count(m => !m._isSuspended && m.DaysRemaining > 0);
             int expiring = _members.Count(m => m.IsExpiring);
             int newCount = _members.Count(m => m.IsNew);
-            int vip = _members.Count(m => m.IsVip);
+            int vip = _activeDiamondMemberIds.Count;
 
             _lblKpiTotalVal.Text = $"{total} người";
-            _lblKpiActiveVal.Text = $"{active} đang tập";
+            _lblKpiActiveVal.Text = $"{active} gói";
             _lblKpiExpiringVal.Text = $"{expiring} cần nhắc";
             _lblKpiNewVal.Text = $"+{newCount} người mới";
-            _lblKpiVipVal.Text = $"{vip} VIP";
+            _lblKpiVipVal.Text = $"{vip} hội viên";
 
             // Cập nhật text trên các nút tab nhanh
-            int expiredCount = _members.Count(m => m.IsExpired || m._isSuspended);
             _btnQuickAll.Text = $"📋  Tất cả hội viên ({total})";
             _btnQuickNew.Text = $"🆕  Hội viên mới ({newCount})";
             _btnQuickExpiring.Text = $"⏳  Sắp hết hạn ({expiring})";
-            _btnQuickVip.Text = $"💎  Hội viên VIP ({vip})";
-            _btnQuickExpired.Text = $"⛔  Hết hạn / Khóa ({expiredCount})";
+            _btnQuickVip.Text = $"💎  Hội viên Kim Cương ({vip})";
         }
 
         // =====================================================================
@@ -1357,7 +1341,7 @@ namespace QuanLyGym.UI.Forms.Admin
                     db.Members.Add(member);
                     db.SaveChanges();
                     item.Id = member.MemberID;
-                    item.Code = $"HV-{member.MemberID:D3}";
+                    item.Code = !string.IsNullOrWhiteSpace(member.MemberCode) ? member.MemberCode : $"HV{member.MemberID:D5}";
                     var package = db.Packages.FirstOrDefault(p => p.Status && p.PackageName.Contains(item.Tier)) ?? db.Packages.FirstOrDefault(p => p.Status);
                     if (package != null)
                     {

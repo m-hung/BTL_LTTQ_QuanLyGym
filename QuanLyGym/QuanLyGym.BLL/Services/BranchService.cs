@@ -338,6 +338,9 @@ namespace QuanLyGym.BLL.Services
                     .Include(m => m.Member)
                     .Include(m => m.Package)
                     .Where(m => m.BranchID == branchId)
+                    .ToList()
+                    .GroupBy(m => m.MemberID)
+                    .Select(g => g.OrderByDescending(m => m.Status == "Active").ThenByDescending(m => m.EndDate).First())
                     .ToList();
 
                 var list = new List<BranchMemberItem>();

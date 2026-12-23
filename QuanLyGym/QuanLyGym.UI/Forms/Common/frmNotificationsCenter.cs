@@ -5,11 +5,13 @@ using System.Linq;
 using System.Windows.Forms;
 using QuanLyGym.BLL.Services;
 using QuanLyGym.BLL.Services.PT;
+using QuanLyGym.UI.Utils;
 
 namespace QuanLyGym.UI.Forms.Common
 {
     /// <summary>
     /// Hộp thoại thông báo dùng chung cho PT (gộp yêu cầu đặt lịch chờ duyệt + bảng Notifications) và Admin.
+    /// Thiết kế đồng bộ với giao diện thông báo của Member.
     /// </summary>
     public class frmNotificationsCenter : Form
     {
@@ -19,9 +21,36 @@ namespace QuanLyGym.UI.Forms.Common
         private readonly int _ptId;
         private readonly Action? _onChanged;
         private readonly Action? _onOpenPendingBookings;
+        private readonly Func<NotificationViewItem, bool>? _onNavigate;
 
+        private List<NotificationViewItem> _allNotifications = new();
+        private bool _onlyUnread = false;
+        private string _selectedType = "All";
+
+        private Label _lblUnreadBadge = null!;
+        private Button _btnFilterAll = null!;
+        private Button _btnFilterUnread = null!;
+        private ComboBox _cboTypeFilter = null!;
+        private Button _btnMarkAllRead = null!;
+        private Button _btnDeleteRead = null!;
+        private Panel _pnlScrollContainer = null!;
         private FlowLayoutPanel _pnlList = null!;
-        private Label _lblUnread = null!;
+
+        private bool IsPtDark => _role == "PT";
+        private bool IsAdminDark => _role == "Admin";
+        private bool IsDark => IsPtDark || IsAdminDark;
+
+        private Color BgForm => IsPtDark ? Color.FromArgb(15, 23, 42) : (IsAdminDark ? Color.FromArgb(9, 9, 11) : UITheme.Background);
+        private Color BgHeader => IsPtDark ? Color.FromArgb(24, 28, 40) : (IsAdminDark ? Color.FromArgb(24, 24, 27) : Color.White);
+        private Color BgCardRead => IsPtDark ? Color.FromArgb(30, 36, 54) : (IsAdminDark ? Color.FromArgb(24, 24, 27) : Color.White);
+        private Color BgCardUnread => IsPtDark ? Color.FromArgb(35, 48, 72) : (IsAdminDark ? Color.FromArgb(39, 30, 22) : Color.FromArgb(239, 246, 255));
+        private Color BorderCardRead => IsPtDark ? Color.FromArgb(55, 68, 96) : (IsAdminDark ? Color.FromArgb(39, 39, 42) : UITheme.Border);
+        private Color BorderCardUnread => IsPtDark ? Color.FromArgb(163, 230, 53) : (IsAdminDark ? Color.FromArgb(249, 115, 22) : Color.FromArgb(147, 197, 253));
+        private Color TextMain => IsDark ? Color.White : UITheme.TextDark;
+        private Color TextSub => IsPtDark ? Color.FromArgb(148, 163, 184) : (IsAdminDark ? Color.FromArgb(161, 161, 170) : UITheme.TextRegular);
+        private Color AccentColor => IsPtDark ? Color.FromArgb(163, 230, 53) : (IsAdminDark ? Color.FromArgb(249, 115, 22) : UITheme.Primary);
+        private Color AccentText => IsPtDark ? Color.FromArgb(15, 23, 42) : Color.White;
+        private Color InactiveFilterBg => IsPtDark ? Color.FromArgb(36, 44, 62) : (IsAdminDark ? Color.FromArgb(39, 39, 42) : Color.FromArgb(241, 245, 249));
 
         public frmNotificationsCenter(
             int accountId,
@@ -29,7 +58,8 @@ namespace QuanLyGym.UI.Forms.Common
             int? branchId = null,
             int ptId = 0,
             Action? onChanged = null,
-            Action? onOpenPendingBookings = null)
+            Action? onOpenPendingBookings = null,
+            Func<NotificationViewItem, bool>? onNavigate = null)
         {
             _accountId = accountId;
             _role = role;
@@ -37,6 +67,7 @@ namespace QuanLyGym.UI.Forms.Common
             _ptId = ptId;
             _onChanged = onChanged;
             _onOpenPendingBookings = onOpenPendingBookings;
+            _onNavigate = onNavigate;
 
             InitializeUI();
             LoadItems();
@@ -49,51 +80,77 @@ namespace QuanLyGym.UI.Forms.Common
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(640, 560);
-            BackColor = Color.FromArgb(248, 250, 252);
-            Font = new Font("Segoe UI", 9.5f);
+            BackColor = BgForm;
+            Font = UITheme.FontRegular;
 
-            var pnlTop = new Panel
+            float scale = Math.Max(1.0f, (float)DeviceDpi / 96f);
+            ClientSize = new Size((int)Math.Round(640f * scale), (int)Math.Round(600f * scale));
+
+            // 1. Header
+            var pnlHeader = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 64,
-                BackColor = Color.White,
-                Padding = new Padding(16, 12, 16, 12)
+                Height = (int)Math.Round(102f * scale),
+                BackColor = BgHeader,
+                Padding = new Padding((int)(20 * scale), (int)(14 * scale), (int)(20 * scale), (int)(10 * scale))
+            };
+
+            var pnlTopRow = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = (int)Math.Round(34f * scale)
+            };
+
+            var pnlTitleWrap = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                BackColor = Color.Transparent
             };
 
             var lblTitle = new Label
             {
-                Text = _role == "PT" ? "TRUNG TÂM THÔNG BÁO PT" : "THÔNG BÁO QUẢN TRỊ",
-                Font = new Font("Segoe UI", 12f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(15, 23, 42),
+                Text = _role == "PT" ? "THÔNG BÁO CỦA PT" : "THÔNG BÁO QUẢN TRỊ",
+                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
+                ForeColor = TextMain,
                 AutoSize = true,
-                Location = new Point(16, 18)
+                Margin = new Padding(0, (int)(2 * scale), (int)(10 * scale), 0),
+                UseMnemonic = false
             };
 
-            _lblUnread = new Label
+            _lblUnreadBadge = new Label
             {
                 Text = "0 chưa đọc",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+                Font = UITheme.FontSmallBold,
                 ForeColor = Color.FromArgb(180, 83, 9),
-                BackColor = Color.FromArgb(254, 243, 199),
+                BackColor = UITheme.WarningLight,
                 AutoSize = true,
-                Padding = new Padding(8, 3, 8, 3),
-                Location = new Point(250, 20)
+                Padding = new Padding((int)(8 * scale), (int)(3 * scale), (int)(8 * scale), (int)(3 * scale)),
+                Margin = new Padding(0, (int)(3 * scale), 0, 0),
+                UseMnemonic = false
             };
 
-            var btnMarkAll = new Button
+            pnlTitleWrap.Controls.Add(lblTitle);
+            pnlTitleWrap.Controls.Add(_lblUnreadBadge);
+
+            _btnMarkAllRead = new Button
             {
                 Text = "Đánh dấu tất cả đã đọc",
+                Font = UITheme.FontSmallBold,
                 Dock = DockStyle.Right,
-                Width = 170,
+                AutoSize = true,
+                Height = (int)Math.Round(30f * scale),
+                Padding = new Padding((int)(10 * scale), 0, (int)(10 * scale), 0),
+                BackColor = AccentColor,
+                ForeColor = AccentText,
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(224, 242, 254),
-                ForeColor = Color.FromArgb(3, 105, 161),
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand
+                Cursor = Cursors.Hand,
+                UseMnemonic = false
             };
-            btnMarkAll.FlatAppearance.BorderSize = 0;
-            btnMarkAll.Click += (s, e) =>
+            _btnMarkAllRead.FlatAppearance.BorderSize = 0;
+            _btnMarkAllRead.Click += (s, e) =>
             {
                 int changed = NotificationService.Instance.MarkAllAsRead(_accountId, _role, _branchId);
                 if (changed > 0)
@@ -103,27 +160,235 @@ namespace QuanLyGym.UI.Forms.Common
                 }
             };
 
-            pnlTop.Controls.Add(btnMarkAll);
-            pnlTop.Controls.Add(_lblUnread);
-            pnlTop.Controls.Add(lblTitle);
+            pnlTopRow.Controls.Add(pnlTitleWrap);
+            pnlTopRow.Controls.Add(_btnMarkAllRead);
 
-            _pnlList = new FlowLayoutPanel
+            // Filter Bar Row
+            var pnlFilters = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                Height = (int)Math.Round(36f * scale),
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                Padding = new Padding(0, (int)(6 * scale), 0, 0),
+                BackColor = Color.Transparent
+            };
+
+            _btnFilterAll = CreateFilterButton("Tất cả", true, scale);
+            _btnFilterUnread = CreateFilterButton("Chưa đọc", false, scale);
+
+            _btnFilterAll.Click += (s, e) => SetFilter(false);
+            _btnFilterUnread.Click += (s, e) => SetFilter(true);
+
+            _cboTypeFilter = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = UITheme.FontSmall,
+                Width = (int)Math.Round(130f * scale),
+                BackColor = InactiveFilterBg,
+                ForeColor = TextMain,
+                FlatStyle = FlatStyle.Flat,
+                Margin = new Padding((int)(4 * scale), (int)(2 * scale), 0, 0)
+            };
+            _cboTypeFilter.Items.AddRange(new object[]
+            {
+                "Tất cả loại",
+                "Hệ thống",
+                "Nhắc nhở",
+                "Khuyến mãi",
+                "Bảo trì"
+            });
+            _cboTypeFilter.SelectedIndex = 0;
+            _cboTypeFilter.SelectedIndexChanged += (s, e) =>
+            {
+                _selectedType = _cboTypeFilter.SelectedIndex switch
+                {
+                    1 => "System",
+                    2 => "Reminder",
+                    3 => "Promotion",
+                    4 => "Maintenance",
+                    _ => "All"
+                };
+                RenderCards();
+            };
+
+            var lblHint = new Label
+            {
+                Text = "Bấm vào thông báo chưa đọc để đánh dấu đã xem",
+                Font = UITheme.FontSmall,
+                ForeColor = TextSub,
+                AutoSize = true,
+                Margin = new Padding((int)(10 * scale), (int)(6 * scale), 0, 0),
+                UseMnemonic = false
+            };
+
+            pnlFilters.Controls.Add(_btnFilterAll);
+            pnlFilters.Controls.Add(_btnFilterUnread);
+            pnlFilters.Controls.Add(_cboTypeFilter);
+            pnlFilters.Controls.Add(lblHint);
+
+            var headerBorder = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 1,
+                BackColor = BorderCardRead
+            };
+
+            pnlHeader.Controls.Add(pnlFilters);
+            pnlHeader.Controls.Add(pnlTopRow);
+            pnlHeader.Controls.Add(headerBorder);
+
+            // 2. Footer
+            var pnlFooter = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = (int)Math.Round(52f * scale),
+                BackColor = BgHeader,
+                Padding = new Padding((int)(20 * scale), (int)(9 * scale), (int)(20 * scale), (int)(9 * scale))
+            };
+
+            var footerBorder = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 1,
+                BackColor = BorderCardRead
+            };
+
+            var btnClose = new Button
+            {
+                Text = "Đóng",
+                Font = UITheme.FontBold,
+                Dock = DockStyle.Right,
+                Width = (int)Math.Round(96f * scale),
+                BackColor = AccentColor,
+                ForeColor = AccentText,
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                DialogResult = DialogResult.OK,
+                UseMnemonic = false
+            };
+            btnClose.FlatAppearance.BorderSize = 0;
+
+            _btnDeleteRead = new Button
+            {
+                Text = "Xóa đã đọc",
+                Font = UITheme.FontSmallBold,
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                Padding = new Padding((int)(12 * scale), 0, (int)(12 * scale), 0),
+                BackColor = InactiveFilterBg,
+                ForeColor = TextSub,
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                UseMnemonic = false
+            };
+            _btnDeleteRead.FlatAppearance.BorderSize = 0;
+            _btnDeleteRead.Click += (s, e) =>
+            {
+                int deleted = NotificationService.Instance.DeleteReadNotifications(_accountId);
+                if (deleted > 0)
+                {
+                    LoadItems();
+                    _onChanged?.Invoke();
+                }
+                else
+                {
+                    MessageBox.Show("Không có thông báo đã đọc nào để xóa.", "Thông báo",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            };
+
+            pnlFooter.Controls.Add(_btnDeleteRead);
+            pnlFooter.Controls.Add(btnClose);
+            pnlFooter.Controls.Add(footerBorder);
+            CancelButton = btnClose;
+
+            // 3. Scrollable List Body
+            _pnlScrollContainer = new Panel
             {
                 Dock = DockStyle.Fill,
                 AutoScroll = true,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                Padding = new Padding(16, 12, 16, 12)
+                BackColor = BgForm,
+                Padding = new Padding((int)(16 * scale), (int)(12 * scale), (int)(16 * scale), (int)(12 * scale))
             };
 
-            Controls.Add(_pnlList);
-            Controls.Add(pnlTop);
+            _pnlList = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                BackColor = Color.Transparent,
+                Padding = new Padding(0)
+            };
+
+            _pnlScrollContainer.Controls.Add(_pnlList);
+
+            Controls.Add(_pnlScrollContainer);
+            Controls.Add(pnlFooter);
+            Controls.Add(pnlHeader);
+        }
+
+        private Button CreateFilterButton(string text, bool active, float scale)
+        {
+            var btn = new Button
+            {
+                Text = text,
+                Font = UITheme.FontSmallBold,
+                AutoSize = true,
+                Height = (int)Math.Round(28f * scale),
+                Padding = new Padding((int)(12 * scale), 0, (int)(12 * scale), 0),
+                Margin = new Padding(0, 0, (int)(6 * scale), 0),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                BackColor = active ? AccentColor : InactiveFilterBg,
+                ForeColor = active ? AccentText : TextSub,
+                UseMnemonic = false
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            return btn;
+        }
+
+        private void SetFilter(bool onlyUnread)
+        {
+            _onlyUnread = onlyUnread;
+            _btnFilterAll.BackColor = !onlyUnread ? AccentColor : InactiveFilterBg;
+            _btnFilterAll.ForeColor = !onlyUnread ? AccentText : TextSub;
+            _btnFilterUnread.BackColor = onlyUnread ? AccentColor : InactiveFilterBg;
+            _btnFilterUnread.ForeColor = onlyUnread ? AccentText : TextSub;
+            RenderCards();
         }
 
         private void LoadItems()
         {
+            _allNotifications = NotificationService.Instance.GetNotifications(_accountId, _role, _branchId);
+            int unreadCount = _allNotifications.Count(n => !n.IsRead);
+
+            _lblUnreadBadge.Text = unreadCount > 0 ? $"{unreadCount} chưa đọc" : "Đã đọc hết";
+            _lblUnreadBadge.BackColor = unreadCount > 0 ? UITheme.WarningLight : UITheme.SuccessLight;
+            _lblUnreadBadge.ForeColor = unreadCount > 0 ? Color.FromArgb(180, 83, 9) : UITheme.Success;
+
+            _btnMarkAllRead.Enabled = unreadCount > 0;
+            _btnMarkAllRead.BackColor = unreadCount > 0 ? AccentColor : InactiveFilterBg;
+            _btnMarkAllRead.ForeColor = unreadCount > 0 ? AccentText : TextSub;
+
+            RenderCards();
+        }
+
+        private void RenderCards()
+        {
+            float scale = Math.Max(1.0f, (float)DeviceDpi / 96f);
+            IEnumerable<NotificationViewItem> query = _allNotifications;
+            if (_onlyUnread)
+                query = query.Where(n => !n.IsRead);
+            if (_selectedType != "All")
+                query = query.Where(n => string.Equals(n.NotificationType, _selectedType, StringComparison.OrdinalIgnoreCase));
+            var items = query.ToList();
+
+            _pnlList.SuspendLayout();
             _pnlList.Controls.Clear();
-            int cardWidth = ClientSize.Width - 52;
+
+            int cardWidth = ClientSize.Width - (int)Math.Round(32f * scale) - SystemInformation.VerticalScrollBarWidth - 4;
 
             // Nếu là PT: hiển thị mục Yêu cầu đặt lịch chờ duyệt ở đầu danh sách
             if (_role == "PT" && _ptId > 0)
@@ -131,13 +396,14 @@ namespace QuanLyGym.UI.Forms.Common
                 var pending = new PTBookingApprovalService().GetPendingRequests(_ptId);
                 if (pending.Count > 0)
                 {
-                    var card = new Panel
+                    var pendingCard = new RoundedPanel
                     {
                         Width = cardWidth,
-                        Height = 76,
+                        Height = (int)Math.Round(74f * scale),
+                        CornerRadius = 10,
                         BackColor = Color.FromArgb(254, 249, 195),
-                        Margin = new Padding(0, 0, 0, 10),
-                        Padding = new Padding(12),
+                        BorderColor = Color.FromArgb(253, 224, 71),
+                        Margin = new Padding(0, 0, 0, (int)(10 * scale)),
                         Cursor = Cursors.Hand
                     };
 
@@ -147,15 +413,17 @@ namespace QuanLyGym.UI.Forms.Common
                         Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                         ForeColor = Color.FromArgb(146, 64, 14),
                         AutoSize = true,
-                        Location = new Point(12, 10)
+                        Location = new Point((int)(14 * scale), (int)(12 * scale)),
+                        UseMnemonic = false
                     };
                     var lblSub = new Label
                     {
                         Text = "Nhấn vào đây để mở danh sách duyệt lịch hẹn tập luyện.",
-                        Font = new Font("Segoe UI", 9f),
+                        Font = UITheme.FontSmall,
                         ForeColor = Color.FromArgb(120, 53, 15),
                         AutoSize = true,
-                        Location = new Point(12, 38)
+                        Location = new Point((int)(14 * scale), (int)(40 * scale)),
+                        UseMnemonic = false
                     };
 
                     void openPending(object? s, EventArgs e)
@@ -163,73 +431,97 @@ namespace QuanLyGym.UI.Forms.Common
                         Close();
                         _onOpenPendingBookings?.Invoke();
                     }
-                    card.Click += openPending;
+                    pendingCard.Click += openPending;
                     lblH.Click += openPending;
                     lblSub.Click += openPending;
 
-                    card.Controls.Add(lblH);
-                    card.Controls.Add(lblSub);
-                    _pnlList.Controls.Add(card);
+                    pendingCard.Controls.Add(lblH);
+                    pendingCard.Controls.Add(lblSub);
+                    _pnlList.Controls.Add(pendingCard);
                 }
             }
 
-            var items = NotificationService.Instance.GetNotifications(_accountId, _role, _branchId);
-            int unreadCount = items.Count(i => !i.IsRead);
-            _lblUnread.Text = $"{unreadCount} chưa đọc";
-
             if (items.Count == 0 && _pnlList.Controls.Count == 0)
             {
-                _pnlList.Controls.Add(new Label
+                var emptyCard = new RoundedPanel
                 {
-                    Text = "Hiện chưa có thông báo nào.",
-                    Font = new Font("Segoe UI", 10f, FontStyle.Italic),
-                    ForeColor = Color.Gray,
-                    AutoSize = true,
-                    Margin = new Padding(8, 20, 0, 0)
-                });
+                    Width = cardWidth,
+                    Height = (int)Math.Round(120f * scale),
+                    CornerRadius = 10,
+                    BackColor = BgCardRead,
+                    BorderColor = BorderCardRead
+                };
+                var lblEmpty = new Label
+                {
+                    Text = _onlyUnread ? "Bạn đã đọc hết tất cả thông báo!" : "Hiện chưa có thông báo nào.",
+                    Font = UITheme.FontRegular,
+                    ForeColor = TextSub,
+                    Dock = DockStyle.Fill,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    UseMnemonic = false
+                };
+                emptyCard.Controls.Add(lblEmpty);
+                _pnlList.Controls.Add(emptyCard);
+                _pnlList.ResumeLayout(true);
                 return;
             }
 
             foreach (var item in items)
             {
-                var card = new Panel
+                var card = new RoundedPanel
                 {
                     Width = cardWidth,
                     AutoSize = true,
-                    MinimumSize = new Size(cardWidth, 74),
-                    BackColor = item.IsRead ? Color.White : Color.FromArgb(239, 246, 255),
-                    Margin = new Padding(0, 0, 0, 8),
-                    Padding = new Padding(12),
+                    MinimumSize = new Size(cardWidth, (int)Math.Round(78f * scale)),
+                    CornerRadius = 10,
+                    BackColor = item.IsRead ? BgCardRead : BgCardUnread,
+                    BorderColor = item.IsRead ? BorderCardRead : BorderCardUnread,
+                    Margin = new Padding(0, 0, 0, (int)(8 * scale)),
+                    Padding = new Padding((int)(14 * scale), (int)(12 * scale), (int)(14 * scale), (int)(12 * scale)),
                     Cursor = Cursors.Hand
+                };
+
+                var topRow = new Panel
+                {
+                    Dock = DockStyle.Top,
+                    Height = (int)Math.Round(24f * scale),
+                    BackColor = Color.Transparent
                 };
 
                 var lblT = new Label
                 {
                     Text = (item.IsRead ? "" : "● ") + item.Title,
                     Font = new Font("Segoe UI", 9.5f, item.IsRead ? FontStyle.Regular : FontStyle.Bold),
-                    ForeColor = Color.FromArgb(15, 23, 42),
-                    MaximumSize = new Size(cardWidth - 130, 0),
-                    AutoSize = true,
-                    Location = new Point(12, 10)
+                    ForeColor = TextMain,
+                    Dock = DockStyle.Fill,
+                    AutoEllipsis = true,
+                    UseMnemonic = false
                 };
 
                 var lblDate = new Label
                 {
                     Text = item.CreatedAt.ToString("dd/MM HH:mm"),
-                    Font = new Font("Segoe UI", 8f),
-                    ForeColor = Color.Gray,
+                    Font = UITheme.FontSmall,
+                    ForeColor = TextSub,
+                    Dock = DockStyle.Right,
                     AutoSize = true,
-                    Location = new Point(cardWidth - 105, 12)
+                    TextAlign = ContentAlignment.MiddleRight,
+                    UseMnemonic = false
                 };
+
+                topRow.Controls.Add(lblT);
+                topRow.Controls.Add(lblDate);
 
                 var lblC = new Label
                 {
                     Text = item.Content,
-                    Font = new Font("Segoe UI", 9f),
-                    ForeColor = Color.FromArgb(71, 85, 105),
-                    MaximumSize = new Size(cardWidth - 28, 0),
+                    Font = UITheme.FontSmall,
+                    ForeColor = TextSub,
+                    Dock = DockStyle.Top,
+                    MaximumSize = new Size(cardWidth - (int)(32 * scale), 0),
                     AutoSize = true,
-                    Location = new Point(12, 34)
+                    Padding = new Padding(0, (int)(4 * scale), 0, 0),
+                    UseMnemonic = false
                 };
 
                 void markRead(object? s, EventArgs e)
@@ -239,18 +531,24 @@ namespace QuanLyGym.UI.Forms.Common
                         LoadItems();
                         _onChanged?.Invoke();
                     }
+                    if (_onNavigate != null && _onNavigate(item))
+                    {
+                        Close();
+                    }
                 }
 
                 card.Click += markRead;
+                topRow.Click += markRead;
                 lblT.Click += markRead;
                 lblC.Click += markRead;
                 lblDate.Click += markRead;
 
-                card.Controls.Add(lblT);
-                card.Controls.Add(lblDate);
                 card.Controls.Add(lblC);
+                card.Controls.Add(topRow);
                 _pnlList.Controls.Add(card);
             }
+
+            _pnlList.ResumeLayout(true);
         }
     }
 }

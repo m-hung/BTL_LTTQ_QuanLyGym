@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Forms;
+using Microsoft.EntityFrameworkCore;
+using QuanLyGym.DAL;
 
 namespace QuanLyGym.UI.Forms.Admin
 {
@@ -207,7 +210,7 @@ namespace QuanLyGym.UI.Forms.Admin
             };
             _rbStaff = new RadioButton
             {
-                Text = "👔 Nhân viên / PT",
+                Text = "👔 HLV",
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 ForeColor = TextColor,
                 Location = new Point(190, 10),
@@ -397,15 +400,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Font = new Font("Segoe UI", 9.5F),
                 FlatStyle = FlatStyle.Flat
             };
-            _cboBranch.Items.AddRange(new object[]
-            {
-                "GymFit Quận 1 - Bến Nghé",
-                "GymFit Bình Thạnh - Landmark",
-                "GymFit Hoàn Kiếm - Tràng Tiền",
-                "GymFit Cầu Giấy - Duy Tân",
-                "Tất cả chi nhánh (Toàn hệ thống)"
-            });
-            _cboBranch.SelectedIndex = 0;
+            LoadBranchesFromDb();
             _pnlBranch.Controls.Add(_cboBranch);
             pnlBody.Controls.Add(_pnlBranch);
 
@@ -475,59 +470,91 @@ namespace QuanLyGym.UI.Forms.Admin
             Controls.Add(pnlTitle);
         }
 
+        private void LoadBranchesFromDb()
+        {
+            _cboBranch.Items.Clear();
+            try
+            {
+                using var db = new AppDbContext();
+                var branches = db.Branches.AsNoTracking()
+                    .OrderBy(b => b.BranchName)
+                    .Select(b => b.BranchName)
+                    .ToList();
+                foreach (var b in branches)
+                    _cboBranch.Items.Add(b);
+            }
+            catch { }
+
+            if (_cboBranch.Items.Count == 0)
+                _cboBranch.Items.Add("Tất cả chi nhánh");
+
+            _cboBranch.SelectedIndex = 0;
+        }
+
         private void OnAccountTypeChanged()
         {
             _cboDynamicRole.Items.Clear();
+            LoadBranchesFromDb();
 
             if (_rbAdmin.Checked)
             {
-                _lblDynamicTitle.Text = "CẤP BẬC / PHÂN QUYỀN QUẢN TRỊ *";
-                _cboDynamicRole.Items.AddRange(new object[]
-                {
-                    "Super Admin (Toàn quyền hệ thống)",
-                    "Quản lý Chi nhánh (Branch Manager)",
-                    "Quản lý Tài chính & Kế toán",
-                    "Giám sát Vận hành & Thiết bị",
-                    "Chăm sóc Khách hàng (Admin CSKH)"
-                });
+                _lblDynamicTitle.Visible = false;
+                _cboDynamicRole.Visible = false;
                 _lblBranch.Visible = true;
                 _pnlBranch.Visible = true;
-                _cboBranch.SelectedIndex = 4; // Toàn hệ thống
             }
             else if (_rbStaff.Checked)
             {
-                _lblDynamicTitle.Text = "VỊ TRÍ / VAI TRÒ NHÂN VIÊN *";
-                _cboDynamicRole.Items.AddRange(new object[]
+                _lblDynamicTitle.Visible = true;
+                _cboDynamicRole.Visible = true;
+                _lblDynamicTitle.Text = "VỊ TRÍ *";
+                try
                 {
-                    "HLV Thể hình Cá nhân (Personal Trainer - Gym)",
-                    "HLV Boxing & Kickfit",
-                    "HLV Yoga & Giãn cơ Pilates",
-                    "HLV Trưởng Chi Nhánh (Head Coach)",
-                    "Nhân viên Lễ tân (Front Desk)",
-                    "Nhân viên Thu ngân & Bán hàng",
-                    "Kỹ thuật viên Thiết bị & Phòng máy"
-                });
+                    using var db = new AppDbContext();
+                    var specialties = db.PTs.AsNoTracking()
+                        .Where(p => !string.IsNullOrEmpty(p.Specialization))
+                        .Select(p => p.Specialization)
+                        .Distinct()
+                        .OrderBy(s => s)
+                        .ToList();
+                    foreach (var s in specialties)
+                        _cboDynamicRole.Items.Add(s);
+                }
+                catch { }
+
+                if (_cboDynamicRole.Items.Count == 0)
+                    _cboDynamicRole.Items.Add("PT");
+
                 _lblBranch.Visible = true;
                 _pnlBranch.Visible = true;
-                _cboBranch.SelectedIndex = 0;
             }
             else // Member
             {
+                _lblDynamicTitle.Visible = true;
+                _cboDynamicRole.Visible = true;
                 _lblDynamicTitle.Text = "HẠNG THẺ HỘI VIÊN GYM *";
-                _cboDynamicRole.Items.AddRange(new object[]
+                try
                 {
-                    "Classic (Gói tiêu chuẩn)",
-                    "Silver (Gói bạc đa chi nhánh)",
-                    "Gold (Gói vàng Full tiện ích)",
-                    "Platinum (Gói bạch kim VIP)",
-                    "VIP Diamond (Gói kim cương thượng hạng)"
-                });
+                    using var db = new AppDbContext();
+                    var packages = db.Packages.AsNoTracking()
+                        .OrderBy(p => p.Price)
+                        .Select(p => p.PackageName)
+                        .Distinct()
+                        .ToList();
+                    foreach (var p in packages)
+                        _cboDynamicRole.Items.Add(p);
+                }
+                catch { }
+
+                if (_cboDynamicRole.Items.Count == 0)
+                    _cboDynamicRole.Items.Add("Classic");
+
                 _lblBranch.Visible = true;
                 _pnlBranch.Visible = true;
-                _cboBranch.SelectedIndex = 0;
             }
 
-            _cboDynamicRole.SelectedIndex = 0;
+            if (_cboDynamicRole.Visible && _cboDynamicRole.Items.Count > 0)
+                _cboDynamicRole.SelectedIndex = 0;
         }
 
         private Panel CreateInputPanel(out TextBox txt)
@@ -640,7 +667,9 @@ namespace QuanLyGym.UI.Forms.Admin
             }
 
             string accountType = _rbAdmin.Checked ? "Admin" : (_rbStaff.Checked ? "Staff" : "Member");
-            string selectedRoleOrTier = _cboDynamicRole.SelectedItem?.ToString() ?? "";
+            string selectedRoleOrTier = _rbAdmin.Checked
+                ? "Admin"
+                : (_cboDynamicRole.SelectedItem?.ToString() ?? "");
             string selectedBranch = _cboBranch.SelectedItem?.ToString() ?? "";
 
             string subRole = "";

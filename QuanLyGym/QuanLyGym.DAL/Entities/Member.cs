@@ -8,6 +8,9 @@ namespace QuanLyGym.DAL.Entities
         [Key]
         public int MemberID { get; set; }
 
+        [StringLength(20)]
+        public string MemberCode { get; set; } = string.Empty;
+
         public Guid QrCardId { get; set; }
 
         public int AccountID { get; set; }

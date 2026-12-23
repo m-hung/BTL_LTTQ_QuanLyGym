@@ -1453,6 +1453,13 @@ namespace QuanLyGym.UI.Services
             return QuanLyGym.BLL.Services.NotificationService.Instance.MarkAllAsRead(accountId, "Member", GetCurrentMember()?.BranchID);
         }
 
+        public int DeleteReadNotifications()
+        {
+            int accountId = GetCurrentAccountId();
+            if (accountId <= 0) return 0;
+            return QuanLyGym.BLL.Services.NotificationService.Instance.DeleteReadNotifications(accountId);
+        }
+
         // =========================================================================
         // BÁO HỎNG THIẾT BỊ & PHẢN ÁNH DỊCH VỤ (INCIDENTS)
         // =========================================================================

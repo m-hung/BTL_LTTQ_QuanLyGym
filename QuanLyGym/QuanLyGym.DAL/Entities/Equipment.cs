@@ -24,6 +24,9 @@ namespace QuanLyGym.DAL.Entities
         [Column(TypeName = "decimal(18,2)")]
         public decimal Price { get; set; }
 
+        [StringLength(100)]
+        public string Supplier { get; set; } = string.Empty;
+
         [StringLength(30)]
         public string Status { get; set; } = "Tốt";
 

@@ -117,7 +117,8 @@ namespace QuanLyGym.UI.Forms.Admin
                         BranchName = member?.Branch?.BranchName ?? "Tất cả chi nhánh",
                         MemberCode = member != null ? $"HV-{member.MemberID:D3}" : "",
                         IsActive = account.Status,
-                        CreatedAt = account.CreatedAt
+                        CreatedAt = account.CreatedAt,
+                        LastLogin = account.LastLogin
                     });
                 }
             }
@@ -649,17 +650,17 @@ namespace QuanLyGym.UI.Forms.Admin
             };
             for (int i = 0; i < 5; i++) tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
 
-            tbl.Controls.Add(CreateKpiCard("TỔNG TÀI KHOẢN", out _lblKpiTotalVal, "0 tài khoản", Orange, "Toàn hệ thống"), 0, 0);
-            tbl.Controls.Add(CreateKpiCard("QUẢN TRỊ VIÊN (ADMIN)", out _lblKpiAdminVal, "0 admin", Purple, "Toàn quyền & CN"), 1, 0);
-            tbl.Controls.Add(CreateKpiCard("NHÂN VIÊN & HLV", out _lblKpiStaffVal, "0 nhân sự", Blue, "HLV, Lễ tân, Thu ngân"), 2, 0);
-            tbl.Controls.Add(CreateKpiCard("HỘI VIÊN GYM", out _lblKpiMemberVal, "0 hội viên", Green, "App GymFit Member"), 3, 0);
-            tbl.Controls.Add(CreateKpiCard("TÀI KHOẢN ĐANG KHÓA", out _lblKpiLockedVal, "0 tài khoản", Red, "Vô hiệu hóa tạm thời"), 4, 0);
+            tbl.Controls.Add(CreateKpiCard("TỔNG TÀI KHOẢN", out _lblKpiTotalVal, "0 tài khoản", Orange), 0, 0);
+            tbl.Controls.Add(CreateKpiCard("QUẢN TRỊ VIÊN (ADMIN)", out _lblKpiAdminVal, "0 admin", Purple), 1, 0);
+            tbl.Controls.Add(CreateKpiCard("HLV", out _lblKpiStaffVal, "0 hlv", Blue), 2, 0);
+            tbl.Controls.Add(CreateKpiCard("HỘI VIÊN GYM", out _lblKpiMemberVal, "0 hội viên", Green), 3, 0);
+            tbl.Controls.Add(CreateKpiCard("TÀI KHOẢN ĐANG KHÓA", out _lblKpiLockedVal, "0 tài khoản", Red), 4, 0);
 
             pnl.Controls.Add(tbl);
             return pnl;
         }
 
-        private Control CreateKpiCard(string title, out Label valLabel, string defaultVal, Color accent, string subtext)
+        private Control CreateKpiCard(string title, out Label valLabel, string defaultVal, Color accent)
         {
             var pnl = new Panel
             {
@@ -698,18 +699,6 @@ namespace QuanLyGym.UI.Forms.Admin
                 UseMnemonic = false
             };
 
-            var lblS = new Label
-            {
-                Text = subtext,
-                Font = new Font("Segoe UI", 8F),
-                ForeColor = MutedColor,
-                Dock = DockStyle.Bottom,
-                Height = 18,
-                TextAlign = ContentAlignment.MiddleLeft,
-                UseMnemonic = false
-            };
-
-            pnl.Controls.Add(lblS);
             pnl.Controls.Add(valLabel);
             pnl.Controls.Add(lblT);
             return pnl;
@@ -882,14 +871,18 @@ namespace QuanLyGym.UI.Forms.Admin
                 Font = new Font("Segoe UI", 9F),
                 FlatStyle = FlatStyle.Flat
             };
-            _cboBranchFilter.Items.AddRange(new object[]
+            _cboBranchFilter.Items.Add("Tất cả chi nhánh");
+            try
             {
-                "Tất cả chi nhánh",
-                "GymFit Quận 1 - Bến Nghé",
-                "GymFit Bình Thạnh - Landmark",
-                "GymFit Hoàn Kiếm - Tràng Tiền",
-                "GymFit Cầu Giấy - Duy Tân"
-            });
+                using var db = new AppDbContext();
+                var branches = db.Branches.AsNoTracking()
+                    .OrderBy(b => b.BranchName)
+                    .Select(b => b.BranchName)
+                    .ToList();
+                foreach (var b in branches)
+                    _cboBranchFilter.Items.Add(b);
+            }
+            catch { }
             _cboBranchFilter.SelectedIndex = 0;
             _cboBranchFilter.SelectedIndexChanged += (s, e) => RefreshDataGrid();
 
@@ -947,39 +940,36 @@ namespace QuanLyGym.UI.Forms.Admin
             _cboRoleOrTierFilter.Items.Clear();
             if (_selectedTab == 0) // Admin
             {
-                _cboRoleOrTierFilter.Items.AddRange(new object[]
-                {
-                    "Tất cả quyền hạn",
-                    "Super Admin",
-                    "Quản lý Chi nhánh",
-                    "Quản lý Tài chính",
-                    "Giám sát Vận hành"
-                });
+                _cboRoleOrTierFilter.Items.Add("Tất cả quyền hạn");
+                var roles = _accounts
+                    .Where(a => a.AccountType == "Admin" && !string.IsNullOrWhiteSpace(a.SubRoleOrTitle))
+                    .Select(a => a.SubRoleOrTitle)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(x => x);
+                foreach (var r in roles)
+                    _cboRoleOrTierFilter.Items.Add(r);
             }
-            else if (_selectedTab == 1) // Staff
+            else if (_selectedTab == 1) // Staff / HLV
             {
-                _cboRoleOrTierFilter.Items.AddRange(new object[]
-                {
-                    "Tất cả vị trí",
-                    "HLV Thể hình Cá nhân",
-                    "HLV Yoga & Pilates",
-                    "HLV Boxing & Kickfit",
-                    "HLV Trưởng Chi Nhánh",
-                    "Nhân viên Lễ tân",
-                    "Nhân viên Thu ngân"
-                });
+                _cboRoleOrTierFilter.Items.Add("Tất cả vị trí");
+                var roles = _accounts
+                    .Where(a => a.AccountType == "Staff" && !string.IsNullOrWhiteSpace(a.SubRoleOrTitle))
+                    .Select(a => a.SubRoleOrTitle)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(x => x);
+                foreach (var r in roles)
+                    _cboRoleOrTierFilter.Items.Add(r);
             }
             else // Member
             {
-                _cboRoleOrTierFilter.Items.AddRange(new object[]
-                {
-                    "Tất cả hạng thẻ",
-                    "VIP Diamond",
-                    "Platinum",
-                    "Gold",
-                    "Silver",
-                    "Classic"
-                });
+                _cboRoleOrTierFilter.Items.Add("Tất cả hạng thẻ");
+                var tiers = _accounts
+                    .Where(a => a.AccountType == "Member" && !string.IsNullOrWhiteSpace(a.Tier))
+                    .Select(a => a.Tier)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(x => x);
+                foreach (var t in tiers)
+                    _cboRoleOrTierFilter.Items.Add(t);
             }
             _cboRoleOrTierFilter.SelectedIndex = 0;
         }
@@ -1189,7 +1179,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
             _lblKpiTotalVal.Text = $"{total} tài khoản";
             _lblKpiAdminVal.Text = $"{adminCount} admin";
-            _lblKpiStaffVal.Text = $"{staffCount} nhân sự";
+            _lblKpiStaffVal.Text = $"{staffCount} hlv";
             _lblKpiMemberVal.Text = $"{memberCount} hội viên";
             _lblKpiLockedVal.Text = $"{lockedCount} đang khóa";
 

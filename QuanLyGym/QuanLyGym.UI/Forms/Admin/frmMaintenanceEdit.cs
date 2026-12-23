@@ -123,7 +123,7 @@ namespace QuanLyGym.UI.Forms.Admin
             bool isEdit = _original != null && _original.MaintenanceID > 0;
             var lblTitle = new Label
             {
-                Text = isEdit ? "🔧 CẬP NHẬT PHIẾU BẢO TRÌ - BẢO DƯỠNG" : "➕ LÊN LỊCH BẢO TRÌ THIẾT BỊ / ĐIỀU HÒA",
+                Text = isEdit ? "🔧 CẬP NHẬT PHIẾU BẢO TRÌ - BẢO DƯỠNG" : "➕ LÊN LỊCH BẢO TRÌ THIẾT BỊ",
                 Font = new Font("Segoe UI", 11F, FontStyle.Bold),
                 ForeColor = Orange,
                 Dock = DockStyle.Left,
@@ -192,9 +192,9 @@ namespace QuanLyGym.UI.Forms.Admin
             pnlBody.Controls.Add(_cboEquipment);
             y += 48;
 
-            // Row 2: Ngày thực hiện bảo trì & Chu kỳ định kỳ
+            // Row 2: Ngày thực hiện bảo trì & Chi phí
             AddLabel(pnlBody, "Ngày thực hiện bảo trì (*):", 0, y);
-            AddLabel(pnlBody, "Chu kỳ bảo dưỡng định kỳ:", 320, y);
+            AddLabel(pnlBody, "Chi phí bảo trì - tính vào chi phí vận hành (VNĐ) (*):", 320, y);
             y += 22;
 
             _dtpMaintenanceDate = new DateTimePicker
@@ -205,45 +205,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Format = DateTimePickerFormat.Custom,
                 CustomFormat = "dd/MM/yyyy"
             };
-            _dtpMaintenanceDate.ValueChanged += (s, e) => RecalculateNextDate();
             pnlBody.Controls.Add(_dtpMaintenanceDate);
-
-            _cboInterval = new ComboBox
-            {
-                Location = new Point(320, y),
-                Size = new Size(310, 32),
-                BackColor = ItemBg,
-                ForeColor = TextColor,
-                Font = new Font("Segoe UI", 9.5F),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                FlatStyle = FlatStyle.Flat
-            };
-            _cboInterval.Items.AddRange(new object[]
-            {
-                "1 tháng (Kiểm tra định kỳ hàng tháng)",
-                "3 tháng (Bảo dưỡng định kỳ quý)",
-                "6 tháng (Khuyến nghị máy Gym & Điều hòa)",
-                "12 tháng (Đại tu tổng thể hàng năm)"
-            });
-            _cboInterval.SelectedIndex = 2; // Default 6 months
-            _cboInterval.SelectedIndexChanged += (s, e) => RecalculateNextDate();
-            pnlBody.Controls.Add(_cboInterval);
-            y += 48;
-
-            // Row 3: Ngày bảo trì kế tiếp & Chi phí
-            AddLabel(pnlBody, "Hạn bảo trì định kỳ kế tiếp (*):", 0, y);
-            AddLabel(pnlBody, "Chi phí bảo trì - tính vào chi phí vận hành (VNĐ) (*):", 320, y);
-            y += 22;
-
-            _dtpNextDate = new DateTimePicker
-            {
-                Location = new Point(0, y),
-                Size = new Size(300, 32),
-                Font = new Font("Segoe UI", 9.5F),
-                Format = DateTimePickerFormat.Custom,
-                CustomFormat = "dd/MM/yyyy"
-            };
-            pnlBody.Controls.Add(_dtpNextDate);
 
             _txtCost = new TextBox
             {
@@ -274,8 +236,7 @@ namespace QuanLyGym.UI.Forms.Admin
             _cboStatus.Items.AddRange(new object[]
             {
                 "Hoàn thành",
-                "Đang xử lý",
-                "Chờ bảo trì"
+                "Đang xử lý"
             });
             pnlBody.Controls.Add(_cboStatus);
             y += 48;
@@ -410,7 +371,6 @@ namespace QuanLyGym.UI.Forms.Admin
             RefreshEquipmentDropdown(ResultItem.EquipmentID);
 
             _dtpMaintenanceDate.Value = ResultItem.MaintenanceDate > DateTime.MinValue ? ResultItem.MaintenanceDate : DateTime.Now;
-            _dtpNextDate.Value = ResultItem.NextMaintenanceDate > DateTime.MinValue ? ResultItem.NextMaintenanceDate : DateTime.Now.AddMonths(6);
             _txtCost.Text = ResultItem.Cost.ToString("N0");
             _cboStatus.SelectedItem = !string.IsNullOrWhiteSpace(ResultItem.Status) ? ResultItem.Status : "Hoàn thành";
             _txtDescription.Text = ResultItem.Description;
@@ -490,7 +450,6 @@ namespace QuanLyGym.UI.Forms.Admin
             ResultItem.EquipmentCode = selEq.EquipmentCode;
             ResultItem.EquipmentName = selEq.EquipmentName;
             ResultItem.MaintenanceDate = _dtpMaintenanceDate.Value;
-            ResultItem.NextMaintenanceDate = _dtpNextDate.Value;
             ResultItem.Cost = cost;
             ResultItem.Status = _cboStatus.SelectedItem?.ToString() ?? "Hoàn thành";
             ResultItem.Description = desc;

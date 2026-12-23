@@ -52,7 +52,6 @@ namespace QuanLyGym.UI.Forms.Admin
         private Button _btnTabAll = null!;
         private Button _btnTabCompleted = null!;
         private Button _btnTabProcessing = null!;
-        private Button _btnTabDueSoon = null!;
 
         private ComboBox _cboCategory = null!;
         private ComboBox _cboBranch = null!;
@@ -80,6 +79,17 @@ namespace QuanLyGym.UI.Forms.Admin
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ucAdminMaintenance.ReloadFromDatabase] Error: {ex.Message}");
+            }
+        }
+
+        public void FocusByKeyword(string keyword)
+        {
+            if (string.IsNullOrWhiteSpace(keyword) || _txtSearch == null) return;
+            _txtSearch.Text = keyword.Trim();
+            if (_grid != null && _grid.Rows.Count > 0)
+            {
+                _grid.ClearSelection();
+                _grid.Rows[0].Selected = true;
             }
         }
 
@@ -174,22 +184,6 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = Color.Transparent
             };
 
-            var btnRefresh = new Button
-            {
-                Text = "🔄 Làm mới",
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                ForeColor = TextColor,
-                BackColor = ItemBg,
-                Size = new Size(115, 36),
-                FlatStyle = FlatStyle.Flat,
-                Cursor = Cursors.Hand,
-                Margin = new Padding(0, 1, 8, 0)
-            };
-            btnRefresh.FlatAppearance.BorderColor = BorderColor;
-            btnRefresh.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
-            btnRefresh.Click += (s, e) => ReloadFromDatabase();
-            flpRight.Controls.Add(btnRefresh);
-
             var btnAdd = new Button
             {
                 Text = "➕ Lên lịch bảo trì mới",
@@ -235,13 +229,11 @@ namespace QuanLyGym.UI.Forms.Admin
             var cardMonthCost = CreateKpiCard("CHI PHÍ THÁNG NÀY", "0 ₫", "Phát sinh trong tháng hiện tại", Cyan, out _lblKpiMonthCostVal);
             var cardCompleted = CreateKpiCard("ĐÃ HOÀN THÀNH", "0 lượt", "Đã nghiệm thu đưa vào phục vụ", Green, out _lblKpiCompletedVal);
             var cardProcessing = CreateKpiCard("ĐANG XỬ LÝ / CHỜ", "0 máy", "Đang sửa chữa hoặc lên lịch", Yellow, out _lblKpiProcessingVal);
-            var cardDueSoon = CreateKpiCard("SẮP ĐẾN HẠN ĐỊNH KỲ", "0 máy", "Hạn bảo dưỡng trong 30 ngày tới", Red, out _lblKpiDueSoonVal);
 
             tbl.Controls.Add(cardTotalCost, 0, 0);
             tbl.Controls.Add(cardMonthCost, 1, 0);
             tbl.Controls.Add(cardCompleted, 2, 0);
             tbl.Controls.Add(cardProcessing, 3, 0);
-            tbl.Controls.Add(cardDueSoon, 4, 0);
 
             return tbl;
         }
@@ -327,12 +319,10 @@ namespace QuanLyGym.UI.Forms.Admin
             _btnTabAll = CreateFilterTab("Tất cả", true, (s, e) => SwitchTab("Tất cả"));
             _btnTabCompleted = CreateFilterTab("🟢 Hoàn thành", false, (s, e) => SwitchTab("Hoàn thành"));
             _btnTabProcessing = CreateFilterTab("🟠 Đang xử lý / Chờ", false, (s, e) => SwitchTab("Đang xử lý"));
-            _btnTabDueSoon = CreateFilterTab("🔴 Sắp đến hạn", false, (s, e) => SwitchTab("Sắp đến hạn"));
 
             flpTabs.Controls.Add(_btnTabAll);
             flpTabs.Controls.Add(_btnTabCompleted);
             flpTabs.Controls.Add(_btnTabProcessing);
-            flpTabs.Controls.Add(_btnTabDueSoon);
             pnl.Controls.Add(flpTabs);
 
             // Right Search & Dropdowns
@@ -464,10 +454,6 @@ namespace QuanLyGym.UI.Forms.Admin
             _btnTabProcessing.BackColor = _statusFilter == "Đang xử lý" ? Color.FromArgb(39, 39, 42) : Color.Transparent;
             _btnTabProcessing.FlatAppearance.BorderColor = _statusFilter == "Đang xử lý" ? Yellow : BorderColor;
 
-            _btnTabDueSoon.ForeColor = _statusFilter == "Sắp đến hạn" ? Red : MutedColor;
-            _btnTabDueSoon.BackColor = _statusFilter == "Sắp đến hạn" ? Color.FromArgb(39, 39, 42) : Color.Transparent;
-            _btnTabDueSoon.FlatAppearance.BorderColor = _statusFilter == "Sắp đến hạn" ? Red : BorderColor;
-
             ApplyFilterAndRender();
         }
 
@@ -558,15 +544,6 @@ namespace QuanLyGym.UI.Forms.Admin
 
             _grid.Columns.Add(new DataGridViewTextBoxColumn
             {
-                Name = "colCategory",
-                HeaderText = "DANH MỤC",
-                FillWeight = 85,
-                MinimumWidth = 120,
-                DefaultCellStyle = { ForeColor = Color.FromArgb(147, 197, 253) }
-            });
-
-            _grid.Columns.Add(new DataGridViewTextBoxColumn
-            {
                 Name = "colLocation",
                 HeaderText = "VỊ TRÍ ĐẶT MÁY",
                 FillWeight = 110,
@@ -581,16 +558,6 @@ namespace QuanLyGym.UI.Forms.Admin
                 FillWeight = 60,
                 MinimumWidth = 95,
                 DefaultCellStyle = { ForeColor = TextColor, Alignment = DataGridViewContentAlignment.MiddleCenter },
-                HeaderCell = { Style = { Alignment = DataGridViewContentAlignment.MiddleCenter } }
-            });
-
-            _grid.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "colNextDate",
-                HeaderText = "HẠN ĐỊNH KỲ",
-                FillWeight = 65,
-                MinimumWidth = 100,
-                DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleCenter },
                 HeaderCell = { Style = { Alignment = DataGridViewContentAlignment.MiddleCenter } }
             });
 
@@ -664,32 +631,6 @@ namespace QuanLyGym.UI.Forms.Admin
         private void Grid_CellPainting(object? sender, DataGridViewCellPaintingEventArgs e)
         {
             if (e.RowIndex < 0) return;
-
-            // Highlight Next Maintenance Date if overdue or due soon
-            if (e.ColumnIndex == _grid.Columns["colNextDate"].Index && _grid.Rows[e.RowIndex].Tag is EquipmentMaintenanceDto item)
-            {
-                e.PaintBackground(e.ClipBounds, true);
-
-                Color textColor = TextColor;
-                string dateText = item.DisplayNextMaintenanceDate;
-                if (item.IsOverdue)
-                {
-                    textColor = Red;
-                    dateText = $"{item.DisplayNextMaintenanceDate} (Quá hạn)";
-                }
-                else if (item.IsDueSoon)
-                {
-                    textColor = Yellow;
-                    dateText = $"{item.DisplayNextMaintenanceDate} (Sắp tới)";
-                }
-
-                using var brush = new SolidBrush(textColor);
-                using var font = new Font("Segoe UI", item.IsOverdue || item.IsDueSoon ? 8F : 8.5F, item.IsOverdue || item.IsDueSoon ? FontStyle.Bold : FontStyle.Regular);
-                var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                e.Graphics.DrawString(dateText, font, brush, e.CellBounds, sf);
-                e.Handled = true;
-                return;
-            }
 
             // Paint Status Badge
             if (e.ColumnIndex == _grid.Columns["colStatus"].Index && e.Value != null)
@@ -836,13 +777,11 @@ namespace QuanLyGym.UI.Forms.Admin
 
             _lblKpiCompletedVal.Text = $"{summary.CompletedCount} lượt";
             _lblKpiProcessingVal.Text = $"{summary.ProcessingCount + summary.ScheduledCount} máy";
-            _lblKpiDueSoonVal.Text = $"{summary.DueSoonCount} máy";
 
             // Update Tab texts
             _btnTabAll.Text = $"Tất cả ({summary.TotalMaintenances})";
             _btnTabCompleted.Text = $"🟢 Hoàn thành ({summary.CompletedCount})";
             _btnTabProcessing.Text = $"🟠 Đang xử lý ({summary.ProcessingCount + summary.ScheduledCount})";
-            _btnTabDueSoon.Text = $"🔴 Sắp đến hạn ({summary.DueSoonCount})";
         }
 
         private void ApplyFilterAndRender()
@@ -896,10 +835,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 int rowIndex = _grid.Rows.Add(
                     item.EquipmentCode,
                     item.EquipmentName,
-                    item.EquipmentCategory,
                     item.DisplayLocation,
                     item.DisplayMaintenanceDate,
-                    item.DisplayNextMaintenanceDate,
                     item.DisplayCost,
                     item.Description,
                     item.Status

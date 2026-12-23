@@ -14,8 +14,21 @@ namespace QuanLyGym.BLL.Services
         public string Content { get; set; } = string.Empty;
         public string NotificationType { get; set; } = "System";
         public string TargetRole { get; set; } = "All";
+        public string RecipientDisplay { get; set; } = string.Empty;
         public bool IsRead { get; set; }
         public DateTime CreatedAt { get; set; }
+    }
+
+    public class NotificationBranchLookup
+    {
+        public int BranchID { get; set; }
+        public string BranchName { get; set; } = string.Empty;
+    }
+
+    public class NotificationAccountLookup
+    {
+        public int AccountID { get; set; }
+        public string DisplayText { get; set; } = string.Empty;
     }
 
     public class NotificationService
@@ -183,6 +196,209 @@ namespace QuanLyGym.BLL.Services
             }
         }
 
+        public int DeleteReadNotifications(int accountId)
+        {
+            if (accountId <= 0) return 0;
+            try
+            {
+                using var db = new AppDbContext();
+                var readPersonal = db.Notifications
+                    .Where(n => n.AccountID == accountId && n.IsRead)
+                    .ToList();
+
+                var readBroadcastIds = db.NotificationReads
+                    .Where(nr => nr.AccountID == accountId)
+                    .Select(nr => nr.NotificationID)
+                    .Distinct()
+                    .ToList();
+
+                var readBroadcasts = readBroadcastIds.Count > 0
+                    ? db.Notifications
+                        .Where(n => n.AccountID == null && readBroadcastIds.Contains(n.NotificationID))
+                        .ToList()
+                    : new List<Notification>();
+
+                int total = readPersonal.Count + readBroadcasts.Count;
+                if (total == 0) return 0;
+
+                if (readBroadcastIds.Count > 0)
+                {
+                    var relatedReads = db.NotificationReads
+                        .Where(nr => readBroadcastIds.Contains(nr.NotificationID))
+                        .ToList();
+                    if (relatedReads.Count > 0)
+                        db.NotificationReads.RemoveRange(relatedReads);
+                }
+
+                if (readPersonal.Count > 0)
+                    db.Notifications.RemoveRange(readPersonal);
+                if (readBroadcasts.Count > 0)
+                    db.Notifications.RemoveRange(readBroadcasts);
+
+                db.SaveChanges();
+                return total;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        public List<NotificationBranchLookup> GetBranchesForLookup()
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                return db.Branches
+                    .OrderBy(b => b.BranchName)
+                    .Select(b => new NotificationBranchLookup
+                    {
+                        BranchID = b.BranchID,
+                        BranchName = b.BranchName
+                    })
+                    .ToList();
+            }
+            catch
+            {
+                return new List<NotificationBranchLookup>();
+            }
+        }
+
+        public List<NotificationAccountLookup> GetAccountsForLookup()
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var memberLookup = db.Members
+                    .Select(m => new { m.AccountID, m.MemberCode, m.FullName })
+                    .AsEnumerable()
+                    .GroupBy(m => m.AccountID)
+                    .ToDictionary(g => g.Key, g => g.First());
+
+                return db.Accounts
+                    .OrderBy(a => a.Role)
+                    .ThenBy(a => a.Username)
+                    .AsEnumerable()
+                    .Select(a =>
+                    {
+                        string display = memberLookup.TryGetValue(a.AccountID, out var mem) && !string.IsNullOrWhiteSpace(mem.MemberCode)
+                            ? $"{mem.MemberCode} - {mem.FullName} ({a.Username})"
+                            : $"{a.Username} ({a.Role})";
+                        return new NotificationAccountLookup
+                        {
+                            AccountID = a.AccountID,
+                            DisplayText = display
+                        };
+                    })
+                    .ToList();
+            }
+            catch
+            {
+                return new List<NotificationAccountLookup>();
+            }
+        }
+
+        public List<NotificationViewItem> GetRecentNotifications(
+            int limit = 100,
+            string? typeFilter = null,
+            string? roleFilter = null,
+            string? keyword = null)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var query = db.Notifications
+                    .Include(n => n.Branch)
+                    .Include(n => n.Account)
+                    .AsQueryable();
+
+                if (!string.IsNullOrWhiteSpace(typeFilter) && typeFilter != "All")
+                {
+                    query = query.Where(n => n.NotificationType == typeFilter);
+                }
+
+                if (!string.IsNullOrWhiteSpace(roleFilter) && roleFilter != "AllFilter")
+                {
+                    if (roleFilter == "Personal")
+                        query = query.Where(n => n.AccountID != null);
+                    else
+                        query = query.Where(n => n.AccountID == null && n.TargetRole == roleFilter);
+                }
+
+                if (!string.IsNullOrWhiteSpace(keyword))
+                {
+                    string kw = keyword.Trim();
+                    query = query.Where(n => n.Title.Contains(kw) || n.Content.Contains(kw));
+                }
+
+                var raw = query
+                    .OrderByDescending(n => n.CreatedAt)
+                    .ThenByDescending(n => n.NotificationID)
+                    .Take(limit)
+                    .ToList();
+
+                var accountIds = raw.Where(n => n.AccountID.HasValue).Select(n => n.AccountID!.Value).Distinct().ToList();
+                var memberLookup = accountIds.Count > 0
+                    ? db.Members
+                        .Where(m => accountIds.Contains(m.AccountID))
+                        .Select(m => new { m.AccountID, m.MemberCode, m.FullName })
+                        .AsEnumerable()
+                        .GroupBy(m => m.AccountID)
+                        .ToDictionary(g => g.Key, g => (g.First().MemberCode, g.First().FullName))
+                    : new Dictionary<int, (string? MemberCode, string FullName)>();
+
+                return raw.Select(n =>
+                {
+                    string roleText = string.IsNullOrWhiteSpace(n.TargetRole) ? "All" : n.TargetRole!;
+                    string recipient = roleText;
+                    if (n.AccountID.HasValue)
+                    {
+                        if (memberLookup.TryGetValue(n.AccountID.Value, out var mem) && !string.IsNullOrWhiteSpace(mem.MemberCode))
+                            recipient = $"Cá nhân: {mem.MemberCode} - {mem.FullName}";
+                        else if (n.Account != null)
+                            recipient = $"Cá nhân: {n.Account.Username}";
+                        else
+                            recipient = $"Cá nhân (#{n.AccountID.Value})";
+                    }
+
+                    return new NotificationViewItem
+                    {
+                        NotificationID = n.NotificationID,
+                        AccountID = n.AccountID,
+                        BranchID = n.BranchID,
+                        BranchName = n.AccountID.HasValue
+                            ? "—"
+                            : (n.Branch != null ? n.Branch.BranchName : "Tất cả chi nhánh"),
+                        Title = n.Title,
+                        Content = n.Content,
+                        NotificationType = n.NotificationType,
+                        TargetRole = roleText,
+                        RecipientDisplay = recipient,
+                        IsRead = n.IsRead,
+                        CreatedAt = n.CreatedAt
+                    };
+                }).ToList();
+            }
+            catch
+            {
+                return new List<NotificationViewItem>();
+            }
+        }
+
+        private static bool IsClassScheduledToday(string? dayOfWeekText, DayOfWeek today)
+        {
+            if (string.IsNullOrWhiteSpace(dayOfWeekText)) return false;
+            string text = dayOfWeekText.Trim();
+            if (today == DayOfWeek.Sunday)
+            {
+                return text.Contains("Chủ nhật", StringComparison.OrdinalIgnoreCase)
+                    || text.Contains("CN", StringComparison.OrdinalIgnoreCase);
+            }
+
+            int vnDay = (int)today + 1; // Monday=1 -> 2, Saturday=6 -> 7
+            return text.Contains(vnDay.ToString());
+        }
+
         public bool CreateNotification(
             int? accountId,
             string title,
@@ -191,31 +407,91 @@ namespace QuanLyGym.BLL.Services
             string targetRole = "All",
             int? branchId = null)
         {
+            return CreateNotification(accountId, title, content, notificationType, targetRole, branchId, out _);
+        }
+
+        public bool CreateNotification(
+            int? accountId,
+            string title,
+            string content,
+            string notificationType,
+            string targetRole,
+            int? branchId,
+            out string errorMessage)
+        {
+            errorMessage = string.Empty;
             try
             {
                 string safeTitle = (title ?? string.Empty).Trim();
                 string safeContent = (content ?? string.Empty).Trim();
-                if (string.IsNullOrEmpty(safeTitle) || string.IsNullOrEmpty(safeContent)) return false;
+                if (string.IsNullOrEmpty(safeTitle) || string.IsNullOrEmpty(safeContent))
+                {
+                    errorMessage = "Tiêu đề và nội dung không được để trống.";
+                    return false;
+                }
                 if (safeTitle.Length > 150) safeTitle = safeTitle.Substring(0, 150);
                 if (safeContent.Length > 500) safeContent = safeContent.Substring(0, 500);
+
+                // Khi gửi cá nhân, không gắn TargetRole broadcast hay BranchID gây hiểu nhầm
+                string effectiveRole = accountId.HasValue
+                    ? "Personal"
+                    : (string.IsNullOrWhiteSpace(targetRole) ? "All" : targetRole);
+                int? effectiveBranchId = accountId.HasValue ? null : branchId;
 
                 using var db = new AppDbContext();
                 db.Notifications.Add(new Notification
                 {
                     AccountID = accountId,
-                    BranchID = branchId,
+                    BranchID = effectiveBranchId,
                     Title = safeTitle,
                     Content = safeContent,
                     NotificationType = string.IsNullOrWhiteSpace(notificationType) ? "System" : notificationType,
-                    TargetRole = string.IsNullOrWhiteSpace(targetRole) ? "All" : targetRole,
+                    TargetRole = effectiveRole,
                     IsRead = false,
                     CreatedAt = DateTime.Now
                 });
                 db.SaveChanges();
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                errorMessage = ex.InnerException?.Message ?? ex.Message;
+                return false;
+            }
+        }
+
+        public bool DeleteNotification(int notificationId, out string errorMessage)
+        {
+            errorMessage = string.Empty;
+            if (notificationId <= 0)
+            {
+                errorMessage = "ID thông báo không hợp lệ.";
+                return false;
+            }
+
+            try
+            {
+                using var db = new AppDbContext();
+                var noti = db.Notifications.FirstOrDefault(n => n.NotificationID == notificationId);
+                if (noti == null)
+                {
+                    errorMessage = "Không tìm thấy thông báo cần xóa.";
+                    return false;
+                }
+
+                var reads = db.NotificationReads.Where(nr => nr.NotificationID == notificationId).ToList();
+                if (reads.Count > 0)
+                {
+                    db.NotificationReads.RemoveRange(reads);
+                }
+
+                db.Notifications.Remove(noti);
+                db.SaveChanges();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.InnerException?.Message ?? ex.Message;
                 return false;
             }
         }
@@ -316,9 +592,14 @@ namespace QuanLyGym.BLL.Services
                         s.TrainingDate >= today &&
                         s.TrainingDate < tomorrow);
 
-                    int classCount = db.ClassEnrollments.Count(ce =>
-                        ce.MemberID == memberId &&
-                        ce.AttendanceStatus == "Registered");
+                    int classCount = db.ClassEnrollments
+                        .Include(ce => ce.Class)
+                        .Where(ce => ce.MemberID == memberId &&
+                                     ce.AttendanceStatus == "Registered" &&
+                                     ce.Class != null &&
+                                     ce.Class.Status)
+                        .AsEnumerable()
+                        .Count(ce => IsClassScheduledToday(ce.Class!.DayOfWeek, today.DayOfWeek));
 
                     if (ptCount > 0 || classCount > 0)
                     {
@@ -404,11 +685,31 @@ namespace QuanLyGym.BLL.Services
                 DateTime tomorrow = today.AddDays(1);
                 string maintTitle = "Cảnh Báo Thiết Bị Cần Bảo Trì";
 
-                int dueCount = db.Equipments.Count(e =>
-                    e.Status == "Cần bảo trì" ||
-                    e.Status == "Hỏng");
+                var dueEquipments = db.Equipments
+                    .Include(e => e.Room)
+                        .ThenInclude(r => r!.Branch)
+                    .Where(e => e.Status == "Cần bảo trì" || e.Status == "Hỏng")
+                    .Select(e => new
+                    {
+                        e.EquipmentCode,
+                        e.EquipmentName,
+                        BranchName = e.Room != null && e.Room.Branch != null
+                            ? e.Room.Branch.BranchName
+                            : "Chưa rõ chi nhánh"
+                    })
+                    .ToList();
 
-                if (dueCount <= 0) return;
+                if (dueEquipments.Count <= 0) return;
+
+                var details = dueEquipments
+                    .Take(5)
+                    .Select(e => $"{e.EquipmentCode} - {e.EquipmentName} ({e.BranchName})");
+                string detailText = string.Join("; ", details);
+                if (dueEquipments.Count > 5)
+                    detailText += $" và {dueEquipments.Count - 5} thiết bị khác";
+
+                string content = $"Hiện có {dueEquipments.Count} thiết bị cần bảo trì/hỏng: {detailText}.";
+                if (content.Length > 500) content = content.Substring(0, 497) + "...";
 
                 var adminIds = db.Accounts
                     .Where(a => a.Role == "Admin")
@@ -429,7 +730,7 @@ namespace QuanLyGym.BLL.Services
                         {
                             AccountID = adminId,
                             Title = maintTitle,
-                            Content = $"Hiện có {dueCount} thiết bị đang ở trạng thái cần bảo trì/hỏng hoặc sắp đến hạn bảo trì trong 3 ngày tới.",
+                            Content = content,
                             NotificationType = "Maintenance",
                             TargetRole = "Admin",
                             IsRead = false,

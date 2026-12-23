@@ -727,7 +727,10 @@ namespace QuanLyGym.UI.Forms.Admin
                 DateFilter = _dateFilter
             };
 
-            _filteredSchedules = ScheduleService.Instance.GetSchedules(filter);
+            _filteredSchedules = ScheduleService.Instance.GetSchedules(filter)
+                .OrderByDescending(x => x.TrainingDate)
+                .ThenByDescending(x => x.ScheduleID)
+                .ToList();
             _lblGridCount.Text = $"Tổng cộng: {_filteredSchedules.Count} buổi tập";
 
             _grid.Rows.Clear();

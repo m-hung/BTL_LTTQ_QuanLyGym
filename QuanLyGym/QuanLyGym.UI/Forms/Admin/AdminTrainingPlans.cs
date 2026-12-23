@@ -9,7 +9,7 @@ internal sealed class AdminTrainingPlans : UserControl
 {
     private readonly DataGridView grid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, MultiSelect = false, RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, AutoGenerateColumns = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill };
     private readonly TextBox search = new() { Width = 220, PlaceholderText = "Tìm giáo án, mục tiêu, hội viên…" };
-    private readonly ComboBox source = Selector(), member = Selector(), trainer = Selector();
+    private readonly ComboBox source = Selector(), trainer = Selector();
     private readonly Label[] counters = new Label[4];
     private readonly Label empty = new() { Dock = DockStyle.Top, Height = 32, TextAlign = ContentAlignment.MiddleLeft };
     private List<TrainingPlan> plans = [];
@@ -20,36 +20,84 @@ internal sealed class AdminTrainingPlans : UserControl
 
     public AdminTrainingPlans()
     {
+        var bgDark = Color.FromArgb(9, 9, 11);
+        var cardDark = Color.FromArgb(24, 24, 27);
+        var inputDark = Color.FromArgb(39, 39, 42);
+        var borderDark = Color.FromArgb(39, 39, 42);
+        var orange = Color.FromArgb(249, 115, 22);
+        var textMain = Color.White;
+        var textSub = Color.FromArgb(161, 161, 170);
+
         Padding = new Padding(16);
-        BackColor = UITheme.Background;
-        ForeColor = UITheme.TextDark;
-        var tools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
+        BackColor = bgDark;
+        ForeColor = textMain;
+
+        search.BackColor = inputDark;
+        search.ForeColor = textMain;
+        search.BorderStyle = BorderStyle.FixedSingle;
+        search.Height = 30;
+        foreach (var cbo in new[] { source, trainer })
+        {
+            cbo.BackColor = inputDark;
+            cbo.ForeColor = textMain;
+            cbo.FlatStyle = FlatStyle.Flat;
+        }
+
+        var tools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 6, 0, 6), BackColor = Color.Transparent };
         source.Items.AddRange(["Tất cả nguồn", "AI", "HLV"]);
         source.SelectedIndex = 0;
-        tools.Controls.AddRange([search, source, trainer, member]);
-        foreach (var filter in new[] { source, trainer, member }) filter.SelectedIndexChanged += (_, _) => Filter();
+        tools.Controls.AddRange([search, source, trainer]);
+        foreach (var filter in new[] { source, trainer }) filter.SelectedIndexChanged += (_, _) => Filter();
         search.TextChanged += (_, _) => Filter();
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 4, 0, 8), BackColor = Color.Transparent };
         foreach (var caption in new[] { "Tạo giáo án", "Xem", "Chỉnh sửa", "Xóa", "Làm mới" })
         {
-            var button = new Button { Text = caption, AutoSize = true };
-            UITheme.StyleSecondaryButton(button);
+            var button = new Button
+            {
+                Text = caption,
+                AutoSize = true,
+                Height = 32,
+                Padding = new Padding(10, 0, 10, 0),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = caption == "Tạo giáo án" ? orange : inputDark,
+                ForeColor = textMain,
+                Cursor = Cursors.Hand
+            };
+            button.FlatAppearance.BorderSize = 0;
             button.Click += (_, _) => Act(caption);
             actions.Controls.Add(button);
         }
         foreach (var column in new[] { "Tên giáo án", "Mục tiêu", "Nguồn", "Hội viên", "HLV phụ trách", "Thời gian áp dụng", "Trạng thái" })
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = column });
-        UITheme.StyleDataGridView(grid);
+
+        grid.BackgroundColor = cardDark;
+        grid.BorderStyle = BorderStyle.None;
+        grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        grid.GridColor = borderDark;
+        grid.EnableHeadersVisualStyles = false;
+        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+        grid.ColumnHeadersDefaultCellStyle.BackColor = inputDark;
+        grid.ColumnHeadersDefaultCellStyle.ForeColor = textMain;
+        grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = inputDark;
+        grid.ColumnHeadersHeight = 42;
+        grid.RowTemplate.Height = 40;
+        grid.DefaultCellStyle.BackColor = cardDark;
+        grid.DefaultCellStyle.ForeColor = Color.FromArgb(224, 224, 224);
+        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(48, 48, 54);
+        grid.DefaultCellStyle.SelectionForeColor = textMain;
+        grid.DefaultCellStyle.Padding = new Padding(10, 4, 10, 4);
+
         grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) Act("Xem"); };
-        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = 76, ColumnCount = 4 };
+        var header = new TableLayoutPanel { Dock = DockStyle.Top, Height = 76, ColumnCount = 4, BackColor = Color.Transparent };
         string[] captions = ["Tổng giáo án", "AI tạo", "HLV soạn", "Đang áp dụng"];
         for (int i = 0; i < captions.Length; i++)
         {
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
-            var card = new Panel { Dock = DockStyle.Fill, BackColor = UITheme.CardBg, Padding = new Padding(10, 4, 10, 4) };
-            counters[i] = new Label { Dock = DockStyle.Fill, Font = UITheme.FontSection, ForeColor = UITheme.PrimaryDark };
+            var card = new Panel { Dock = DockStyle.Fill, BackColor = cardDark, Padding = new Padding(12, 6, 12, 6), Margin = new Padding(4) };
+            counters[i] = new Label { Dock = DockStyle.Fill, Font = UITheme.FontSection, ForeColor = orange };
             card.Controls.Add(counters[i]);
-            card.Controls.Add(new Label { Text = captions[i], Dock = DockStyle.Top, Height = 24, ForeColor = UITheme.TextRegular });
+            card.Controls.Add(new Label { Text = captions[i], Dock = DockStyle.Top, Height = 24, ForeColor = textSub });
             header.Controls.Add(card, i, 0);
         }
         Controls.Add(grid);
@@ -66,9 +114,8 @@ internal sealed class AdminTrainingPlans : UserControl
             using var db = new AppDbContext();
             plans = db.TrainingPlans.AsNoTracking().Include(p => p.Member).Include(p => p.PT)
                 .Where(p => !p.IsDeleted).OrderByDescending(p => p.TrainingPlanId).ToList();
-            members = db.Members.OrderBy(m => m.FullName).Select(m => new Option(m.MemberID, m.FullName)).ToList();
-            trainers = db.PTs.OrderBy(t => t.FullName).Select(t => new Option(t.PTID, t.FullName)).ToList();
-            Bind(member, members, "Tất cả hội viên");
+            members = db.Members.OrderBy(m => m.FullName).Select(m => new Option(m.MemberID, $"{(string.IsNullOrEmpty(m.MemberCode) ? $"HV-{m.MemberID:D3}" : m.MemberCode)} - {m.FullName}")).ToList();
+            trainers = db.PTs.OrderBy(t => t.FullName).Select(t => new Option(t.PTID, $"{(string.IsNullOrEmpty(t.PTCode) ? $"PT-{t.PTID:D3}" : t.PTCode)} - {t.FullName}")).ToList();
             Bind(trainer, trainers, "Tất cả HLV");
             int[] totals = [plans.Count, plans.Count(p => p.Source == "AI"), plans.Count(p => p.Source == "HLV"), plans.Count(p => Status(p) == "Đang áp dụng")];
             for (int i = 0; i < totals.Length; i++) counters[i].Text = totals[i].ToString();
@@ -93,10 +140,11 @@ internal sealed class AdminTrainingPlans : UserControl
         foreach (var p in plans)
         {
             if (source.SelectedIndex > 0 && p.Source != source.Text ||
-                member.SelectedItem is Option { Id: > 0 } m && p.MemberID != m.Id ||
                 trainer.SelectedItem is Option { Id: > 0 } t && p.PTID != t.Id) continue;
-            if (!string.Join(" ", p.Title, p.Goal, p.Member?.FullName, p.PT?.FullName).Contains(keyword, StringComparison.CurrentCultureIgnoreCase)) continue;
-            int row = grid.Rows.Add(p.Title, p.Goal, p.Source, p.Member?.FullName ?? "", p.PT?.FullName ?? "Chưa gán",
+            var memberDisplay = p.Member != null ? $"{(string.IsNullOrEmpty(p.Member.MemberCode) ? $"HV-{p.Member.MemberID:D3}" : p.Member.MemberCode)} - {p.Member.FullName}" : "";
+            var ptDisplay = p.PT != null ? $"{(string.IsNullOrEmpty(p.PT.PTCode) ? $"PT-{p.PT.PTID:D3}" : p.PT.PTCode)} - {p.PT.FullName}" : "Chưa gán";
+            if (!string.Join(" ", p.Title, p.Goal, memberDisplay, ptDisplay).Contains(keyword, StringComparison.CurrentCultureIgnoreCase)) continue;
+            int row = grid.Rows.Add(p.Title, p.Goal, p.Source, memberDisplay, ptDisplay,
                 $"{p.StartDate:dd/MM/yyyy} – {p.EndDate?.ToString("dd/MM/yyyy") ?? "Chưa đặt"}", Status(p));
             grid.Rows[row].Tag = p;
         }
@@ -172,8 +220,9 @@ internal sealed class AdminTrainingPlans : UserControl
         }
         var title = new TextBox { Text = p.Title, MaxLength = 200 };
         var goal = new TextBox { Text = p.Goal, MaxLength = 200 };
-        var who = Selector();
-        var coach = Selector(); Bind(coach, trainers, "Chưa gán"); coach.SelectedItem = trainers.Find(t => t.Id == p.PTID) ?? coach.Items[0];
+        var who = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, AutoCompleteMode = AutoCompleteMode.SuggestAppend, AutoCompleteSource = AutoCompleteSource.ListItems, Width = 165 };
+        var coach = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, AutoCompleteMode = AutoCompleteMode.SuggestAppend, AutoCompleteSource = AutoCompleteSource.ListItems, Width = 165 };
+        Bind(coach, trainers, "Chưa gán"); coach.SelectedItem = trainers.Find(t => t.Id == p.PTID) ?? coach.Items[0];
         var origin = Selector(); origin.Items.AddRange(["HLV", "AI"]); origin.SelectedItem = p.Source;
         var eligibleMembers = view ? null : MembersWithActivePtPackage(db).Distinct().ToHashSet();
         bool keepExistingMember = !view && p.TrainingPlanId != 0 && p.Source == "HLV" && p.MemberID > 0;

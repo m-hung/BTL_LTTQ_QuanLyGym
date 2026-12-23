@@ -122,10 +122,17 @@ namespace QuanLyGym.BLL.Services
 
                 var result = new List<PackageDto>();
 
+                DateTime today = DateTime.Today;
                 foreach (var pkg in packages)
                 {
                     var mList = memberships.Where(m => m.PackageID == pkg.PackageID).ToList();
-                    int subCount = mList.Count;
+                    int subCount = mList
+                        .Where(m => (string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                                  || string.Equals(m.Status, "Đang hoạt động", StringComparison.OrdinalIgnoreCase))
+                                  && m.EndDate >= today)
+                        .Select(m => m.MemberID)
+                        .Distinct()
+                        .Count();
                     decimal rev = mList.Sum(m => m.PriceAtPurchase > 0 ? m.PriceAtPurchase : m.Price);
 
                     result.Add(new PackageDto

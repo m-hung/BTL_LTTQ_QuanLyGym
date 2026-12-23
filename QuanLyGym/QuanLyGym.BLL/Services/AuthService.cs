@@ -74,6 +74,9 @@ namespace QuanLyGym.BLL.Services
             if (!account.Status)
                 return new LoginResult { Status = LoginStatus.Locked };
 
+            account.LastLogin = DateTime.Now;
+            db.SaveChanges();
+
             string? fullName = account.Role switch
             {
                 "PT" => db.PTs.Where(p => p.AccountID == account.AccountID)

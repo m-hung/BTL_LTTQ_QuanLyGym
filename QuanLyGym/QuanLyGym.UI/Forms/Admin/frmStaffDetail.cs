@@ -235,17 +235,16 @@ namespace QuanLyGym.UI.Forms.Admin
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 1,
-                RowCount = 4,
+                RowCount = 3,
                 BackColor = Color.Transparent,
                 Margin = new Padding(0)
             };
             stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 
-            // Thêm 4 khối thông tin
+            // Thêm 3 khối thông tin
             stack.Controls.Add(BuildProfileBanner(), 0, 0);
             stack.Controls.Add(BuildBasicInfoCard(), 0, 1);
             stack.Controls.Add(BuildAccountCard(), 0, 2);
-            stack.Controls.Add(BuildAttendanceCard(), 0, 3);
 
             _pnlBody.Controls.Add(stack);
             _pnlBody.ResumeLayout(true);
@@ -403,13 +402,6 @@ namespace QuanLyGym.UI.Forms.Admin
             string extraLabel = _staff.Role == StaffRole.PT ? "Chứng chỉ chuyên môn:" : "Ca làm việc:";
             tbl.Controls.Add(CreateInfoItem("Chi nhánh:", _staff.Branch, Color.FromArgb(244, 244, 245)), 0, 2);
             tbl.Controls.Add(CreateInfoItem(extraLabel, _staff.Extra, Color.FromArgb(244, 244, 245)), 1, 2);
-
-            // Hàng 4 (chỉ cho PT): Đánh giá & Học viên
-            if (_staff.Role == StaffRole.PT)
-            {
-                tbl.Controls.Add(CreateInfoItem("Đánh giá trung bình:", $"★ {_staff.Rating:0.0} / 5.0", StaffTheme.Yellow, true), 0, 3);
-                tbl.Controls.Add(CreateInfoItem("Học viên phụ trách:", $"{_staff.Students} học viên", StaffTheme.Blue, true), 1, 3);
-            }
 
             card.Controls.Add(tbl);
             card.Controls.Add(lblHeader);

@@ -1,9 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Microsoft.EntityFrameworkCore;
+using QuanLyGym.DAL;
 
 namespace QuanLyGym.UI.Forms.Admin
 {
@@ -42,9 +46,8 @@ namespace QuanLyGym.UI.Forms.Admin
 
         private ComboBox _cboBranch = null!;
         private ComboBox _cboTier = null!;
-        private ComboBox _cboDuration = null!;
         private DateTimePicker _dtpStartDate = null!;
-        private ComboBox _cboPt = null!;
+        private readonly List<(string Name, int Months)> _packageOptions = new();
 
         private NumericUpDown _numHeight = null!;
         private NumericUpDown _numWeight = null!;
@@ -284,78 +287,46 @@ namespace QuanLyGym.UI.Forms.Admin
                 e.Graphics.DrawRectangle(p, 0, 0, pnlSec2.Width - 1, pnlSec2.Height - 1);
             };
 
-            // Hàng 1: Chi nhánh + Hạng thẻ + Thời hạn
+            // Hàng 1: Chi nhánh + Hạng thẻ
             AddFormLabel(pnlSec2, "Chi nhánh tập *:", 14, 14);
             _cboBranch = new ComboBox
             {
                 Location = new Point(14, 32),
-                Size = new Size(200, 26),
+                Size = new Size(260, 26),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 9F),
                 FlatStyle = FlatStyle.Flat
             };
-            _cboBranch.Items.AddRange(new object[] { "GymFit Quận 1 - Bến Nghé", "GymFit Hoàn Kiếm - Tràng Tiền", "GymFit Cầu Giấy - Duy Tân", "GymFit Bình Thạnh - Landmark", "GymFit Hải Châu - Bạch Đằng" });
-            _cboBranch.SelectedIndex = 0;
             pnlSec2.Controls.Add(_cboBranch);
 
-            AddFormLabel(pnlSec2, "Hạng thẻ *:", 230, 14);
+            AddFormLabel(pnlSec2, "Hạng thẻ *:", 290, 14);
             _cboTier = new ComboBox
             {
-                Location = new Point(230, 32),
-                Size = new Size(180, 26),
+                Location = new Point(290, 32),
+                Size = new Size(314, 26),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 9F),
                 FlatStyle = FlatStyle.Flat
             };
-            _cboTier.Items.AddRange(new object[] { "Classic", "Silver", "Gold", "Platinum", "VIP Diamond" });
-            _cboTier.SelectedIndex = 2; // Gold
             pnlSec2.Controls.Add(_cboTier);
 
-            AddFormLabel(pnlSec2, "Thời gian gói:", 430, 14);
-            _cboDuration = new ComboBox
-            {
-                Location = new Point(430, 32),
-                Size = new Size(174, 26),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                BackColor = ItemBg,
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9F),
-                FlatStyle = FlatStyle.Flat
-            };
-            _cboDuration.Items.AddRange(new object[] { "1 Tháng", "3 Tháng", "6 Tháng", "12 Tháng (1 Năm)" });
-            _cboDuration.SelectedIndex = 3;
-            pnlSec2.Controls.Add(_cboDuration);
+            LoadBranchAndPackageOptions();
 
-            // Hàng 2: Ngày bắt đầu + HLV phụ trách
+            // Hàng 2: Ngày bắt đầu
             AddFormLabel(pnlSec2, "Ngày bắt đầu:", 14, 68);
             _dtpStartDate = new DateTimePicker
             {
                 Location = new Point(14, 86),
-                Size = new Size(150, 24),
+                Size = new Size(180, 24),
                 Format = DateTimePickerFormat.Custom,
                 CustomFormat = "dd/MM/yyyy",
                 Font = new Font("Segoe UI", 9F)
             };
             pnlSec2.Controls.Add(_dtpStartDate);
-
-            AddFormLabel(pnlSec2, "Huấn luyện viên phụ trách (PT):", 180, 68);
-            _cboPt = new ComboBox
-            {
-                Location = new Point(180, 86),
-                Size = new Size(230, 26),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                BackColor = ItemBg,
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9F),
-                FlatStyle = FlatStyle.Flat
-            };
-            _cboPt.Items.AddRange(new object[] { "Chưa đăng ký PT kèm", "Lê Công Vinh (PT Pro)", "Trần Thị Bích (PT Yoga)", "Nguyễn Đức Minh (PT Gym)", "Phan Thị Thảo (PT GroupX)", "Vũ Hoàng Long (Master PT)" });
-            _cboPt.SelectedIndex = 0;
-            pnlSec2.Controls.Add(_cboPt);
 
             pnlBody.Controls.Add(pnlSec2);
             y += 134;
@@ -590,15 +561,6 @@ namespace QuanLyGym.UI.Forms.Admin
                 _cboTier.SelectedItem = _target.Tier;
                 _dtpStartDate.Value = _target.StartDate;
 
-                for (int i = 0; i < _cboPt.Items.Count; i++)
-                {
-                    if (_cboPt.Items[i]?.ToString()?.Contains(_target.AssignedPt) == true)
-                    {
-                        _cboPt.SelectedIndex = i;
-                        break;
-                    }
-                }
-
                 _numHeight.Value = Math.Max(100, Math.Min(230, _target.HeightCm));
                 _numWeight.Value = Math.Max(30, Math.Min(200, _target.WeightKg));
                 _numBodyFat.Value = Math.Max(3, Math.Min(60, _target.BodyFatPercent));
@@ -609,10 +571,58 @@ namespace QuanLyGym.UI.Forms.Admin
             }
             else
             {
-                _txtCode.Text = "HV-" + new Random().Next(100, 999);
+                _txtCode.Text = GetNextMemberCodeFromDatabase();
                 _dtpDob.Value = new DateTime(1995, 5, 20);
                 _dtpStartDate.Value = DateTime.Today;
                 UpdateBmi();
+            }
+        }
+
+        private void LoadBranchAndPackageOptions()
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var branches = db.Branches.AsNoTracking()
+                    .OrderBy(b => b.BranchID)
+                    .Select(b => b.BranchName)
+                    .ToList();
+                if (branches.Count > 0)
+                {
+                    _cboBranch.Items.AddRange(branches.Cast<object>().ToArray());
+                    _cboBranch.SelectedIndex = 0;
+                }
+
+                var packages = db.Packages.AsNoTracking()
+                    .Where(p => p.Status)
+                    .OrderBy(p => p.PackageID)
+                    .Select(p => new { p.PackageName, p.Duration })
+                    .ToList();
+                _packageOptions.Clear();
+                foreach (var pkg in packages)
+                {
+                    _packageOptions.Add((pkg.PackageName, pkg.Duration));
+                    _cboTier.Items.Add(pkg.PackageName);
+                }
+                if (_cboTier.Items.Count > 0) _cboTier.SelectedIndex = 0;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[frmMemberEdit.LoadBranchAndPackageOptions] Error: {ex.Message}");
+            }
+        }
+
+        private static string GetNextMemberCodeFromDatabase()
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                int maxId = db.Members.AsNoTracking().Max(m => (int?)m.MemberID) ?? 0;
+                return $"HV{maxId + 1:D5}";
+            }
+            catch
+            {
+                return "HV00001";
             }
         }
 
@@ -635,17 +645,12 @@ namespace QuanLyGym.UI.Forms.Admin
                 return;
             }
 
-            int months = 12;
-            if (_cboDuration.SelectedIndex == 0) months = 1;
-            else if (_cboDuration.SelectedIndex == 1) months = 3;
-            else if (_cboDuration.SelectedIndex == 2) months = 6;
-            else months = 12;
+            string selectedPackage = _cboTier.SelectedItem?.ToString() ?? "";
+            int months = _packageOptions.FirstOrDefault(p => p.Name == selectedPackage).Months;
+            if (months <= 0) months = 1;
 
             DateTime start = _dtpStartDate.Value.Date;
             DateTime end = _isEdit && _target != null ? _target.EndDate : start.AddMonths(months);
-
-            string ptName = _cboPt.SelectedItem?.ToString() ?? "Chưa có PT";
-            if (ptName.Contains("(")) ptName = ptName.Substring(0, ptName.IndexOf("(")).Trim();
 
             if (_isEdit && _target != null)
             {
@@ -656,8 +661,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 _target.Email = _txtEmail.Text.Trim();
                 _target.Address = _txtAddress.Text.Trim();
                 _target.BranchName = _cboBranch.SelectedItem?.ToString() ?? "";
-                _target.Tier = _cboTier.SelectedItem?.ToString() ?? "Gold";
-                _target.AssignedPt = ptName;
+                _target.Tier = selectedPackage;
                 _target.HeightCm = _numHeight.Value;
                 _target.WeightKg = _numWeight.Value;
                 _target.BodyFatPercent = _numBodyFat.Value;
@@ -679,12 +683,12 @@ namespace QuanLyGym.UI.Forms.Admin
                     Email = _txtEmail.Text.Trim(),
                     Address = _txtAddress.Text.Trim(),
                     BranchName = _cboBranch.SelectedItem?.ToString() ?? "",
-                    Tier = _cboTier.SelectedItem?.ToString() ?? "Gold",
-                    PackageName = $"Gói {_cboTier.SelectedItem} {months} Tháng",
+                    Tier = selectedPackage,
+                    PackageName = selectedPackage,
                     RegisterDate = DateTime.Today,
                     StartDate = start,
                     EndDate = end,
-                    AssignedPt = ptName,
+                    AssignedPt = "Chưa có PT",
                     HeightCm = _numHeight.Value,
                     WeightKg = _numWeight.Value,
                     BodyFatPercent = _numBodyFat.Value,

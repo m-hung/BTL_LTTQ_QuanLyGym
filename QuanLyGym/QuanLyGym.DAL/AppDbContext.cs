@@ -174,5 +174,27 @@ namespace QuanLyGym.DAL
 
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
         }
+
+        public override int SaveChanges()
+        {
+            var newMembers = ChangeTracker.Entries<Member>()
+                .Where(e => e.State == EntityState.Added && string.IsNullOrWhiteSpace(e.Entity.MemberCode))
+                .Select(e => e.Entity)
+                .ToList();
+
+            int result = base.SaveChanges();
+
+            if (newMembers.Count > 0)
+            {
+                foreach (var m in newMembers)
+                {
+                    if (m.MemberID > 0 && string.IsNullOrWhiteSpace(m.MemberCode))
+                        m.MemberCode = $"HV{m.MemberID:D5}";
+                }
+                base.SaveChanges();
+            }
+
+            return result;
+        }
     }
 }

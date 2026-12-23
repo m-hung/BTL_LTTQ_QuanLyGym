@@ -331,14 +331,25 @@ namespace QuanLyGym.UI.Forms.Admin
         private void RenderCards()
         {
             _tblCards.Controls.Clear();
+            _tblCards.RowStyles.Clear();
 
-            // Hiển thị tối đa 4 gói tập chính
-            var displayList = _allPackages.Take(4).ToList();
+            var displayList = _allPackages.ToList();
+            int rowCount = Math.Max(1, (int)Math.Ceiling(displayList.Count / 4.0));
+            _tblCards.RowCount = rowCount;
+            for (int r = 0; r < rowCount; r++)
+            {
+                _tblCards.RowStyles.Add(new RowStyle(SizeType.Absolute, 220f));
+            }
+            if (_tblCards.Parent != null)
+            {
+                _tblCards.Parent.Height = rowCount * 220;
+            }
+
             for (int i = 0; i < displayList.Count; i++)
             {
                 var pkg = displayList[i];
                 var card = CreatePackageCard(pkg);
-                _tblCards.Controls.Add(card, i, 0);
+                _tblCards.Controls.Add(card, i % 4, i / 4);
             }
         }
 
