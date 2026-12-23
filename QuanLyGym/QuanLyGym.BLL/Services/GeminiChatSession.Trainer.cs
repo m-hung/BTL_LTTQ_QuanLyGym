@@ -1,3 +1,4 @@
+using static QuanLyGym.BLL.Services.GeminiClient;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using QuanLyGym.BLL.Helpers;
@@ -17,10 +18,10 @@ public sealed partial class GeminiChatSession
 
     private async Task<string> ReadTrainerCalendarAsync(AppDbContext db, StaffIntent intent, CancellationToken token)
     {
-        var (from, to) = StaffPeriod(intent.Period ?? "this_week");
+        var (from, to) = intent.Range ?? StaffPeriod(intent.Period ?? "this_week");
         if ((to - from).Days > 7) return "Hãy chọn một ngày hoặc một tuần để xem lịch lớp và khoảng chưa có lịch.";
         var classes = await db.Classes.Where(c => c.PTID == TrainerId && c.Status)
-            .Select(c => new { c.ClassName, c.DayOfWeek, c.StartTime, c.EndTime }).ToListAsync(token);
+            .Select(c => new { c.ClassName, c.DayOfWeek, c.StartTime, c.EndTime }).ReadCompleteAsync(token);
         var days = Enumerable.Range(0, (to - from).Days).Select(offset => from.AddDays(offset)).ToArray();
         if (intent.Action == "class_schedule")
         {
@@ -36,7 +37,7 @@ public sealed partial class GeminiChatSession
         if (branch == null || branch.CloseTime <= branch.OpenTime)
             return "Chưa có giờ mở cửa phù hợp cho chi nhánh của bạn để tính khoảng chưa có lịch.";
         var bookings = await db.Schedules.Where(s => s.PTID == TrainerId && s.TrainingDate >= from && s.TrainingDate < to)
-            .Select(s => new { s.TrainingDate, s.StartTime, s.EndTime, s.Status }).ToListAsync(token);
+            .Select(s => new { s.TrainingDate, s.StartTime, s.EndTime, s.Status }).ReadCompleteAsync(token);
         var now = DateTime.Now;
         var lines = new List<string>();
         foreach (var day in days.Where(d => d >= now.Date))
@@ -78,7 +79,7 @@ public sealed partial class GeminiChatSession
 
     private async Task<StudentSnapshot> ReadTrainerStudentAsync(int studentId, CancellationToken token)
     {
-        using var db = new AppDbContext();
+        using var db = OpenChatDb();
         await RequireTrainerStudentAsync(db, studentId, token);
         var today = DateTime.Today;
         var name = await db.Members.Where(m => m.MemberID == studentId).Select(m => m.FullName).SingleAsync(token);
@@ -162,7 +163,7 @@ public sealed partial class GeminiChatSession
 
     public async Task<int> SaveTrainerPlanAsync(int studentId, string title, string goal, string content, string nutrition, CancellationToken token)
     {
-        using var db = new AppDbContext();
+        using var db = OpenChatDb();
         await RequireTrainerStudentAsync(db, studentId, token);
         if (string.IsNullOrWhiteSpace(title) || title.Length > 200 || string.IsNullOrWhiteSpace(goal) || goal.Length > 200 ||
             WorkoutTable.Read(content).Length == 0 || string.IsNullOrWhiteSpace(nutrition))
@@ -186,4 +187,3 @@ public sealed partial class GeminiChatSession
         return plan.TrainingPlanId;
     }
 }
-

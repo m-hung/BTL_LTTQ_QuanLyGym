@@ -8,6 +8,8 @@ namespace QuanLyGym.BLL.Services;
 
 public sealed class TrainingPlanService(int accountId, int memberId, int reviewerPtId = 0)
 {
+    internal Func<AppDbContext> OpenChatDb { get; init; } = () => new AppDbContext();
+
     public const string Pending = "Pending";
     public const string Approved = "Approved";
     private const string ReviewNotificationTitle = "Giáo án chờ PT duyệt";
@@ -33,13 +35,13 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
 
     public List<PlanView> MemberPlans()
     {
-        using var db = new AppDbContext();
+        using var db = OpenChatDb();
         return Project(Mine(db).OrderByDescending(p => p.TrainingPlanId)).ToList();
     }
 
     public List<PlanView> PendingPlans()
     {
-        using var db = new AppDbContext();
+        using var db = OpenChatDb();
         return Project(WaitingForMe(db).OrderBy(p => p.TrainingPlanId)).ToList();
     }
 
@@ -49,13 +51,13 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
 
     public async Task<int> CountUnreadReviewNotificationsAsync(CancellationToken token)
     {
-        await using var db = new AppDbContext();
+        await using var db = OpenChatDb();
         return await ReviewerNotifications(db).CountAsync(n => !n.IsRead, token);
     }
 
     public async Task<List<Notification>> RecentReviewNotificationsAsync(CancellationToken token)
     {
-        await using var db = new AppDbContext();
+        await using var db = OpenChatDb();
         return await ReviewerNotifications(db).AsNoTracking()
             .OrderBy(n => n.IsRead).ThenByDescending(n => n.CreatedAt).ThenByDescending(n => n.NotificationID)
             .Take(8).ToListAsync(token);
@@ -63,7 +65,7 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
 
     public async Task MarkReviewNotificationsReadAsync(int? notificationId, CancellationToken token)
     {
-        await using var db = new AppDbContext();
+        await using var db = OpenChatDb();
         var unread = ReviewerNotifications(db).Where(n => !n.IsRead);
         if (notificationId.HasValue) unread = unread.Where(n => n.NotificationID == notificationId.Value);
         await unread.ExecuteUpdateAsync(change => change.SetProperty(n => n.IsRead, true), token);
@@ -71,7 +73,7 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
 
     public int SaveDraft(string goal, string content, string nutrition, int? reviewerId = null)
     {
-        using var db = new AppDbContext();
+        using var db = OpenChatDb();
         if (memberId <= 0 || !db.Members.Any(m => m.MemberID == memberId && m.AccountID == accountId))
             throw new InvalidOperationException("Không tìm thấy hồ sơ hội viên hiện tại.");
         var plan = new TrainingPlan
@@ -96,7 +98,7 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
 
     public List<TrainerOption> Trainers()
     {
-        using var db = new AppDbContext();
+        using var db = OpenChatDb();
         return EligibleTrainers(db)
             .OrderByDescending(p => p.FullName.Contains("Nam"))
             .ThenBy(p => p.FullName)
@@ -106,7 +108,7 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
 
     public void RequestReview(int id, int ptId)
     {
-        using var db = new AppDbContext();
+        using var db = OpenChatDb();
         var plan = FindOwnedAi(db, id);
         if (plan.ReviewStatus == Pending) throw new InvalidOperationException("Giáo án đang chờ PT duyệt.");
         PrepareReviewRequest(db, plan, ptId);
@@ -127,7 +129,7 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
 
     public void UpdateMemberPlan(int id, string action)
     {
-        using var db = new AppDbContext();
+        using var db = OpenChatDb();
         var plan = FindOwnedAi(db, id);
         if (action == "withdraw")
         {
@@ -146,7 +148,7 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
 
     public void Approve(PlanView selected, string? revisedContent, string note)
     {
-        using var db = new AppDbContext();
+        using var db = OpenChatDb();
         var plan = WaitingForMe(db).Include(p => p.Member).SingleOrDefault(p => p.TrainingPlanId == selected.TrainingPlanId)
             ?? throw new InvalidOperationException("Giáo án không còn chờ bạn duyệt.");
         db.Entry(plan).Property(p => p.Version).OriginalValue = selected.Version;
@@ -175,4 +177,3 @@ public sealed class TrainingPlanService(int accountId, int memberId, int reviewe
             AccountID = recipientId, Title = title, Content = message.Length > 500 ? message[..500] : message
         });
 }
-

@@ -22,10 +22,12 @@ namespace QuanLyGym.BLL.Services
     /// </summary>
     public class ChatbotBLL
     {
+        internal Func<AppDbContext> OpenChatDb { get; init; } = () => new AppDbContext();
+
         /// <summary>
         /// Xử lý câu hỏi của người dùng và trả về phản hồi thông minh dựa trên Database & logic Gym
         /// </summary>
-        public async Task<string> ProcessUserMessageAsync(string prompt)
+        public async Task<string> ProcessUserMessageAsync(string prompt, CancellationToken token = default)
         {
             if (string.IsNullOrWhiteSpace(prompt))
             {
@@ -34,39 +36,44 @@ namespace QuanLyGym.BLL.Services
 
             string cleanPrompt = prompt.Trim();
             string lower = cleanPrompt.ToLower();
+            string plain = string.Concat(lower.Replace('đ', 'd').Normalize(NormalizationForm.FormD)
+                .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
 
             // 1. Kiểm tra yêu cầu Tính chỉ số BMI
-            if (lower.Contains("bmi") || (lower.Contains("cao") && lower.Contains("nặng")))
+            if (plain.Contains("bmi") || (plain.Contains("cao") && plain.Contains("nang")))
             {
-                return await HandleBmiCalculationAsync(cleanPrompt);
+                return await HandleBmiCalculationAsync(cleanPrompt,token);
             }
 
+            if (lower.Contains("gói") || Regex.IsMatch(plain, @"\bgoi\b"))
+                return await GetPackageInformationFromDbAsync(lower,token);
+
             // 2. Tra cứu thông tin Huấn luyện viên cá nhân (PT) trong Database
-            if (lower.Contains("pt") || lower.Contains("huấn luyện viên") || lower.Contains("hlv") || lower.Contains("thầy dạy") || lower.Contains("cô dạy"))
+            if (Regex.IsMatch(plain, @"\b(pt|hlv)\b") || plain.Contains("huan luyen vien") || plain.Contains("thay day") || plain.Contains("co day"))
             {
-                return await GetPtInformationFromDbAsync(lower);
+                return await GetPtInformationFromDbAsync(lower,token);
             }
 
             // 3. Tra cứu Gói tập & Bảng giá trong Database
-            if (lower.Contains("gói") || lower.Contains("giá") || lower.Contains("bảng giá") || lower.Contains("học phí") || lower.Contains("chi phí") || lower.Contains("đăng ký"))
+            if (plain.Contains("bang gia") || plain.Contains("hoc phi") || plain.Contains("chi phi") || plain.Contains("dang ky") || Regex.IsMatch(plain, @"\bgia\b"))
             {
-                return await GetPackageInformationFromDbAsync(lower);
+                return await GetPackageInformationFromDbAsync(lower,token);
             }
 
             // 4. Tra cứu Chi nhánh, Địa chỉ, Giờ mở cửa trong Database
-            if (lower.Contains("chi nhánh") || lower.Contains("địa chỉ") || lower.Contains("ở đâu") || lower.Contains("giờ mở") || lower.Contains("mở cửa") || lower.Contains("đóng cửa") || lower.Contains("sđt") || lower.Contains("liên hệ") || lower.Contains("hotline"))
+            if (plain.Contains("chi nhanh") || plain.Contains("dia chi") || plain.Contains("o dau") || plain.Contains("gio mo") || plain.Contains("mo cua") || plain.Contains("dong cua") || plain.Contains("sdt") || plain.Contains("lien he") || plain.Contains("hotline"))
             {
-                return await GetBranchInformationFromDbAsync();
+                return await GetBranchInformationFromDbAsync(token);
             }
 
             // 5. Tra cứu Trang thiết bị, Phòng tập trong Database
-            if (lower.Contains("thiết bị") || lower.Contains("máy tập") || lower.Contains("dụng cụ") || lower.Contains("phòng tập"))
+            if (plain.Contains("thiet bi") || plain.Contains("may tap") || plain.Contains("dung cu") || plain.Contains("phong tap"))
             {
-                return await GetEquipmentInformationFromDbAsync();
+                return await GetEquipmentInformationFromDbAsync(token);
             }
 
             // 6. Chào hỏi
-            if (lower.Contains("chào") || lower.Contains("hello") || lower == "hi" || lower == "alo" || lower == "hey")
+            if (plain.Contains("chao") || plain.Contains("hello") || plain == "hi" || plain == "alo" || plain == "hey")
             {
                 return "Chào bạn! 👋 Tôi là Trợ lý AI kết nối trực tiếp với hệ thống dữ liệu QuanLyGym.\n" +
                        "Tôi có thể hỗ trợ bạn:\n" +
@@ -79,7 +86,7 @@ namespace QuanLyGym.BLL.Services
             }
 
             // 7. Kiến thức dinh dưỡng & Tập luyện
-            if (lower.Contains("lịch tập") || lower.Contains("tập gì") || lower.Contains("bài tập"))
+            if (plain.Contains("lich tap") || plain.Contains("tap gi") || plain.Contains("bai tap"))
             {
                 return "💡 Gợi ý lịch tập phù hợp theo mục tiêu:\n" +
                        "1. Lịch Push - Pull - Legs (6 buổi/tuần): Tối ưu tăng cơ cho người tập trung cấp trở lên.\n" +
@@ -88,7 +95,7 @@ namespace QuanLyGym.BLL.Services
                        "👉 Bạn có thể kết hợp kèm cùng Huấn luyện viên PT tại phòng để được hướng dẫn form chuẩn nhất!";
             }
 
-            if (lower.Contains("giảm mỡ") || lower.Contains("giảm cân") || lower.Contains("cardio"))
+            if (plain.Contains("giam mo") || plain.Contains("giam can") || plain.Contains("cardio"))
             {
                 return "🔥 Hướng dẫn Giảm mỡ chuẩn khoa học:\n" +
                        "• Nguyên lý: Calo nạp vào < Calo tiêu thụ (Thâm hụt 300 - 500 kcal/ngày).\n" +
@@ -96,7 +103,7 @@ namespace QuanLyGym.BLL.Services
                        "• Bạn hãy gõ: 'tính bmi cao ... nặng ...' để tôi đo chính xác chỉ số cơ thể của bạn nhé!";
             }
 
-            if (lower.Contains("tăng cơ") || lower.Contains("protein") || lower.Contains("whey") || lower.Contains("dinh dưỡng"))
+            if (plain.Contains("tang co") || plain.Contains("protein") || plain.Contains("whey") || plain.Contains("dinh duong"))
             {
                 return "🥩 Nguyên tắc Tăng cơ tối ưu:\n" +
                        "• Nạp đủ đạm: 1.6g - 2.2g Protein / mỗi kg trọng lượng cơ thể.\n" +
@@ -114,12 +121,12 @@ namespace QuanLyGym.BLL.Services
         /// <summary>
         /// Phân tích và tính chỉ số BMI từ nội dung người dùng nhập
         /// </summary>
-        private async Task<string> HandleBmiCalculationAsync(string text)
+        private async Task<string> HandleBmiCalculationAsync(string text,CancellationToken token)
         {
             // Trích xuất chiều cao và cân nặng bằng Regex
             (double? heightCm, double? weightKg) = ExtractHeightAndWeight(text);
 
-            if (!heightCm.HasValue || !weightKg.HasValue)
+            if (!heightCm.HasValue || !weightKg.HasValue || heightCm is < 50 or > 260 || weightKg is < 10 or > 500)
             {
                 return "📊 Hướng dẫn tính chỉ số BMI:\n" +
                        "Bạn vui lòng nhập theo cú pháp ví dụ:\n" +
@@ -131,67 +138,22 @@ namespace QuanLyGym.BLL.Services
             double bmi = weightKg.Value / (hM * hM);
             double bmiRounded = Math.Round(bmi, 1);
 
-            // Cân nặng lý tưởng theo chuẩn Châu Á (BMI: 18.5 - 22.9)
-            double idealMinWeight = Math.Round(18.5 * hM * hM, 1);
-            double idealMaxWeight = Math.Round(22.9 * hM * hM, 1);
-
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("📋 KẾT QUẢ PHÂN TÍCH CHỈ SỐ BMI CỦA BẠN:");
             sb.AppendLine($"• Chiều cao: {heightCm.Value:0.#} cm ({hM:0.00} m)");
             sb.AppendLine($"• Cân nặng: {weightKg.Value:0.#} kg");
             sb.AppendLine($"• Chỉ số BMI: {bmiRounded:0.0}");
-            sb.AppendLine($"• Cân nặng chuẩn lý tưởng: {idealMinWeight} kg - {idealMaxWeight} kg");
-            sb.AppendLine();
-
-            string status;
-            string advice;
-            string recommendedPtSpecialty;
-
-            if (bmi < 18.5)
-            {
-                status = "Thiếu cân (Gầy) - Underweight";
-                advice = "• Mục tiêu: TĂNG CƠ & TĂNG CÂN LÀNH MẠNH.\n" +
-                         "• Dinh dưỡng: Thặng dư Calo (+300 đến +500 kcal/ngày), bổ sung Protein (Thịt bò, Ức gà, Trứng, Whey).\n" +
-                         "• Tập luyện: Tập tạ kháng lực nặng 8-10 reps/hiệp, hạn chế Cardio quá nhiều.";
-                recommendedPtSpecialty = "Tăng cơ";
-            }
-            else if (bmi <= 22.9)
-            {
-                status = "Thể trạng Bình thường / Lý tưởng - Normal";
-                advice = "• Chúc mừng bạn! Bạn đang sở hữu chỉ số thể hình rất cân đối.\n" +
-                         "• Mục tiêu: DUY TRÌ & TĂNG ĐỘ SĂN CHẮC (Recomposition).\n" +
-                         "• Tập luyện: Đa dạng các bài tập compound và duy trì chế độ ăn lành mạnh.";
-                recommendedPtSpecialty = "Tăng cơ, Giảm mỡ";
-            }
-            else if (bmi <= 24.9)
-            {
-                status = "Tiền béo phì (Thừa cân nhẹ) - Overweight";
-                advice = "• Mục tiêu: GIẢM MỠ & SIẾT CƠ.\n" +
-                         "• Dinh dưỡng: Thâm hụt Calo nhẹ (-300 kcal/ngày), cắt giảm đồ ngọt, nước ngọt có ga và tinh bột nhanh.\n" +
-                         "• Tập luyện: Kết hợp tập tạ và 20-30 phút Cardio/HIIT sau buổi tập.";
-                recommendedPtSpecialty = "Giảm mỡ";
-            }
-            else
-            {
-                status = "Béo phì (Cần chú ý sức khỏe) - Obese";
-                advice = "• Mục tiêu: GIẢM MỠ AN TOÀN & BẢO VỆ KHỚP GỐI.\n" +
-                         "• Dinh dưỡng: Kiểm soát Calo nghiêm ngặt, ưu tiên rau xanh, chất xơ và đạm nạc.\n" +
-                         "• Tập luyện: Bắt đầu với đi bộ dốc, đạp xe, bơi lội, tránh các bài nhảy mạnh dồn áp lực lên khớp gối.\n" +
-                         "• Khuyến nghị: Rất nên có Huấn luyện viên PT đồng hành để giám sát nhịp tim và giáo án an toàn.";
-                recommendedPtSpecialty = "Giảm mỡ";
-            }
-
-            sb.AppendLine($"👉 Đánh giá thể trạng: {status}");
-            sb.AppendLine(advice);
+            sb.AppendLine("BMI chỉ là chỉ số tham khảo. Hãy trao đổi với chuyên gia nếu cần đánh giá sức khỏe cá nhân.");
+            string recommendedPtSpecialty = bmi < 18.5 ? "Tăng cơ" : bmi > 22.9 ? "Giảm mỡ" : "Tăng cơ, Giảm mỡ";
 
             // Gợi ý PT từ Database phù hợp với thể trạng
             try
             {
-                using var db = new AppDbContext();
+                using var db = OpenChatDb();
                 var ptMatch = await db.PTs
                     .Include(p => p.Branch)
                     .Where(p => p.Status && p.Specialization.Contains(recommendedPtSpecialty))
-                    .FirstOrDefaultAsync();
+                    .FirstOrDefaultAsync(token);
 
                 if (ptMatch != null)
                 {
@@ -201,7 +163,7 @@ namespace QuanLyGym.BLL.Services
                     sb.AppendLine($"• Hotline: {ptMatch.Phone} | Chi nhánh: {ptMatch.Branch?.BranchName ?? "Hệ thống"}");
                 }
             }
-            catch
+            catch (Exception) when (!token.IsCancellationRequested)
             {
                 // Bỏ qua lỗi DB nếu chưa kết nối được để vẫn trả về kết quả BMI cho người dùng
             }
@@ -298,15 +260,15 @@ namespace QuanLyGym.BLL.Services
         /// <summary>
         /// Lấy thông tin Huấn luyện viên PT trực tiếp từ bảng PTs trong SQL Server
         /// </summary>
-        private async Task<string> GetPtInformationFromDbAsync(string query)
+        private async Task<string> GetPtInformationFromDbAsync(string query,CancellationToken token)
         {
             try
             {
-                using var db = new AppDbContext();
+                using var db = OpenChatDb();
                 var pts = await db.PTs
                     .Include(p => p.Branch)
                     .Where(p => p.Status)
-                    .ToListAsync();
+                    .Take(200).ToListAsync(token);
 
                 if (pts == null || pts.Count == 0)
                 {
@@ -341,9 +303,9 @@ namespace QuanLyGym.BLL.Services
                 sb.AppendLine("👉 Bạn có thể đăng ký gói tập có kèm PT để được hướng dẫn giáo án 1-1 tối ưu nhất!");
                 return sb.ToString().TrimEnd();
             }
-            catch (Exception ex)
+            catch (Exception) when (!token.IsCancellationRequested)
             {
-                return $"⚠️ Không thể kết nối đến cơ sở dữ liệu SQL Server: {ex.Message}\n" +
+                return $"⚠️ Không thể kết nối đến cơ sở dữ liệu SQL Server.\n" +
                        "Vui lòng đảm bảo SQL Server (SQLEXPRESS) đang chạy và Database 'QuanLyGymFullDB' đã được tạo.";
             }
         }
@@ -351,18 +313,21 @@ namespace QuanLyGym.BLL.Services
         /// <summary>
         /// Lấy thông tin các Gói tập & Bảng giá trực tiếp từ bảng Packages trong SQL Server
         /// </summary>
-        private async Task<string> GetPackageInformationFromDbAsync(string query)
+        private async Task<string> GetPackageInformationFromDbAsync(string query,CancellationToken token)
         {
             try
             {
-                using var db = new AppDbContext();
-                var packages = await db.Packages
-                    .Include(p => p.Branch)
-                    .Where(p => p.Status)
-                    .OrderBy(p => p.Price)
-                    .ToListAsync();
-
-                if (packages == null || packages.Count == 0)
+                using var db = OpenChatDb();
+                var available = db.Packages.AsNoTracking().Include(p => p.Branch).Where(p => p.Status);
+                if (Regex.IsMatch(query, @"\bpt\b"))
+                {
+                    var withPt = !Regex.IsMatch(query, @"\b(không|khong)\s+(kèm |kem |có |co )?pt\b");
+                    available = available.Where(p => p.IsPTPackage == withPt);
+                }
+                int limit = query.Contains("rẻ nhất") || query.Contains("re nhat") ? 1 : 200;
+                var packages = await available.OrderBy(p => p.Price).ThenBy(p => p.PackageID)
+                    .Take(limit).ToListAsync(token);
+                if (packages.Count == 0)
                 {
                     return "Hiện tại hệ thống chưa có thông tin gói tập khả dụng.";
                 }
@@ -391,23 +356,23 @@ namespace QuanLyGym.BLL.Services
                 sb.AppendLine("🎁 Đăng ký ngay hôm nay tại quầy Lễ tân hoặc liên hệ Hotline để nhận ưu đãi tập thử!");
                 return sb.ToString().TrimEnd();
             }
-            catch (Exception ex)
+            catch (Exception) when (!token.IsCancellationRequested)
             {
-                return $"⚠️ Không thể kết nối cơ sở dữ liệu SQL Server: {ex.Message}";
+                return $"⚠️ Không thể kết nối cơ sở dữ liệu SQL Server.";
             }
         }
 
         /// <summary>
         /// Lấy thông tin Chi nhánh, Địa chỉ, Hotline và Giờ hoạt động từ bảng Branches
         /// </summary>
-        private async Task<string> GetBranchInformationFromDbAsync()
+        private async Task<string> GetBranchInformationFromDbAsync(CancellationToken token)
         {
             try
             {
-                using var db = new AppDbContext();
+                using var db = OpenChatDb();
                 var branches = await db.Branches
                     .Where(b => b.Status)
-                    .ToListAsync();
+                    .Take(200).ToListAsync(token);
 
                 if (branches == null || branches.Count == 0)
                 {
@@ -429,27 +394,27 @@ namespace QuanLyGym.BLL.Services
 
                 return sb.ToString().TrimEnd();
             }
-            catch (Exception ex)
+            catch (Exception) when (!token.IsCancellationRequested)
             {
-                return $"⚠️ Lỗi kết nối cơ sở dữ liệu: {ex.Message}";
+                return $"⚠️ Lỗi kết nối cơ sở dữ liệu.";
             }
         }
 
         /// <summary>
         /// Lấy thông tin Trang thiết bị từ bảng Equipments
         /// </summary>
-        private async Task<string> GetEquipmentInformationFromDbAsync()
+        private async Task<string> GetEquipmentInformationFromDbAsync(CancellationToken token)
         {
             try
             {
-                using var db = new AppDbContext();
+                using var db = OpenChatDb();
                 var equipments = await db.Equipments
                     .Include(e => e.Room)
-                    .ToListAsync();
+                    .Take(200).ToListAsync(token);
 
                 if (equipments == null || equipments.Count == 0)
                 {
-                    return "Phòng tập được trang bị đầy đủ máy tập Cardio, Giàn tạ khối, Tạ tay đa dạng và khu vực dãn cơ chuẩn quốc tế.";
+                    return "Chưa có dữ liệu thiết bị phù hợp.";
                 }
 
                 int total = equipments.Count;
@@ -469,9 +434,9 @@ namespace QuanLyGym.BLL.Services
 
                 return sb.ToString().TrimEnd();
             }
-            catch (Exception ex)
+            catch (Exception) when (!token.IsCancellationRequested)
             {
-                return $"⚠️ Lỗi kết nối cơ sở dữ liệu: {ex.Message}";
+                return $"⚠️ Lỗi kết nối cơ sở dữ liệu.";
             }
         }
 
