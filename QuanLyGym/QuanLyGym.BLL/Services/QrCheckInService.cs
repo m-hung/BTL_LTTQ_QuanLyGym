@@ -90,7 +90,8 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
             DateTime today = now.Date;
             DateTime earliest = now.AddMinutes(-5);
             var membership = await db.Memberships
-                .Where(item => item.MemberID == memberId && item.Status == "Active" &&
+                .Where(item => item.MemberID == memberId &&
+                    (item.Status == "Đang hoạt động" || item.Status == "Active") &&
                     item.StartDate <= now && item.EndDate >= today)
                 .Select(item => new
                 {
@@ -113,7 +114,7 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
                     .Where(item => item.MemberID == memberId)
                     .OrderByDescending(item => item.EndDate >= today)
                     .ThenByDescending(item => item.EndDate).ThenByDescending(item => item.MembershipID)
-                    .Select(item => new { item.EndDate, PackageName = item.Package!.PackageName })
+                    .Select(item => new { item.EndDate, item.Status, PackageName = item.Package!.PackageName })
                     .FirstOrDefaultAsync();
                 if (latest == null)
                 {
@@ -135,7 +136,12 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
 
                 memberDetails = memberDetails with { Package = latest.PackageName, EndDate = latest.EndDate };
                 bool isExpired = latest.EndDate < today;
-                string invalidNote = isExpired ? $"{latest.PackageName} (Hết hạn)" : $"{latest.PackageName} (Không hợp lệ)";
+                bool isPending = string.Equals(latest.Status, "Pending", StringComparison.OrdinalIgnoreCase);
+                string invalidNote = isExpired
+                    ? $"{latest.PackageName} (Hết hạn)"
+                    : isPending
+                        ? $"{latest.PackageName} (Chưa thanh toán)"
+                        : $"{latest.PackageName} (Không hợp lệ)";
                 db.CheckIns.Add(new CheckIn
                 {
                     MemberID = memberId,
@@ -148,9 +154,12 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
                 await db.SaveChangesAsync();
                 await transaction.CommitAsync();
                 var invalidVisit = new QrCheckInVisit(lookup.MemberName!, FormatCode(cardId), invalidNote, now, method, "Rejected");
+                string invalidMessage = isPending
+                    ? "Gói tập chưa thanh toán."
+                    : "Gói tập chưa bắt đầu hoặc hiện không hoạt động.";
                 return isExpired
                     ? new(QrCheckInStatus.ExpiredMembership, "Hướng dẫn hội viên gia hạn gói tập.", invalidVisit, memberDetails)
-                    : new(QrCheckInStatus.InvalidMembership, "Gói tập chưa bắt đầu hoặc hiện không hoạt động.", invalidVisit, memberDetails);
+                    : new(QrCheckInStatus.InvalidMembership, invalidMessage, invalidVisit, memberDetails);
             }
 
             memberDetails = memberDetails with { Package = membership.PackageName, EndDate = membership.EndDate };

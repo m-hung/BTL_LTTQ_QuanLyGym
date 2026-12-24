@@ -54,35 +54,35 @@ namespace QuanLyGym.DAL.Migrations
                 keyColumn: "AccountID",
                 keyValue: 2,
                 column: "Email",
-                value: "nam.nguyen@quanlygym.vn");
+                value: "nam.nguyen@titangym.vn");
 
             migrationBuilder.UpdateData(
                 table: "Accounts",
                 keyColumn: "AccountID",
                 keyValue: 3,
                 column: "Email",
-                value: "bich.tran@quanlygym.vn");
+                value: "bich.tran@titangym.vn");
 
             migrationBuilder.UpdateData(
                 table: "Accounts",
                 keyColumn: "AccountID",
                 keyValue: 4,
                 column: "Email",
-                value: "minh.duc@quanlygym.vn");
+                value: "minh.duc@titangym.vn");
 
             migrationBuilder.UpdateData(
                 table: "Accounts",
                 keyColumn: "AccountID",
                 keyValue: 5,
                 column: "Email",
-                value: "thao.phan@quanlygym.vn");
+                value: "thao.phan@titangym.vn");
 
             migrationBuilder.UpdateData(
                 table: "Accounts",
                 keyColumn: "AccountID",
                 keyValue: 6,
                 column: "Email",
-                value: "long.vu@quanlygym.vn");
+                value: "long.vu@titangym.vn");
 
             migrationBuilder.UpdateData(
                 table: "Accounts",

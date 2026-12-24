@@ -287,7 +287,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
             grid.RowStyles.Clear();
             for (int r = 0; r < 4; r++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 25f));
 
-            string pkgName = activeMembership?.Package?.PackageName ?? (isClassic ? "Gói tập tự do (Classic)" : "Chưa kích hoạt gói");
+            string pkgName = activeMembership?.Package?.PackageName ?? "Chưa kích hoạt gói";
             string startDate = activeMembership?.StartDate.ToString("dd/MM/yyyy") ?? "--";
             string endDate = activeMembership?.EndDate.ToString("dd/MM/yyyy") ?? "--";
             string price = activeMembership != null ? activeMembership.Price.ToString("N0") + " VNĐ" : "-- VNĐ";

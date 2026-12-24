@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -264,7 +264,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0912.888.999",
                 Email = "nam.dang@investcorp.vn",
                 Address = "Penthouse Vista Verde, P. Thạnh Mỹ Lợi, Quận 2, TP.HCM",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 Tier = "VIP Diamond",
                 PackageName = "Gói Diamond 12 Tháng Thượng Lưu",
                 RegisterDate = DateTime.Today.AddDays(-120),
@@ -292,7 +292,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0987.654.321",
                 Email = "minhtu.tech@fpt.com",
                 Address = "Số 15 ngõ 82 Duy Tân, Q. Cầu Giấy, Hà Nội",
-                BranchName = "GymFit Cầu Giấy - Duy Tân",
+                BranchName = "TitanGym Cầu Giấy - Duy Tân",
                 Tier = "Gold",
                 PackageName = "Gói Gold 6 Tháng Năng Động",
                 RegisterDate = DateTime.Today.AddDays(-175),
@@ -320,7 +320,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0934.112.233",
                 Email = "phuonganh.nguyen@gmail.com",
                 Address = "Chung cư Vinhomes Central Park, Q. Bình Thạnh, TP.HCM",
-                BranchName = "GymFit Bình Thạnh - Landmark",
+                BranchName = "TitanGym Bình Thạnh - Landmark",
                 Tier = "Platinum",
                 PackageName = "Gói Platinum 12 Tháng Toàn Diện",
                 RegisterDate = DateTime.Today.AddDays(-3), // Mới 3 ngày trước
@@ -348,7 +348,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0908.776.655",
                 Email = "bichngoc.design@studio.vn",
                 Address = "Số 45 Tràng Tiền, Hoàn Kiếm, Hà Nội",
-                BranchName = "GymFit Hoàn Kiếm - Tràng Tiền",
+                BranchName = "TitanGym Hoàn Kiếm - Tràng Tiền",
                 Tier = "Silver",
                 PackageName = "Gói Silver 3 Tháng Tiêu Chuẩn",
                 RegisterDate = DateTime.Today.AddDays(-82),
@@ -376,7 +376,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0945.334.455",
                 Email = "phucle.student@hust.edu.vn",
                 Address = "Ký túc xá Bách Khoa, Hai Bà Trưng, Hà Nội",
-                BranchName = "GymFit Cầu Giấy - Duy Tân",
+                BranchName = "TitanGym Cầu Giấy - Duy Tân",
                 Tier = "Classic",
                 PackageName = "Gói Classic 6 Tháng Tiết Kiệm",
                 RegisterDate = DateTime.Today.AddDays(-7),
@@ -404,7 +404,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0972.123.789",
                 Email = "quochung.pham@vinfast.vn",
                 Address = "Số 120 Hai Bà Trưng, Quận 1, TP.HCM",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 Tier = "Gold",
                 PackageName = "Gói Gold 12 Tháng Toàn Năng",
                 RegisterDate = DateTime.Today.AddDays(-90),
@@ -432,7 +432,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0963.882.114",
                 Email = "kimoanh.do@techcombank.com.vn",
                 Address = "Tòa nhà Keangnam, Mễ Trì, Nam Từ Liêm, Hà Nội",
-                BranchName = "GymFit Cầu Giấy - Duy Tân",
+                BranchName = "TitanGym Cầu Giấy - Duy Tân",
                 Tier = "Silver",
                 PackageName = "Gói Silver 3 Tháng Tiêu Chuẩn",
                 RegisterDate = DateTime.Today.AddDays(-94),
@@ -460,7 +460,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0918.555.777",
                 Email = "baochau.ngo@danangresort.vn",
                 Address = "Biệt thự Euro Village, Sơn Trà, TP. Đà Nẵng",
-                BranchName = "GymFit Hải Châu - Bạch Đằng",
+                BranchName = "TitanGym Hải Châu - Bạch Đằng",
                 Tier = "VIP Diamond",
                 PackageName = "Gói Diamond 12 Tháng Thượng Lưu",
                 RegisterDate = DateTime.Today.AddDays(-40),
@@ -488,7 +488,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0938.999.444",
                 Email = "thuylinh.hoang@vietnamairlines.com",
                 Address = "Đoàn tiếp viên VNA, P. 2, Q. Tân Bình, TP.HCM",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 Tier = "Platinum",
                 PackageName = "Gói Platinum 12 Tháng Toàn Quốc",
                 RegisterDate = DateTime.Today.AddDays(-60),
@@ -516,7 +516,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0977.443.221",
                 Email = "thanhbui.sales@vingroup.net",
                 Address = "Tòa Landmark 81, Vinhomes Central Park, Bình Thạnh",
-                BranchName = "GymFit Bình Thạnh - Landmark",
+                BranchName = "TitanGym Bình Thạnh - Landmark",
                 Tier = "Gold",
                 PackageName = "Gói Gold 6 Tháng Năng Động",
                 RegisterDate = DateTime.Today.AddDays(-168),
@@ -544,7 +544,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0983.221.889",
                 Email = "dungnguyen.koc@tiktok.com",
                 Address = "Số 88 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
-                BranchName = "GymFit Hoàn Kiếm - Tràng Tiền",
+                BranchName = "TitanGym Hoàn Kiếm - Tràng Tiền",
                 Tier = "Silver",
                 PackageName = "Gói Silver 6 Tháng Tiêu Chuẩn",
                 RegisterDate = DateTime.Today.AddDays(-2),
@@ -572,7 +572,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Phone = "0915.667.889",
                 Email = "haidang.trinh@shipping.vn",
                 Address = "Số 204 Nguyễn Thị Minh Khai, Quận 3, TP.HCM",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 Tier = "Gold",
                 PackageName = "Gói Gold 12 Tháng Toàn Năng",
                 RegisterDate = DateTime.Today.AddDays(-150),
@@ -1211,7 +1211,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
             foreach (var m in list)
             {
-                string branchShort = m.BranchName.Replace("GymFit ", "");
+                string branchShort = m.BranchName.Replace("TitanGym ", "");
                 int age = DateTime.Today.Year - m.DateOfBirth.Year;
                 string genderAge = $"{m.Gender} ({age}t)";
 

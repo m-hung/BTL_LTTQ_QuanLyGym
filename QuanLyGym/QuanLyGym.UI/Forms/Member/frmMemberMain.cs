@@ -210,13 +210,20 @@ namespace QuanLyGym.UI.Forms.Member
 
             bool isClassic = QuanLyGym.UI.Services.MemberService.Instance.IsClassicMember();
             var activeMembership = QuanLyGym.UI.Services.MemberService.Instance.GetActiveMembership();
-            string pkgName = activeMembership?.Package?.PackageName ?? (isClassic ? "Classic" : "VIP Diamond");
+            string badgeText = activeMembership == null
+                ? "● CHƯA CÓ GÓI"
+                : isClassic
+                    ? "● HỘI VIÊN CLASSIC"
+                    : $"● {(activeMembership.Package?.PackageName ?? "VIP DIAMOND").ToUpper()}";
+            Color badgeColor = activeMembership == null
+                ? Color.FromArgb(251, 191, 36)
+                : isClassic ? Color.FromArgb(56, 189, 248) : Color.FromArgb(52, 211, 153);
 
             Label lblBadge = new Label
             {
-                Text = isClassic ? "● HỘI VIÊN CLASSIC" : $"● {pkgName.ToUpper()}",
+                Text = badgeText,
                 Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
-                ForeColor = isClassic ? Color.FromArgb(56, 189, 248) : Color.FromArgb(52, 211, 153),
+                ForeColor = badgeColor,
                 Location = new Point(avatarSize + (int)(14 * dpiScale), (int)(38 * dpiScale)),
                 AutoSize = true,
                 UseMnemonic = false

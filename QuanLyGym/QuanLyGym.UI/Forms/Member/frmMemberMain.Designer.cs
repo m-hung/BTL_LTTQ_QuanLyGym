@@ -27,7 +27,7 @@ namespace QuanLyGym.UI.Forms.Member
             MinimumSize = new Size(1100, 680);
             Name = "frmMemberMain";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "TITAN FITNESS CLUB - HỆ THỐNG QUẢN LÝ DÀNH CHO HỘI VIÊN";
+            Text = "TITAN GYM - HỆ THỐNG QUẢN LÝ DÀNH CHO HỘI VIÊN";
             ResumeLayout(false);
         }
 

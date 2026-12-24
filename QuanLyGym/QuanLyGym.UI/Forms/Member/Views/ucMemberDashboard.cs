@@ -74,6 +74,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
         private RoundedPanel CreateWelcomeBanner(float scale)
         {
             bool isClassic = MemberService.Instance.IsClassicMember();
+            bool hasActivePackage = MemberService.Instance.GetActiveMembership() != null;
 
             RoundedPanel banner = new RoundedPanel
             {
@@ -95,7 +96,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             Button btnCheckInQuick = new Button
             {
-                Text = isClassic ? "📸 Quẹt thẻ vào cửa" : "📸 Điểm danh ngay",
+                Text = !hasActivePackage ? "⚡ Đăng ký gói tập" : (isClassic ? "📸 Quẹt thẻ vào cửa" : "📸 Điểm danh ngay"),
                 Dock = DockStyle.Fill,
                 Font = UITheme.FontBold,
                 BackColor = Color.FromArgb(16, 185, 129), // Emerald
@@ -167,6 +168,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
             table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             bool isClassic = MemberService.Instance.IsClassicMember();
+            bool hasActivePackage = MemberService.Instance.GetActiveMembership() != null;
             var membership = MemberService.Instance.GetActiveMembership();
             var latestProgress = MemberService.Instance.GetLatestProgress();
             string weightStr = latestProgress != null ? $"{latestProgress.Weight:0.0} kg" : "Chưa có dữ liệu";
@@ -197,7 +199,8 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 {
                     remainDaysText = "Chưa kích hoạt gói tập";
                 }
-                var card1 = CreateCardWidget("GÓI TẬP HỘI VIÊN", "Classic", remainDaysText, "🏷️", Color.FromArgb(79, 70, 229), progressVal, scale);
+                string pkgTitle = membership?.Package?.PackageName ?? "Chưa có gói";
+                var card1 = CreateCardWidget("GÓI TẬP HỘI VIÊN", pkgTitle, remainDaysText, "🏷️", Color.FromArgb(79, 70, 229), progressVal, scale);
 
                 // 2. Thẻ THỜI GIAN TẬP GẦN NHẤT (Truy xuất từ bảng CheckIns)
                 string lastWorkoutTime = "Chưa có lượt tập";
@@ -383,6 +386,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
         private TableLayoutPanel CreateTwoColumnContent(float scale)
         {
             bool isClassic = MemberService.Instance.IsClassicMember();
+            bool hasActivePackage = MemberService.Instance.GetActiveMembership() != null;
 
             TableLayoutPanel table = new TableLayoutPanel
             {

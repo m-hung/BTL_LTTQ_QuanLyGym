@@ -53,7 +53,7 @@ namespace QuanLyGym.UI.Forms.Member
         {
             this.SuspendLayout();
             this.AutoScaleMode = AutoScaleMode.None;
-            this.Text = "Danh Sách Huấn Luyện Viên (PT) - Titan Fitness";
+            this.Text = "Danh Sách Huấn Luyện Viên (PT) - Titan Gym";
             this.StartPosition = FormStartPosition.CenterScreen;
             this.ClientSize = new Size(1000, 680);
             this.MinimumSize = new Size(850, 580);

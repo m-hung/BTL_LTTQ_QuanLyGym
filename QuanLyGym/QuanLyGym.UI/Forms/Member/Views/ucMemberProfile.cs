@@ -417,7 +417,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
             {
                 var member = MemberService.Instance.GetCurrentMember();
                 var activeMembership = MemberService.Instance.GetActiveMembership();
-                string pkgName = activeMembership?.Package?.PackageName ?? (MemberService.Instance.IsClassicMember() ? "Classic" : "Hội viên");
+                string pkgName = activeMembership?.Package?.PackageName ?? "Chưa có gói tập";
 
                 if (member != null)
                 {

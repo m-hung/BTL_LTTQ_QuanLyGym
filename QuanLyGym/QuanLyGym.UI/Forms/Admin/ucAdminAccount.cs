@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -156,7 +156,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "tuan.tran@gymfit.vn",
                 Phone = "0903.112.334",
                 SubRoleOrTitle = "Quản lý Chi nhánh",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 3, 15),
                 LastLogin = DateTime.Now.AddHours(-2)
@@ -170,7 +170,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "huy.pham@gymfit.vn",
                 Phone = "0982.556.778",
                 SubRoleOrTitle = "Quản lý Chi nhánh",
-                BranchName = "GymFit Hoàn Kiếm - Tràng Tiền",
+                BranchName = "TitanGym Hoàn Kiếm - Tràng Tiền",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 4, 10),
                 LastLogin = DateTime.Now.AddHours(-5)
@@ -214,7 +214,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "long.vu@gymfit.vn",
                 Phone = "0908.123.456",
                 SubRoleOrTitle = "HLV Thể hình Cá nhân",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 2, 10),
                 LastLogin = DateTime.Now.AddMinutes(-35)
@@ -228,7 +228,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "thao.phan@gymfit.vn",
                 Phone = "0938.654.321",
                 SubRoleOrTitle = "HLV Yoga & Pilates",
-                BranchName = "GymFit Bình Thạnh - Landmark",
+                BranchName = "TitanGym Bình Thạnh - Landmark",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 3, 1),
                 LastLogin = DateTime.Now.AddHours(-1)
@@ -242,7 +242,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "vinh.le@gymfit.vn",
                 Phone = "0977.889.900",
                 SubRoleOrTitle = "HLV Boxing & Kickfit",
-                BranchName = "GymFit Hoàn Kiếm - Tràng Tiền",
+                BranchName = "TitanGym Hoàn Kiếm - Tràng Tiền",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 3, 15),
                 LastLogin = DateTime.Now.AddHours(-3)
@@ -256,7 +256,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "bich.tran@gymfit.vn",
                 Phone = "0912.345.678",
                 SubRoleOrTitle = "HLV Trưởng Chi Nhánh",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 1, 15),
                 LastLogin = DateTime.Now.AddHours(-4)
@@ -270,7 +270,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "tuan.hoang@gymfit.vn",
                 Phone = "0944.556.677",
                 SubRoleOrTitle = "HLV Thể hình Cá nhân",
-                BranchName = "GymFit Cầu Giấy - Duy Tân",
+                BranchName = "TitanGym Cầu Giấy - Duy Tân",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 4, 1),
                 LastLogin = DateTime.Now.AddDays(-1)
@@ -284,7 +284,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "mai.nguyen@gymfit.vn",
                 Phone = "0968.112.233",
                 SubRoleOrTitle = "HLV Yoga & Giãn cơ",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 5, 12),
                 LastLogin = DateTime.Now.AddDays(-2)
@@ -298,7 +298,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "linh.do@gymfit.vn",
                 Phone = "0981.234.567",
                 SubRoleOrTitle = "Nhân viên Lễ tân",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 2, 20),
                 LastLogin = DateTime.Now.AddMinutes(-10)
@@ -312,7 +312,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "chau.ngo@gymfit.vn",
                 Phone = "0919.876.543",
                 SubRoleOrTitle = "Nhân viên Lễ tân",
-                BranchName = "GymFit Hoàn Kiếm - Tràng Tiền",
+                BranchName = "TitanGym Hoàn Kiếm - Tràng Tiền",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 3, 25),
                 LastLogin = DateTime.Now.AddHours(-6)
@@ -326,7 +326,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "nam.vo@gymfit.vn",
                 Phone = "0933.445.566",
                 SubRoleOrTitle = "Nhân viên Thu ngân & Bán hàng",
-                BranchName = "GymFit Bình Thạnh - Landmark",
+                BranchName = "TitanGym Bình Thạnh - Landmark",
                 IsActive = true,
                 CreatedAt = new DateTime(2025, 4, 18),
                 LastLogin = DateTime.Now.AddDays(-1)
@@ -354,7 +354,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Email = "khoa.bui@gymfit.vn",
                 Phone = "0989.112.334",
                 SubRoleOrTitle = "HLV Thể hình Cá nhân",
-                BranchName = "GymFit Cầu Giấy - Duy Tân",
+                BranchName = "TitanGym Cầu Giấy - Duy Tân",
                 IsActive = false, // Nghỉ việc / Đang khóa
                 CreatedAt = new DateTime(2025, 1, 10),
                 LastLogin = DateTime.Now.AddDays(-45)
@@ -369,7 +369,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Đặng Hoàng Nam",
                 MemberCode = "HV-101",
                 Tier = "VIP Diamond",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 Email = "nam.dang@investcorp.vn",
                 Phone = "0912.888.999",
                 IsActive = true,
@@ -384,7 +384,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Lê Thị Thu Hà",
                 MemberCode = "HV-102",
                 Tier = "Gold",
-                BranchName = "GymFit Bình Thạnh - Landmark",
+                BranchName = "TitanGym Bình Thạnh - Landmark",
                 Email = "thuha.le@techcombank.com.vn",
                 Phone = "0987.654.321",
                 IsActive = true,
@@ -399,7 +399,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Trần Minh Đức",
                 MemberCode = "HV-103",
                 Tier = "Platinum",
-                BranchName = "GymFit Hoàn Kiếm - Tràng Tiền",
+                BranchName = "TitanGym Hoàn Kiếm - Tràng Tiền",
                 Email = "minhduc.tran@vinfast.vn",
                 Phone = "0909.112.233",
                 IsActive = true,
@@ -414,7 +414,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Võ Thảo Vy",
                 MemberCode = "HV-104",
                 Tier = "Silver",
-                BranchName = "GymFit Cầu Giấy - Duy Tân",
+                BranchName = "TitanGym Cầu Giấy - Duy Tân",
                 Email = "thaovy.vo@shopee.vn",
                 Phone = "0932.445.566",
                 IsActive = true,
@@ -429,7 +429,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Phạm Tuấn Dũng",
                 MemberCode = "HV-105",
                 Tier = "Classic",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 Email = "tuandung.pham@fpt.com.vn",
                 Phone = "0971.223.344",
                 IsActive = true,
@@ -444,7 +444,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Nguyễn Lan Hương",
                 MemberCode = "HV-106",
                 Tier = "VIP Diamond",
-                BranchName = "GymFit Hoàn Kiếm - Tràng Tiền",
+                BranchName = "TitanGym Hoàn Kiếm - Tràng Tiền",
                 Email = "lanhuong.nguyen@vietjetair.com",
                 Phone = "0915.778.899",
                 IsActive = true,
@@ -459,7 +459,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Bùi Văn Thành",
                 MemberCode = "HV-110",
                 Tier = "Gold",
-                BranchName = "GymFit Bình Thạnh - Landmark",
+                BranchName = "TitanGym Bình Thạnh - Landmark",
                 Email = "thanhbui.sales@vingroup.net",
                 Phone = "0977.443.221",
                 IsActive = true,
@@ -474,7 +474,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Hoàng Thuỳ Linh",
                 MemberCode = "HV-109",
                 Tier = "Platinum",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 Email = "thuylinh.hoang@vietnamairlines.com",
                 Phone = "0938.999.444",
                 IsActive = true,
@@ -489,7 +489,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Phan Quỳnh Mai",
                 MemberCode = "HV-113",
                 Tier = "Silver",
-                BranchName = "GymFit Hoàn Kiếm - Tràng Tiền",
+                BranchName = "TitanGym Hoàn Kiếm - Tràng Tiền",
                 Email = "quynhmai.phan@hust.edu.vn",
                 Phone = "0946.332.112",
                 IsActive = true,
@@ -504,7 +504,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Đinh Quang Sáng",
                 MemberCode = "HV-114",
                 Tier = "Classic",
-                BranchName = "GymFit Cầu Giấy - Duy Tân",
+                BranchName = "TitanGym Cầu Giấy - Duy Tân",
                 Email = "quangsang.dinh@gmail.com",
                 Phone = "0904.556.778",
                 IsActive = true,
@@ -519,7 +519,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 FullName = "Trịnh Hải Đăng",
                 MemberCode = "HV-112",
                 Tier = "Gold",
-                BranchName = "GymFit Quận 1 - Bến Nghé",
+                BranchName = "TitanGym Quận 1 - Bến Nghé",
                 Email = "haidang.trinh@shipping.vn",
                 Phone = "0915.667.889",
                 IsActive = false, // Tạm bảo lưu / Khóa

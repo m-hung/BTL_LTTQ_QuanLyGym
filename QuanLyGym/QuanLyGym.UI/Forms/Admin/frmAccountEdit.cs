@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -295,10 +295,10 @@ namespace QuanLyGym.UI.Forms.Admin
             };
             _cboBranch.Items.AddRange(new object[]
             {
-                "GymFit Quận 1 - Bến Nghé",
-                "GymFit Bình Thạnh - Landmark",
-                "GymFit Hoàn Kiếm - Tràng Tiền",
-                "GymFit Cầu Giấy - Duy Tân",
+                "TitanGym Quận 1 - Bến Nghé",
+                "TitanGym Bình Thạnh - Landmark",
+                "TitanGym Hoàn Kiếm - Tràng Tiền",
+                "TitanGym Cầu Giấy - Duy Tân",
                 "Tất cả chi nhánh (Toàn hệ thống)"
             });
             SelectComboItem(_cboBranch, _account.BranchName);

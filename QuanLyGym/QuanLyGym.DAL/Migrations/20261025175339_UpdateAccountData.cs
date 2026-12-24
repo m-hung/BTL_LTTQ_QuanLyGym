@@ -112,19 +112,19 @@ namespace QuanLyGym.DAL.Migrations
                 keyColumn: "BranchID",
                 keyValue: 1,
                 columns: new[] { "Address", "BranchName", "Email", "Phone" },
-                values: new object[] { "123 Nguyễn Thị Minh Khai, Phường Bến Thành, Quận 1, TP. HCM", "QuanLyGym Quận 1", "quan1@quanlygym.vn", "02838221122" });
+                values: new object[] { "123 Nguyễn Thị Minh Khai, Phường Bến Thành, Quận 1, TP. HCM", "TitanGym Quận 1", "quan1@titangym.vn", "02838221122" });
 
             migrationBuilder.UpdateData(
                 table: "Branches",
                 keyColumn: "BranchID",
                 keyValue: 2,
                 columns: new[] { "Address", "BranchName", "Email", "Phone" },
-                values: new object[] { "456 Điện Biên Phủ, Phường 25, Quận Bình Thạnh, TP. HCM", "QuanLyGym Bình Thạnh", "binhthanh@quanlygym.vn", "02838332233" });
+                values: new object[] { "456 Điện Biên Phủ, Phường 25, Quận Bình Thạnh, TP. HCM", "TitanGym Bình Thạnh", "binhthanh@titangym.vn", "02838332233" });
 
             migrationBuilder.InsertData(
                 table: "Branches",
                 columns: new[] { "BranchID", "Address", "BranchName", "CloseTime", "Email", "OpenTime", "Phone", "Status" },
-                values: new object[] { 3, "789 Nguyễn Lương Bằng, Phường Tân Phú, Quận 7, TP. HCM", "QuanLyGym Quận 7", new TimeSpan(0, 22, 0, 0, 0), "quan7@quanlygym.vn", new TimeSpan(0, 6, 0, 0, 0), "02838443344", true });
+                values: new object[] { 3, "789 Nguyễn Lương Bằng, Phường Tân Phú, Quận 7, TP. HCM", "TitanGym Quận 7", new TimeSpan(0, 22, 0, 0, 0), "quan7@titangym.vn", new TimeSpan(0, 6, 0, 0, 0), "02838443344", true });
 
             migrationBuilder.UpdateData(
                 table: "CheckInImages",
@@ -238,12 +238,12 @@ namespace QuanLyGym.DAL.Migrations
                 keyColumn: "PTID",
                 keyValue: 1,
                 columns: new[] { "Email", "Experience", "Specialization" },
-                values: new object[] { "nam.nguyen@quanlygym.vn", 6, "Tăng cơ Hypertrophy & Dinh dưỡng" });
+                values: new object[] { "nam.nguyen@titangym.vn", 6, "Tăng cơ Hypertrophy & Dinh dưỡng" });
 
             migrationBuilder.InsertData(
                 table: "PTs",
                 columns: new[] { "PTID", "AccountID", "BranchID", "DateOfBirth", "Email", "Experience", "FullName", "Gender", "Phone", "Specialization", "Status" },
-                values: new object[] { 2, 3, 1, new DateTime(1997, 8, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), "bich.tran@quanlygym.vn", 5, "Trần Thị Bích", "Nữ", "0943210987", "Giảm mỡ Siết cơ & Pilates/Yoga", true });
+                values: new object[] { 2, 3, 1, new DateTime(1997, 8, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), "bich.tran@titangym.vn", 5, "Trần Thị Bích", "Nữ", "0943210987", "Giảm mỡ Siết cơ & Pilates/Yoga", true });
 
             migrationBuilder.UpdateData(
                 table: "Progresses",
@@ -308,13 +308,13 @@ namespace QuanLyGym.DAL.Migrations
                 columns: new[] { "StaffID", "BaseSalary", "BranchID", "DateOfBirth", "Email", "FullName", "Gender", "PTID", "Phone", "Role", "Status", "WorkShift" },
                 values: new object[,]
                 {
-                    { 1, 16000000m, 1, new DateTime(1995, 5, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), "nam.nguyen@quanlygym.vn", "Nguyễn Văn Nam", "Nam", 1, "0988888888", "PT", true, "Ca cố định: 08:00 - 16:00 (Thứ 2 - CN)" },
-                    { 6, 9000000m, 1, new DateTime(2000, 3, 10, 0, 0, 0, 0, DateTimeKind.Unspecified), "lananh.tn@quanlygym.vn", "Nguyễn Thị Lan Anh", "Nữ", null, "0912345679", "Thu ngân", true, "Ca sáng (06:00 - 14:00)" },
-                    { 7, 9000000m, 2, new DateTime(1999, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), "quanghuy.tn@quanlygym.vn", "Trần Quang Huy", "Nam", null, "0934567891", "Thu ngân", true, "Ca chiều (14:00 - 22:00)" },
-                    { 9, 7500000m, 1, new DateTime(1980, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), "maile.tv@quanlygym.vn", "Lê Thị Mai", "Nữ", null, "0905111222", "Tạp vụ", true, "Ca sáng (06:00 - 14:00)" },
-                    { 10, 7500000m, 2, new DateTime(1982, 10, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), "saunguyen.tv@quanlygym.vn", "Nguyễn Thị Sáu", "Nữ", null, "0932333444", "Tạp vụ", true, "Ca chiều (14:00 - 22:00)" },
-                    { 12, 8500000m, 1, new DateTime(1978, 1, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), "dungbui.bv@quanlygym.vn", "Bùi Văn Dũng", "Nam", null, "0911777888", "Bảo vệ", true, "Ca ngày (06:00 - 18:00)" },
-                    { 13, 9000000m, 2, new DateTime(1983, 6, 30, 0, 0, 0, 0, DateTimeKind.Unspecified), "haingo.bv@quanlygym.vn", "Ngô Quang Hải", "Nam", null, "0944888999", "Bảo vệ", true, "Ca đêm (18:00 - 06:00)" }
+                    { 1, 16000000m, 1, new DateTime(1995, 5, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), "nam.nguyen@titangym.vn", "Nguyễn Văn Nam", "Nam", 1, "0988888888", "PT", true, "Ca cố định: 08:00 - 16:00 (Thứ 2 - CN)" },
+                    { 6, 9000000m, 1, new DateTime(2000, 3, 10, 0, 0, 0, 0, DateTimeKind.Unspecified), "lananh.tn@titangym.vn", "Nguyễn Thị Lan Anh", "Nữ", null, "0912345679", "Thu ngân", true, "Ca sáng (06:00 - 14:00)" },
+                    { 7, 9000000m, 2, new DateTime(1999, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified), "quanghuy.tn@titangym.vn", "Trần Quang Huy", "Nam", null, "0934567891", "Thu ngân", true, "Ca chiều (14:00 - 22:00)" },
+                    { 9, 7500000m, 1, new DateTime(1980, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), "maile.tv@titangym.vn", "Lê Thị Mai", "Nữ", null, "0905111222", "Tạp vụ", true, "Ca sáng (06:00 - 14:00)" },
+                    { 10, 7500000m, 2, new DateTime(1982, 10, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), "saunguyen.tv@titangym.vn", "Nguyễn Thị Sáu", "Nữ", null, "0932333444", "Tạp vụ", true, "Ca chiều (14:00 - 22:00)" },
+                    { 12, 8500000m, 1, new DateTime(1978, 1, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), "dungbui.bv@titangym.vn", "Bùi Văn Dũng", "Nam", null, "0911777888", "Bảo vệ", true, "Ca ngày (06:00 - 18:00)" },
+                    { 13, 9000000m, 2, new DateTime(1983, 6, 30, 0, 0, 0, 0, DateTimeKind.Unspecified), "haingo.bv@titangym.vn", "Ngô Quang Hải", "Nam", null, "0944888999", "Bảo vệ", true, "Ca đêm (18:00 - 06:00)" }
                 });
 
             migrationBuilder.InsertData(
@@ -376,9 +376,9 @@ namespace QuanLyGym.DAL.Migrations
                 columns: new[] { "PTID", "AccountID", "BranchID", "DateOfBirth", "Email", "Experience", "FullName", "Gender", "Phone", "Specialization", "Status" },
                 values: new object[,]
                 {
-                    { 3, 4, 2, new DateTime(1994, 3, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), "minh.duc@quanlygym.vn", 7, "Nguyễn Đức Minh", "Nam", "0987543210", "Powerlifting & Thể hình chuyên nghiệp", true },
-                    { 4, 5, 2, new DateTime(1998, 11, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), "thao.phan@quanlygym.vn", 4, "Phan Thị Thảo", "Nữ", "0921098765", "Cardio HIIT & Định hình vóc dáng", true },
-                    { 5, 6, 3, new DateTime(1996, 9, 8, 0, 0, 0, 0, DateTimeKind.Unspecified), "long.vu@quanlygym.vn", 5, "Vũ Hoàng Long", "Nam", "0909876543", "Phục hồi chức năng & Vận động", true }
+                    { 3, 4, 2, new DateTime(1994, 3, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), "minh.duc@titangym.vn", 7, "Nguyễn Đức Minh", "Nam", "0987543210", "Powerlifting & Thể hình chuyên nghiệp", true },
+                    { 4, 5, 2, new DateTime(1998, 11, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), "thao.phan@titangym.vn", 4, "Phan Thị Thảo", "Nữ", "0921098765", "Cardio HIIT & Định hình vóc dáng", true },
+                    { 5, 6, 3, new DateTime(1996, 9, 8, 0, 0, 0, 0, DateTimeKind.Unspecified), "long.vu@titangym.vn", 5, "Vũ Hoàng Long", "Nam", "0909876543", "Phục hồi chức năng & Vận động", true }
                 });
 
             migrationBuilder.InsertData(
@@ -395,10 +395,10 @@ namespace QuanLyGym.DAL.Migrations
                 columns: new[] { "StaffID", "BaseSalary", "BranchID", "DateOfBirth", "Email", "FullName", "Gender", "PTID", "Phone", "Role", "Status", "WorkShift" },
                 values: new object[,]
                 {
-                    { 2, 15500000m, 1, new DateTime(1997, 8, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), "bich.tran@quanlygym.vn", "Trần Thị Bích", "Nữ", 2, "0943210987", "PT", true, "Ca cố định: 14:00 - 22:00 (Thứ 2 - CN)" },
-                    { 8, 9500000m, 3, new DateTime(2001, 5, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), "minhchau.tn@quanlygym.vn", "Đặng Minh Châu", "Nữ", null, "0966222333", "Thu ngân", true, "Ca xoay (08:00 - 17:00)" },
-                    { 11, 7500000m, 3, new DateTime(1985, 4, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), "ngahoang.tv@quanlygym.vn", "Hoàng Thị Nga", "Nữ", null, "0988444555", "Tạp vụ", true, "Ca sáng (06:00 - 14:00)" },
-                    { 14, 8500000m, 3, new DateTime(1986, 9, 17, 0, 0, 0, 0, DateTimeKind.Unspecified), "tuando.bv@quanlygym.vn", "Đỗ Văn Tuấn", "Nam", null, "0977999000", "Bảo vệ", true, "Ca ngày (06:00 - 18:00)" }
+                    { 2, 15500000m, 1, new DateTime(1997, 8, 14, 0, 0, 0, 0, DateTimeKind.Unspecified), "bich.tran@titangym.vn", "Trần Thị Bích", "Nữ", 2, "0943210987", "PT", true, "Ca cố định: 14:00 - 22:00 (Thứ 2 - CN)" },
+                    { 8, 9500000m, 3, new DateTime(2001, 5, 18, 0, 0, 0, 0, DateTimeKind.Unspecified), "minhchau.tn@titangym.vn", "Đặng Minh Châu", "Nữ", null, "0966222333", "Thu ngân", true, "Ca xoay (08:00 - 17:00)" },
+                    { 11, 7500000m, 3, new DateTime(1985, 4, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), "ngahoang.tv@titangym.vn", "Hoàng Thị Nga", "Nữ", null, "0988444555", "Tạp vụ", true, "Ca sáng (06:00 - 14:00)" },
+                    { 14, 8500000m, 3, new DateTime(1986, 9, 17, 0, 0, 0, 0, DateTimeKind.Unspecified), "tuando.bv@titangym.vn", "Đỗ Văn Tuấn", "Nam", null, "0977999000", "Bảo vệ", true, "Ca ngày (06:00 - 18:00)" }
                 });
 
             migrationBuilder.InsertData(
@@ -513,9 +513,9 @@ namespace QuanLyGym.DAL.Migrations
                 columns: new[] { "StaffID", "BaseSalary", "BranchID", "DateOfBirth", "Email", "FullName", "Gender", "PTID", "Phone", "Role", "Status", "WorkShift" },
                 values: new object[,]
                 {
-                    { 3, 16500000m, 2, new DateTime(1994, 3, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), "minh.duc@quanlygym.vn", "Nguyễn Đức Minh", "Nam", 3, "0987543210", "PT", true, "Ca cố định: 08:00 - 16:00 (Thứ 2 - CN)" },
-                    { 4, 14500000m, 2, new DateTime(1998, 11, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), "thao.phan@quanlygym.vn", "Phan Thị Thảo", "Nữ", 4, "0921098765", "PT", true, "Ca cố định: 14:00 - 22:00 (Thứ 2 - CN)" },
-                    { 5, 15000000m, 3, new DateTime(1996, 9, 8, 0, 0, 0, 0, DateTimeKind.Unspecified), "long.vu@quanlygym.vn", "Vũ Hoàng Long", "Nam", 5, "0909876543", "PT", true, "Ca cố định: 09:00 - 17:00 (Thứ 2 - CN)" }
+                    { 3, 16500000m, 2, new DateTime(1994, 3, 25, 0, 0, 0, 0, DateTimeKind.Unspecified), "minh.duc@titangym.vn", "Nguyễn Đức Minh", "Nam", 3, "0987543210", "PT", true, "Ca cố định: 08:00 - 16:00 (Thứ 2 - CN)" },
+                    { 4, 14500000m, 2, new DateTime(1998, 11, 12, 0, 0, 0, 0, DateTimeKind.Unspecified), "thao.phan@titangym.vn", "Phan Thị Thảo", "Nữ", 4, "0921098765", "PT", true, "Ca cố định: 14:00 - 22:00 (Thứ 2 - CN)" },
+                    { 5, 15000000m, 3, new DateTime(1996, 9, 8, 0, 0, 0, 0, DateTimeKind.Unspecified), "long.vu@titangym.vn", "Vũ Hoàng Long", "Nam", 5, "0909876543", "PT", true, "Ca cố định: 09:00 - 17:00 (Thứ 2 - CN)" }
                 });
 
             migrationBuilder.InsertData(

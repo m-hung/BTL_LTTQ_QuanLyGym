@@ -106,8 +106,11 @@ namespace QuanLyGym.UI.Services
                 return db.Memberships
                     .Include(m => m.Package)
                     .Include(m => m.Branch)
-                    .OrderByDescending(m => m.MembershipID)
-                    .FirstOrDefault(m => m.MemberID == CurrentMemberId && m.Status == "Đang hoạt động");
+                    .Where(m => m.MemberID == CurrentMemberId && m.Status == "Đang hoạt động")
+                    .OrderByDescending(m => m.EndDate >= DateTime.Today)
+                    .ThenByDescending(m => m.EndDate)
+                    .ThenByDescending(m => m.MembershipID)
+                    .FirstOrDefault();
             }
             catch
             {

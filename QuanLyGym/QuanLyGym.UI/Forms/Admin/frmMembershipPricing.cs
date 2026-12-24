@@ -201,7 +201,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
             var lblSub = new Label
             {
-                Text = "Áp dụng đồng bộ trên toàn hệ thống GymFit - Hỗ trợ nâng cấp linh hoạt bù chênh lệch",
+                Text = "Áp dụng đồng bộ trên toàn hệ thống Titan Gym - Hỗ trợ nâng cấp linh hoạt bù chênh lệch",
                 Font = new Font("Segoe UI", 8.5F),
                 ForeColor = MutedColor,
                 AutoSize = true,

@@ -14,8 +14,7 @@ namespace QuanLyGym.UI.Forms.Common
             Format = DateTimePickerFormat.Custom,
             CustomFormat = "dd/MM/yyyy",
             MaxDate = DateTime.Today.AddDays(-1),
-            ShowCheckBox = true,
-            Checked = false
+            Value = DateTime.Today.AddYears(-18)
         };
         private readonly ComboBox _gender = new() { DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly ComboBox _branch = new() { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -103,7 +102,23 @@ namespace QuanLyGym.UI.Forms.Common
             }
 
             int feedbackRow = 1 + (inputs.Length + 1) / 2 * 2;
-            fields.Controls.Add(_feedback, 0, feedbackRow);
+            var showPassword = new CheckBox
+            {
+                Text = "Hiện mật khẩu",
+                AutoSize = true,
+                ForeColor = Color.FromArgb(51, 65, 85),
+                Margin = new Padding(3, 0, 3, 6)
+            };
+            showPassword.CheckedChanged += (_, _) =>
+            {
+                bool show = showPassword.Checked;
+                _password.UseSystemPasswordChar = !show;
+                _confirmPassword.UseSystemPasswordChar = !show;
+            };
+            fields.Controls.Add(showPassword, 0, feedbackRow);
+            fields.SetColumnSpan(showPassword, 2);
+
+            fields.Controls.Add(_feedback, 0, feedbackRow + 1);
             fields.SetColumnSpan(_feedback, 2);
 
             var back = new LinkLabel
@@ -126,9 +141,9 @@ namespace QuanLyGym.UI.Forms.Common
             _register.Cursor = Cursors.Hand;
             _register.Click += Register_Click;
 
-            fields.Controls.Add(_register, 0, feedbackRow + 1);
+            fields.Controls.Add(_register, 0, feedbackRow + 2);
             fields.SetColumnSpan(_register, 2);
-            fields.Controls.Add(back, 0, feedbackRow + 2);
+            fields.Controls.Add(back, 0, feedbackRow + 3);
             fields.SetColumnSpan(back, 2);
 
             content.Controls.Add(fields);
@@ -157,7 +172,7 @@ namespace QuanLyGym.UI.Forms.Common
             });
             brand.Controls.Add(new Label
             {
-                Text = "GYM MANAGER",
+                Text = "TITAN GYM",
                 Font = new Font("Segoe UI", 24, FontStyle.Bold),
                 ForeColor = Color.White,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -201,12 +216,12 @@ namespace QuanLyGym.UI.Forms.Common
             }
         }
 
-        private void Register_Click(object? sender, EventArgs e)
+        private async void Register_Click(object? sender, EventArgs e)
         {
             _feedback.Text = string.Empty;
-            if (!_birthDate.Checked || _branch.SelectedItem is not RegistrationBranch branch)
+            if (_branch.SelectedItem is not RegistrationBranch branch)
             {
-                _feedback.Text = "Vui lòng chọn ngày sinh và chi nhánh.";
+                _feedback.Text = "Vui lòng chọn chi nhánh.";
                 return;
             }
 
@@ -217,7 +232,9 @@ namespace QuanLyGym.UI.Forms.Common
 
             try
             {
-                string? error = _service.Register(registration);
+                string? error = await Task.Run(() => _service.Register(registration));
+                if (IsDisposed)
+                    return;
                 if (error != null)
                 {
                     _feedback.Text = error;
@@ -230,12 +247,16 @@ namespace QuanLyGym.UI.Forms.Common
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.TraceError(ex.ToString());
-                _feedback.Text = "Không thể hoàn tất đăng ký. Vui lòng thử lại.";
+                if (!IsDisposed)
+                    _feedback.Text = "Không thể hoàn tất đăng ký. Vui lòng thử lại.";
             }
             finally
             {
-                UseWaitCursor = false;
-                _register.Enabled = true;
+                if (!IsDisposed)
+                {
+                    UseWaitCursor = false;
+                    _register.Enabled = true;
+                }
             }
         }
     }

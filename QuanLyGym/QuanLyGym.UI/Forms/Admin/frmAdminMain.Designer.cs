@@ -1,4 +1,4 @@
-namespace QuanLyGym.UI.Forms.Admin
+﻿namespace QuanLyGym.UI.Forms.Admin
 {
     partial class frmAdminMain
     {
@@ -135,7 +135,7 @@ namespace QuanLyGym.UI.Forms.Admin
             lblBrand.Name = "lblBrand";
             lblBrand.Size = new Size(85, 28);
             lblBrand.TabIndex = 1;
-            lblBrand.Text = "GYMFIT";
+            lblBrand.Text = "TITAN GYM";
             // 
             // lblBrandSub
             // 
@@ -884,7 +884,7 @@ namespace QuanLyGym.UI.Forms.Admin
             MinimumSize = new Size(1461, 1018);
             Name = "frmAdminMain";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "GYMFIT - Admin Portal";
+            Text = "TitanGym - Admin Portal";
             Load += frmAdminMain_Load;
             Shown += frmAdminMain_Shown;
             pnlHeader.ResumeLayout(false);

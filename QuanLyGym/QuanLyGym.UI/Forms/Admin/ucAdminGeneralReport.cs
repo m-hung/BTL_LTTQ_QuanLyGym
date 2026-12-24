@@ -148,7 +148,7 @@ namespace QuanLyGym.UI.Forms.Admin
             int? exportMonth = cboMonth.SelectedIndex <= 0 ? null : cboMonth.SelectedIndex;
             int? exportBranchId = cboBranch.SelectedIndex <= 0 ? null : _branches.Keys.ElementAtOrDefault(cboBranch.SelectedIndex - 1);
 
-            using var dialog = new SaveFileDialog { Filter = "Excel (*.xls)|*.xls", FileName = $"BaoCao_TongHop_GymFit_{exportYear}{(exportMonth.HasValue ? $"_T{exportMonth.Value:D2}" : "")}_{DateTime.Now:yyyyMMdd_HHmm}.xls" };
+            using var dialog = new SaveFileDialog { Filter = "Excel (*.xls)|*.xls", FileName = $"BaoCao_TongHop_TitanGym_{exportYear}{(exportMonth.HasValue ? $"_T{exportMonth.Value:D2}" : "")}_{DateTime.Now:yyyyMMdd_HHmm}.xls" };
             if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
             try
             {

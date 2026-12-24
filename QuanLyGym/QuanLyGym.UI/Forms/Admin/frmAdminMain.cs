@@ -1228,10 +1228,10 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 using (SaveFileDialog sfd = new SaveFileDialog())
                 {
-                    sfd.Title = "Xuất báo cáo tổng quan GymFit từ Database";
+                    sfd.Title = "Xuất báo cáo tổng quan Titan Gym từ Database";
                     sfd.Filter = "Excel có định dạng (*.xls)|*.xls|Trang web HTML (*.html)|*.html";
                     sfd.DefaultExt = "xls";
-                    sfd.FileName = $"BaoCao_DoanhThu_GymFit_{DateTime.Now:yyyyMMdd_HHmm}.xls";
+                    sfd.FileName = $"BaoCao_DoanhThu_TitanGym_{DateTime.Now:yyyyMMdd_HHmm}.xls";
 
                     if (sfd.ShowDialog() == DialogResult.OK)
                     {

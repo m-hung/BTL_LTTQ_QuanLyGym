@@ -98,7 +98,7 @@ namespace QuanLyGym.UI.Forms.Common
             lblBrand.Name = "lblBrand";
             lblBrand.Size = new Size(360, 48);
             lblBrand.TabIndex = 1;
-            lblBrand.Text = "GYM MANAGER";
+            lblBrand.Text = "TITAN GYM";
             lblBrand.TextAlign = ContentAlignment.MiddleCenter;
             //
             // lblLogo
@@ -315,7 +315,7 @@ namespace QuanLyGym.UI.Forms.Common
             lblFooter.Name = "lblFooter";
             lblFooter.Size = new Size(320, 20);
             lblFooter.TabIndex = 10;
-            lblFooter.Text = "© 2026 Gym Manager";
+            lblFooter.Text = "© 2026 Titan Gym";
             lblFooter.TextAlign = ContentAlignment.MiddleCenter;
             //
             // frmLogin
@@ -331,7 +331,7 @@ namespace QuanLyGym.UI.Forms.Common
             MaximizeBox = false;
             Name = "frmLogin";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "Đăng nhập - Quản lý phòng Gym";
+            Text = "Đăng nhập - Titan Gym";
             Shown += frmLogin_Shown;
             pnlLeft.ResumeLayout(false);
             pnlRight.ResumeLayout(false);
