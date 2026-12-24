@@ -111,7 +111,7 @@ namespace QuanLyGym.BLL.Services.PT
                         result.Add(new PTMemberSummaryDto
                         {
                             MemberID = memberId,
-                            MemberCode = $"HV{memberId:D3}",
+                            MemberCode = !string.IsNullOrWhiteSpace(member.MemberCode) ? member.MemberCode : $"HV{memberId:D5}",
                             Initials = PTDisplayHelper.Initials(member.FullName),
                             FullName = member.FullName,
                             Phone = member.Phone ?? string.Empty,

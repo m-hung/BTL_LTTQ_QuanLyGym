@@ -68,6 +68,52 @@ internal sealed class TrainingPlansView : UserControl
 
     private void ApplyReviewAppearance(SplitContainer split, TabControl tabs)
     {
+        if (!reviewing)
+        {
+            BackColor = split.BackColor = QuanLyGym.UI.Utils.UITheme.Background;
+            ForeColor = QuanLyGym.UI.Utils.UITheme.TextDark;
+            Padding = new Padding(16);
+            split.SplitterWidth = 12;
+            split.FixedPanel = FixedPanel.Panel1;
+            split.Panel1MinSize = 220;
+            split.Panel1.BackColor = split.Panel2.BackColor = Color.White;
+            split.Panel1.Padding = new Padding(8);
+            split.Panel2.Padding = new Padding(12);
+            list.BackColor = Color.White;
+            list.ForeColor = QuanLyGym.UI.Utils.UITheme.TextDark;
+            selection.ForeColor = QuanLyGym.UI.Utils.UITheme.TextDark;
+            active.ForeColor = QuanLyGym.UI.Utils.UITheme.Primary;
+            nutrition.BackColor = Color.White;
+            nutrition.ForeColor = QuanLyGym.UI.Utils.UITheme.TextDark;
+            foreach (TabPage tab in tabs.TabPages)
+            {
+                tab.BackColor = Color.White;
+                tab.ForeColor = QuanLyGym.UI.Utils.UITheme.TextDark;
+            }
+            foreach (Control c in Controls)
+            {
+                if (c is FlowLayoutPanel flp)
+                {
+                    flp.BackColor = QuanLyGym.UI.Utils.UITheme.Background;
+                    foreach (Control child in flp.Controls)
+                    {
+                        if (child is Button btn)
+                        {
+                            btn.BackColor = QuanLyGym.UI.Utils.UITheme.Primary;
+                            btn.ForeColor = Color.White;
+                            btn.FlatStyle = FlatStyle.Flat;
+                            btn.FlatAppearance.BorderSize = 0;
+                        }
+                        else if (child is ComboBox cb)
+                        {
+                            cb.BackColor = Color.White;
+                            cb.ForeColor = QuanLyGym.UI.Utils.UITheme.TextDark;
+                        }
+                    }
+                }
+            }
+            return;
+        }
         BackColor = split.BackColor = PTUITheme.BgDark;
         ForeColor = PTUITheme.TextWhite;
         Padding = new Padding(16);

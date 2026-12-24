@@ -943,7 +943,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
             Panel pnlHeader = new Panel { Dock = DockStyle.Top, Height = headerH };
             Label lblTitle = new Label
             {
-                Text = "📅 LỊCH TẬP SẮP TỚI TRONG TUẦN",
+                Text = "📅 LỊCH SỬ LỊCH HẸN PT",
                 Font = UITheme.FontSection,
                 ForeColor = UITheme.TextDark,
                 AutoSize = true,
@@ -985,22 +985,35 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             try
             {
-                var upcoming = MemberService.Instance.GetUpcomingSchedules();
-                if (upcoming.Count > 0)
+                var schedules = MemberService.Instance.GetAllSchedules()
+                    .OrderByDescending(s => s.TrainingDate)
+                    .ThenByDescending(s => s.StartTime)
+                    .Take(10)
+                    .ToList();
+                if (schedules.Count > 0)
                 {
-                    foreach (var s in upcoming.Take(6))
+                    foreach (var s in schedules)
                     {
-                        string dateStr = s.TrainingDate.Date == DateTime.Today ? "Hôm nay" : s.TrainingDate.ToString("ddd, dd/MM");
+                        string dateStr = s.TrainingDate.Date == DateTime.Today ? "Hôm nay" : s.TrainingDate.ToString("dd/MM/yyyy");
                         string timeStr = $"{s.StartTime:hh\\:mm} - {s.EndTime:hh\\:mm}";
                         string ptName = s.PT?.FullName ?? "HLV Titan";
                         string branchName = s.Branch?.BranchName ?? (s.PT?.Branch?.BranchName ?? "Chi nhánh");
                         string trainingType = !string.IsNullOrEmpty(s.TrainingType) ? s.TrainingType : "Gym Thể hình";
-                        dgv.Rows.Add(dateStr, timeStr, trainingType, ptName, branchName, s.Status ?? "Đã xác nhận");
+                        string statusText = s.Status switch
+                        {
+                            "Completed" => "Hoàn thành",
+                            "Confirmed" => "Đã duyệt",
+                            "Scheduled" => "Đã duyệt",
+                            "Pending" => "Chờ HLV duyệt",
+                            "Cancelled" => "Đã hủy",
+                            _ => s.Status ?? "Chờ HLV duyệt"
+                        };
+                        dgv.Rows.Add(dateStr, timeStr, trainingType, ptName, branchName, statusText);
                     }
                 }
                 else
                 {
-                    dgv.Rows.Add("Chưa có lịch", "--", "Chưa có lịch tập trong tuần", "Nhấn '+ Đặt lịch mới' để xếp lịch", "--", "--");
+                    dgv.Rows.Add("Chưa có lịch", "--", "Chưa có lịch hẹn PT", "Nhấn '+ Đặt lịch mới' để xếp lịch", "--", "--");
                 }
             }
             catch
@@ -1285,13 +1298,15 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             TableLayoutPanel grid = new TableLayoutPanel
             {
-                ColumnCount = 2,
+                ColumnCount = 4,
                 RowCount = 2,
                 Dock = DockStyle.Fill,
                 Padding = new Padding(0, (int)(1 * scale), 0, 0)
             };
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
             grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
             grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
 
@@ -1300,11 +1315,19 @@ namespace QuanLyGym.UI.Forms.Member.Views
             string wStr = prog != null ? $"{prog.Weight:0.0} kg" : "-- kg";
             string fStr = prog != null ? $"{prog.BodyFat:0.0} %" : "-- %";
             string mStr = prog != null ? $"{prog.MuscleMass:0.0} kg" : "-- kg";
+            string bmiStr = prog != null ? $"{prog.BMI:0.0}" : "--";
+            string chestStr = prog != null ? $"{prog.Chest:0.#} cm" : "-- cm";
+            string waistStr = prog != null ? $"{prog.Waist:0.#} cm" : "-- cm";
+            string hipStr = prog != null ? $"{prog.Hip:0.#} cm" : "-- cm";
 
-            grid.Controls.Add(CreateMiniMetric("Chiều cao", hStr, prog != null ? $"BMI: {prog.BMI:0.0}" : "Chưa đo", scale), 0, 0);
+            grid.Controls.Add(CreateMiniMetric("Chiều cao", hStr, prog != null ? "Chỉ số cơ bản" : "Chưa đo", scale), 0, 0);
             grid.Controls.Add(CreateMiniMetric("Cân nặng", wStr, prog != null ? "Gần nhất" : "Chưa đo", scale), 1, 0);
-            grid.Controls.Add(CreateMiniMetric("Tỷ lệ mỡ (Fat)", fStr, prog != null ? "Chỉ số InBody" : "Chưa đo", scale), 0, 1);
-            grid.Controls.Add(CreateMiniMetric("Khối lượng cơ", mStr, prog != null ? "Chỉ số InBody" : "Chưa đo", scale), 1, 1);
+            grid.Controls.Add(CreateMiniMetric("Tỷ lệ mỡ", fStr, prog != null ? "InBody" : "Chưa đo", scale), 2, 0);
+            grid.Controls.Add(CreateMiniMetric("Khối lượng cơ", mStr, prog != null ? "InBody" : "Chưa đo", scale), 3, 0);
+            grid.Controls.Add(CreateMiniMetric("Chỉ số BMI", bmiStr, prog != null ? "Cân đối" : "Chưa đo", scale), 0, 1);
+            grid.Controls.Add(CreateMiniMetric("Vòng ngực", chestStr, prog != null ? "Số đo" : "Chưa đo", scale), 1, 1);
+            grid.Controls.Add(CreateMiniMetric("Vòng eo", waistStr, prog != null ? "Số đo" : "Chưa đo", scale), 2, 1);
+            grid.Controls.Add(CreateMiniMetric("Vòng hông", hipStr, prog != null ? "Số đo" : "Chưa đo", scale), 3, 1);
 
             card.Controls.Add(grid);
             card.Controls.Add(pnlHeader);

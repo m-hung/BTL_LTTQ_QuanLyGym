@@ -44,10 +44,33 @@ namespace QuanLyGym.UI.Forms.PT
         private TableLayoutPanel tlpBottomCards = null!;
 
         private FlowLayoutPanel assistantBar = null!;
+        private Label lblChest = null!, lblHip = null!, lblArm = null!, lblThigh = null!;
+        private TextBox txtChest = null!, txtHip = null!, txtArm = null!, txtThigh = null!;
+
+        private static Label CreateMeasureLabel(string text) => new Label
+        {
+            AutoSize = true,
+            Font = new Font("Segoe UI", 8f, FontStyle.Bold),
+            ForeColor = Color.FromArgb(196, 204, 218),
+            Text = text
+        };
+
+        private static TextBox CreateMeasureTextBox() => new TextBox
+        {
+            BackColor = PTUITheme.InputBg,
+            ForeColor = PTUITheme.TextWhite,
+            BorderStyle = BorderStyle.FixedSingle,
+            Font = PTUITheme.FontRegular
+        };
         private Button btnBackToList = null!;
         private ListBox lstSearchSuggestions = null!;
         private readonly ToolTip _headerToolTip = new ToolTip();
         private string _lastListKeyword = string.Empty;
+        private readonly HashSet<string> _selectedChartMetrics = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Cân nặng", "Body Fat", "Khối cơ", "Ngực", "Eo", "Mông", "Tay", "Đùi"
+        };
+        private readonly List<(Rectangle Rect, string Label)> _chartLegendRects = new List<(Rectangle Rect, string Label)>();
 
         private Label lblMuscleMass = null!;
         private TextBox txtMuscleMass = null!;
@@ -129,33 +152,28 @@ namespace QuanLyGym.UI.Forms.PT
                 Visible = false
             };
 
-            // Tạo TableLayoutPanel 50% / 50% cho 2 khung dưới (Cập Nhật Chỉ Số & Kỷ Lục PR)
+            // Chỉ giữ khung Cập Nhật Chỉ Số (bỏ Kỷ Lục Mức Tạ Cá Nhân để chừa chỗ cho biểu đồ lớn hơn)
             pnlBottomRow.Controls.Remove(pnlMeasurementsCard);
             pnlBottomRow.Controls.Remove(pnlRecordsCard);
+            pnlRecordsCard.Visible = false;
 
             tlpBottomCards = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = 2,
+                ColumnCount = 1,
                 RowCount = 1,
                 BackColor = PTUITheme.BgDark,
                 Margin = new Padding(0),
                 Padding = new Padding(0)
             };
-            tlpBottomCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            tlpBottomCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            tlpBottomCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             tlpBottomCards.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             pnlMeasurementsCard.Dock = DockStyle.Fill;
-            pnlMeasurementsCard.Margin = new Padding(0, 0, 8, 0);
+            pnlMeasurementsCard.Margin = new Padding(0);
             pnlMeasurementsCard.MinimumSize = new Size(300, 266);
 
-            pnlRecordsCard.Dock = DockStyle.Fill;
-            pnlRecordsCard.Margin = new Padding(8, 0, 0, 0);
-            pnlRecordsCard.MinimumSize = new Size(300, 266);
-
             tlpBottomCards.Controls.Add(pnlMeasurementsCard, 0, 0);
-            tlpBottomCards.Controls.Add(pnlRecordsCard, 1, 0);
 
             pnlBottomRow.Controls.Clear();
             pnlBottomRow.Controls.Add(tlpBottomCards);
@@ -174,7 +192,7 @@ namespace QuanLyGym.UI.Forms.PT
             pnlDetailHost.Controls.Add(pnlBottomRow);
             pnlDetailHost.Controls.Add(pnlChart);
             assistantBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 4, 0, 4) };
-            var assistantButton = new Button { Text = "AI Tóm tắt & Đề xuất", AutoSize = true };
+            var assistantButton = new Button { Text = "AI Tóm tắt & Đề xuất", AutoSize = true, Visible = false };
             PTUITheme.StyleReviewButton(assistantButton, primary: true);
             assistantButton.Click += (_, _) =>
             {
@@ -225,6 +243,20 @@ namespace QuanLyGym.UI.Forms.PT
             pnlMeasurementsCard.Controls.Add(txtMuscleMass);
             pnlMeasurementsCard.Controls.Add(lblMeasureNote);
             pnlMeasurementsCard.Controls.Add(txtMeasureNote);
+
+            lblChest = CreateMeasureLabel("NGỰC (CM)");
+            txtChest = CreateMeasureTextBox();
+            lblHip = CreateMeasureLabel("MÔNG (CM)");
+            txtHip = CreateMeasureTextBox();
+            lblArm = CreateMeasureLabel("TAY (CM)");
+            txtArm = CreateMeasureTextBox();
+            lblThigh = CreateMeasureLabel("ĐÙI (CM)");
+            txtThigh = CreateMeasureTextBox();
+            pnlMeasurementsCard.Controls.AddRange(new Control[]
+            {
+                lblChest, txtChest, lblHip, txtHip,
+                lblArm, txtArm, lblThigh, txtThigh
+            });
 
             // 4. Panel danh sách hội viên dạng bảng Excel (hiển thị mặc định)
             pnlMemberListView = new Panel
@@ -661,6 +693,24 @@ namespace QuanLyGym.UI.Forms.PT
 
             pnlChart.Paint += PnlChart_Paint;
             pnlChart.Resize += (s, e) => pnlChart.Invalidate();
+            pnlChart.MouseClick += (s, e) =>
+            {
+                foreach (var item in _chartLegendRects)
+                {
+                    if (item.Rect.Contains(e.Location))
+                    {
+                        if (!_selectedChartMetrics.Remove(item.Label))
+                            _selectedChartMetrics.Add(item.Label);
+                        pnlChart.Invalidate();
+                        return;
+                    }
+                }
+            };
+            pnlChart.MouseMove += (s, e) =>
+            {
+                bool over = _chartLegendRects.Any(x => x.Rect.Contains(e.Location));
+                pnlChart.Cursor = over ? Cursors.Hand : Cursors.Default;
+            };
 
             pnlRecordsCard.Paint += PnlRecordsCard_Paint;
             pnlRecordsCard.Resize += (s, e) => pnlRecordsCard.Invalidate();
@@ -722,8 +772,7 @@ namespace QuanLyGym.UI.Forms.PT
             if (!_isDetailMode || pnlDetailHost == null || pnlChart == null || pnlBottomRow == null) return;
 
             int availH = pnlDetailHost.ClientSize.Height - (assistantBar?.Height ?? 0) - pnlMemberBanner.Height;
-            int bottomH = Math.Max(274, availH - 220);
-            int chartH = Math.Clamp(availH - 274, 175, 240);
+            int chartH = Math.Clamp(availH - 274, 240, 360);
 
             if (pnlChart.Height != chartH)
                 pnlChart.Height = chartH;
@@ -953,6 +1002,10 @@ namespace QuanLyGym.UI.Forms.PT
             txtBodyFat.Text = p.BodyFat > 0 ? p.BodyFat.ToString("0.0") : "";
             txtMuscleMass.Text = p.MuscleMass > 0 ? p.MuscleMass.ToString("0.0") : "";
             txtWaist.Text = p.Waist > 0 ? p.Waist.ToString("0.0") : "";
+            txtChest.Text = p.Chest > 0 ? p.Chest.ToString("0.0") : "";
+            txtHip.Text = p.Hip > 0 ? p.Hip.ToString("0.0") : "";
+            txtArm.Text = p.Arm > 0 ? p.Arm.ToString("0.0") : "";
+            txtThigh.Text = p.Thigh > 0 ? p.Thigh.ToString("0.0") : "";
             txtMeasureNote.Text = string.Empty;
 
             pnlMemberBanner.Invalidate();
@@ -1096,14 +1149,25 @@ namespace QuanLyGym.UI.Forms.PT
             txtMuscleMass.Location = new Point(col2X, 113);
             txtMuscleMass.Size = new Size(colW, 25);
 
-            // Row 3: Vòng eo & Ghi chú
-            lblWaist.Location = new Point(col1X, 146);
-            txtWaist.Location = new Point(col1X, 163);
-            txtWaist.Size = new Size(colW, 25);
+            // Row 3: Vòng eo, Ngực, Mông, Tay, Đùi, Ghi chú (chia 4 cột vì khung chiếm 100% chiều ngang)
+            int cW = Math.Max(80, (cardW - (pad * 2) - 36) / 4);
+            int c1 = pad;
+            int c2 = pad + cW + 12;
+            int c3 = pad + (cW + 12) * 2;
+            int c4 = pad + (cW + 12) * 3;
 
-            lblMeasureNote.Location = new Point(col2X, 146);
-            txtMeasureNote.Location = new Point(col2X, 163);
-            txtMeasureNote.Size = new Size(colW, 25);
+            lblWeight.Location = new Point(c1, 46); txtWeight.Location = new Point(c1, 63); txtWeight.Size = new Size(cW, 25);
+            lblHeight.Location = new Point(c2, 46); txtHeight.Location = new Point(c2, 63); txtHeight.Size = new Size(cW, 25);
+            lblBodyFat.Location = new Point(c3, 46); txtBodyFat.Location = new Point(c3, 63); txtBodyFat.Size = new Size(cW, 25);
+            lblMuscleMass.Location = new Point(c4, 46); txtMuscleMass.Location = new Point(c4, 63); txtMuscleMass.Size = new Size(cW, 25);
+
+            lblChest.Location = new Point(c1, 96); txtChest.Location = new Point(c1, 113); txtChest.Size = new Size(cW, 25);
+            lblWaist.Location = new Point(c2, 96); txtWaist.Location = new Point(c2, 113); txtWaist.Size = new Size(cW, 25);
+            lblHip.Location = new Point(c3, 96); txtHip.Location = new Point(c3, 113); txtHip.Size = new Size(cW, 25);
+            lblArm.Location = new Point(c4, 96); txtArm.Location = new Point(c4, 113); txtArm.Size = new Size(cW, 25);
+
+            lblThigh.Location = new Point(c1, 146); txtThigh.Location = new Point(c1, 163); txtThigh.Size = new Size(cW, 25);
+            lblMeasureNote.Location = new Point(c2, 146); txtMeasureNote.Location = new Point(c2, 163); txtMeasureNote.Size = new Size(cardW - c2 - pad, 25);
 
             // Row 4: Nút Lưu
             btnSaveMeasurement.Location = new Point(pad, 204);
@@ -1181,22 +1245,42 @@ namespace QuanLyGym.UI.Forms.PT
                 PTUITheme.FontSmall, new Rectangle(18, 34, Math.Max(220, r.Width - 36), 18), PTUITheme.TextMuted,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            int legX = Math.Max(240, r.Width - legTotalW - 12);
-            TextRenderer.DrawText(g, "● Cân nặng", PTUITheme.FontSmallBold, new Rectangle(legX, 14, 100, 20), PTUITheme.PrimaryLime,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, "● Body Fat", PTUITheme.FontSmallBold, new Rectangle(legX + 102, 14, 100, 20), PTUITheme.Cyan,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, "● Khối cơ", PTUITheme.FontSmallBold, new Rectangle(legX + 204, 14, 105, 20), Color.FromArgb(250, 204, 21),
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            var seriesList = new (string Label, Color Color, Func<ProgressPointDto, decimal> Selector, DashStyle Dash)[]
+            {
+                ("Cân nặng", PTUITheme.PrimaryLime, x => x.Weight, DashStyle.Solid),
+                ("Body Fat", PTUITheme.Cyan, x => x.BodyFat, DashStyle.Dash),
+                ("Khối cơ", Color.FromArgb(250, 204, 21), x => x.MuscleMass, DashStyle.Dot),
+                ("Ngực", Color.FromArgb(251, 146, 60), x => x.Chest, DashStyle.Solid),
+                ("Eo", Color.FromArgb(168, 85, 247), x => x.Waist, DashStyle.Dash),
+                ("Mông", Color.FromArgb(244, 114, 182), x => x.Hip, DashStyle.Dot),
+                ("Tay", Color.FromArgb(56, 189, 248), x => x.Arm, DashStyle.Solid),
+                ("Đùi", Color.FromArgb(45, 212, 191), x => x.Thigh, DashStyle.Dash)
+            };
+
+            _chartLegendRects.Clear();
+            int legX = 18;
+            int legY = 52;
+            foreach (var s in seriesList)
+            {
+                if (legX + 86 > r.Width - 16) break;
+                bool isSelected = _selectedChartMetrics.Contains(s.Label);
+                var legRect = new Rectangle(legX, legY, 84, 20);
+                _chartLegendRects.Add((legRect, s.Label));
+                string prefix = isSelected ? "●" : "○";
+                Color legColor = isSelected ? s.Color : PTUITheme.TextDarkMuted;
+                TextRenderer.DrawText(g, $"{prefix} {s.Label}", PTUITheme.FontSmallBold, legRect, legColor,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                legX += 84;
+            }
 
             var validPoints = _currentProfile.History
-                .Where(h => h.Weight > 0 || h.BodyFat > 0 || h.MuscleMass > 0)
+                .Where(h => h.Weight > 0 || h.BodyFat > 0 || h.MuscleMass > 0 || h.Chest > 0 || h.Waist > 0 || h.Hip > 0 || h.Arm > 0 || h.Thigh > 0)
                 .TakeLast(8)
                 .ToList();
 
             if (validPoints.Count == 0)
             {
-                Rectangle emptyRect = new Rectangle(20, 62, r.Width - 40, r.Height - 76);
+                Rectangle emptyRect = new Rectangle(20, 76, r.Width - 40, r.Height - 90);
                 TextRenderer.DrawText(g, "Hội viên chưa có dữ liệu đo InBody. Hãy nhập chỉ số ở khung bên dưới để bắt đầu theo dõi.",
                     PTUITheme.FontRegular, emptyRect, PTUITheme.TextMuted,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
@@ -1205,7 +1289,7 @@ namespace QuanLyGym.UI.Forms.PT
 
             int chartLeft = 48;
             int chartRight = r.Width - 48;
-            int chartTop = 66;
+            int chartTop = 80;
             int chartBottom = r.Height - 32;
             int chartHeight = Math.Max(40, chartBottom - chartTop);
             int count = validPoints.Count;
@@ -1219,83 +1303,50 @@ namespace QuanLyGym.UI.Forms.PT
                 }
             }
 
-            double[] weights = validPoints.Select(x => (double)x.Weight).ToArray();
-            double[] bodyFats = validPoints.Select(x => (double)x.BodyFat).ToArray();
-            double[] muscles = validPoints.Select(x => (double)x.MuscleMass).ToArray();
+            int sIdx = 0;
+            foreach (var s in seriesList)
+            {
+                if (!_selectedChartMetrics.Contains(s.Label)) { sIdx++; continue; }
+                double[] vals = validPoints.Select(x => (double)s.Selector(x)).ToArray();
+                if (!vals.Any(v => v > 0)) { sIdx++; continue; }
 
-            double minW = weights.Min() - 2.0, maxW = weights.Max() + 2.0, rangeW = Math.Max(1.0, maxW - minW);
-            double minF = bodyFats.Min() - 2.0, maxF = bodyFats.Max() + 2.0, rangeF = Math.Max(1.0, maxF - minF);
-            double minM = muscles.Min() - 2.0, maxM = muscles.Max() + 2.0, rangeM = Math.Max(1.0, maxM - minM);
+                double minV = vals.Min() - 2.0, maxV = vals.Max() + 2.0, rangeV = Math.Max(1.0, maxV - minV);
+                Point[] pts = new Point[count];
+                for (int i = 0; i < count; i++)
+                {
+                    int px = count == 1
+                        ? (chartLeft + chartRight) / 2
+                        : chartLeft + (int)Math.Round(i * (double)(chartRight - chartLeft) / (count - 1));
+                    pts[i] = new Point(px, chartBottom - (int)Math.Round(((vals[i] - minV) / rangeV) * chartHeight));
+                }
 
-            Point[] weightPoints = new Point[count];
-            Point[] fatPoints = new Point[count];
-            Point[] musclePoints = new Point[count];
+                if (count >= 2)
+                {
+                    using (Pen p = new Pen(s.Color, sIdx == 0 ? 2.5f : 1.8f) { DashStyle = s.Dash })
+                        g.DrawLines(p, pts);
+                }
+
+                for (int i = 0; i < count; i++)
+                {
+                    if (vals[i] <= 0) continue;
+                    Point pt = pts[i];
+                    using (SolidBrush b = new SolidBrush(s.Color))
+                        g.FillEllipse(b, pt.X - 4, pt.Y - 4, 8, 8);
+                    int yOff = (sIdx % 2 == 0) ? -18 : 6;
+                    TextRenderer.DrawText(g, $"{vals[i]:0.0}", PTUITheme.FontSmall,
+                        new Rectangle(pt.X - 24, pt.Y + yOff, 48, 15), s.Color,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                }
+                sIdx++;
+            }
 
             for (int i = 0; i < count; i++)
             {
                 int px = count == 1
                     ? (chartLeft + chartRight) / 2
                     : chartLeft + (int)Math.Round(i * (double)(chartRight - chartLeft) / (count - 1));
-
-                weightPoints[i] = new Point(px, chartBottom - (int)Math.Round(((weights[i] - minW) / rangeW) * chartHeight));
-                fatPoints[i] = new Point(px, chartBottom - (int)Math.Round(((bodyFats[i] - minF) / rangeF) * chartHeight));
-                musclePoints[i] = new Point(px, chartBottom - (int)Math.Round(((muscles[i] - minM) / rangeM) * chartHeight));
-            }
-
-            if (count >= 2)
-            {
-                using (GraphicsPath areaPath = new GraphicsPath())
-                {
-                    areaPath.AddLines(weightPoints);
-                    areaPath.AddLine(weightPoints[count - 1].X, chartBottom, weightPoints[0].X, chartBottom);
-                    areaPath.CloseFigure();
-                    using (LinearGradientBrush lgb = new LinearGradientBrush(
-                        new Point(0, chartTop), new Point(0, chartBottom),
-                        Color.FromArgb(32, PTUITheme.PrimaryLime), Color.Transparent))
-                    {
-                        g.FillPath(lgb, areaPath);
-                    }
-                }
-
-                using (Pen weightPen = new Pen(PTUITheme.PrimaryLime, 2.5f))
-                    g.DrawLines(weightPen, weightPoints);
-                using (Pen fatPen = new Pen(PTUITheme.Cyan, 2f) { DashStyle = DashStyle.Dash })
-                    g.DrawLines(fatPen, fatPoints);
-                if (muscles.Any(m => m > 0))
-                {
-                    using (Pen musclePen = new Pen(Color.FromArgb(250, 204, 21), 1.8f) { DashStyle = DashStyle.Dot })
-                        g.DrawLines(musclePen, musclePoints);
-                }
-            }
-
-            for (int i = 0; i < count; i++)
-            {
-                Point wp = weightPoints[i];
-                using (SolidBrush b = new SolidBrush(PTUITheme.PrimaryLime))
-                    g.FillEllipse(b, wp.X - 5, wp.Y - 5, 10, 10);
-                using (SolidBrush bInner = new SolidBrush(Color.Black))
-                    g.FillEllipse(bInner, wp.X - 2, wp.Y - 2, 4, 4);
-
-                TextRenderer.DrawText(g, $"{weights[i]:0.0}kg", PTUITheme.FontSmallBold,
-                    new Rectangle(wp.X - 38, wp.Y - 22, 76, 18), PTUITheme.TextWhite,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-
-                Point fp = fatPoints[i];
-                using (SolidBrush b = new SolidBrush(PTUITheme.Cyan))
-                    g.FillEllipse(b, fp.X - 4, fp.Y - 4, 8, 8);
-                TextRenderer.DrawText(g, $"{bodyFats[i]:0.0}%", PTUITheme.FontSmall,
-                    new Rectangle(fp.X - 34, fp.Y + 6, 68, 16), PTUITheme.Cyan,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-
-                if (muscles[i] > 0)
-                {
-                    Point mp = musclePoints[i];
-                    using (SolidBrush b = new SolidBrush(Color.FromArgb(250, 204, 21)))
-                        g.FillEllipse(b, mp.X - 3, mp.Y - 3, 6, 6);
-                }
-
                 TextRenderer.DrawText(g, validPoints[i].RecordDate.ToString("dd/MM"), PTUITheme.FontSmall,
-                    new Rectangle(wp.X - 30, chartBottom + 6, 60, 18), PTUITheme.TextMuted,
+                    new Rectangle(px - 30, chartBottom + 6, 60, 18), PTUITheme.TextMuted,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             }
         }
@@ -1401,10 +1452,14 @@ namespace QuanLyGym.UI.Forms.PT
                 return;
             }
 
-            decimal waist = 0m;
-            if (!string.IsNullOrWhiteSpace(txtWaist.Text) && !TryParseDecimal(txtWaist.Text, out waist))
+            decimal waist = 0m, chest = 0m, hip = 0m, arm = 0m, thigh = 0m;
+            if ((!string.IsNullOrWhiteSpace(txtWaist.Text) && !TryParseDecimal(txtWaist.Text, out waist)) ||
+                (!string.IsNullOrWhiteSpace(txtChest.Text) && !TryParseDecimal(txtChest.Text, out chest)) ||
+                (!string.IsNullOrWhiteSpace(txtHip.Text) && !TryParseDecimal(txtHip.Text, out hip)) ||
+                (!string.IsNullOrWhiteSpace(txtArm.Text) && !TryParseDecimal(txtArm.Text, out arm)) ||
+                (!string.IsNullOrWhiteSpace(txtThigh.Text) && !TryParseDecimal(txtThigh.Text, out thigh)))
             {
-                MessageBox.Show("Vòng eo phải là số hợp lệ (ví dụ: 78)!",
+                MessageBox.Show("Các số đo vòng (Ngực, Eo, Mông, Tay, Đùi) phải là số hợp lệ!",
                     "Dữ Liệu Không Hợp Lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -1417,7 +1472,11 @@ namespace QuanLyGym.UI.Forms.PT
                 Height = h,
                 BodyFat = f,
                 MuscleMass = muscle,
+                Chest = chest,
                 Waist = waist,
+                Hip = hip,
+                Arm = arm,
+                Thigh = thigh,
                 BenchPressPR = _currentProfile.BenchPressPR,
                 SquatPR = _currentProfile.SquatPR,
                 DeadliftPR = _currentProfile.DeadliftPR,

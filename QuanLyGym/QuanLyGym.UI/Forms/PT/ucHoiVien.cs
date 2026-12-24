@@ -401,22 +401,12 @@ namespace QuanLyGym.UI.Forms.PT
             btnCol.DefaultCellStyle.SelectionForeColor = Color.Black;
             btnCol.DefaultCellStyle.Font = PTUITheme.FontSmallBold;
             dgvMembers.Columns.Add(btnCol);
-            var aiCol = new DataGridViewButtonColumn
-            {
-                HeaderText = "TRỢ LÝ AI", Text = "Tóm tắt", UseColumnTextForButtonValue = true,
-                MinimumWidth = 82, FillWeight = 10f, FlatStyle = FlatStyle.Flat
-            };
-            aiCol.DefaultCellStyle.BackColor = PTUITheme.InputBg;
-            aiCol.DefaultCellStyle.ForeColor = PTUITheme.TextWhite;
-            dgvMembers.Columns.Add(aiCol);
 
             dgvMembers.CellContentClick += (s, e) =>
             {
-                if (e.RowIndex >= 0 && e.RowIndex < _currentGridMembers.Count && (e.ColumnIndex == btnCol.Index || e.ColumnIndex == aiCol.Index))
+                if (e.RowIndex >= 0 && e.RowIndex < _currentGridMembers.Count && e.ColumnIndex == btnCol.Index)
                 {
-                    var m = _currentGridMembers[e.RowIndex];
-                    if (e.ColumnIndex == aiCol.Index) OpenTrainerAssistant(m.MemberID);
-                    else TriggerViewMember(m);
+                    TriggerViewMember(_currentGridMembers[e.RowIndex]);
                 }
             };
         }
@@ -501,7 +491,7 @@ namespace QuanLyGym.UI.Forms.PT
                 SessionsTaughtText = $"{m.SessionsTaughtByPT} buổi",
                 RemainingSessionsText = m.TotalPTSessions > 0
                     ? $"{m.RemainingPTSessions}/{m.TotalPTSessions} buổi"
-                    : "Không giới hạn",
+                    : "Không bao gồm",
                 LastTrainingDateText = m.LastTrainingDate.HasValue
                     ? m.LastTrainingDate.Value.ToString("dd/MM/yyyy")
                     : "Chưa tập",
@@ -691,7 +681,7 @@ namespace QuanLyGym.UI.Forms.PT
                 Cursor = Cursors.Hand,
                 UseMnemonic = false,
                 Height = 38,
-                Width = (card.Width - 40) / 2,
+                Width = card.Width - 32,
                 Location = new Point(16, 204)
             };
             btnView.FlatAppearance.BorderSize = 0;
@@ -709,16 +699,7 @@ namespace QuanLyGym.UI.Forms.PT
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             };
             btnView.Click += (s, e) => TriggerViewMember(m);
-
-            var assistantButton = new Button
-            {
-                Text = "Trợ lý AI", Height = btnView.Height,
-                Location = new Point(btnView.Right + 8, btnView.Top), Width = card.Width - btnView.Right - 24
-            };
-            PTUITheme.StyleReviewButton(assistantButton);
-            assistantButton.Click += (_, _) => OpenTrainerAssistant(m.MemberID);
             card.Controls.Add(btnView);
-            card.Controls.Add(assistantButton);
             return card;
         }
 

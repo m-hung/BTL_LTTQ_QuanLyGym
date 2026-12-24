@@ -141,11 +141,11 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
             table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            table.Controls.Add(CreateStatPill("CÂN NẶNG HIỆN TẠI", "-- kg", "Chỉ số gần nhất", UITheme.Primary, scale, out lblWeightVal, out lblWeightSub), 0, 0);
-            table.Controls.Add(CreateStatPill("CHIỀU CAO", "-- cm", "Đo InBody", UITheme.TextDark, scale, out lblHeightVal, out _), 1, 0);
-            table.Controls.Add(CreateStatPill("CHỈ SỐ BMI", "--", "Thể trạng", UITheme.Success, scale, out lblBMIVal, out lblBMISub), 2, 0);
-            table.Controls.Add(CreateStatPill("TỶ LỆ MỠ", "-- %", "Body Fat", UITheme.Warning, scale, out lblFatVal, out lblFatSub), 3, 0);
-            table.Controls.Add(CreateStatPill("KHỐI LƯỢNG CƠ", "-- kg", "Muscle Mass", UITheme.Secondary, scale, out lblMuscleVal, out lblMuscleSub), 4, 0);
+            table.Controls.Add(CreateStatPill("CÂN NẶNG HIỆN TẠI", "-- kg", "", UITheme.Primary, scale, out lblWeightVal, out lblWeightSub), 0, 0);
+            table.Controls.Add(CreateStatPill("CHIỀU CAO", "-- cm", "", UITheme.TextDark, scale, out lblHeightVal, out _), 1, 0);
+            table.Controls.Add(CreateStatPill("CHỈ SỐ BMI", "--", "", UITheme.Success, scale, out lblBMIVal, out lblBMISub), 2, 0);
+            table.Controls.Add(CreateStatPill("TỶ LỆ MỠ", "-- %", "", UITheme.Warning, scale, out lblFatVal, out lblFatSub), 3, 0);
+            table.Controls.Add(CreateStatPill("KHỐI LƯỢNG CƠ", "-- kg", "", UITheme.Secondary, scale, out lblMuscleVal, out lblMuscleSub), 4, 0);
 
             return table;
         }
@@ -985,7 +985,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             pnlHeader.Controls.Add(lblTitle);
 
-            var analyze = new Button { Text = "✨ AI Phân tích tiến độ", AutoSize = true, Dock = DockStyle.Right };
+            var analyze = new Button { Text = "✨ AI Phân tích tiến độ", AutoSize = true, Dock = DockStyle.Right, Visible = false };
             analyze.Click += AnalyzeProgress_Click;
             pnlHeader.Controls.Add(analyze);
 
@@ -1090,26 +1090,20 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
                     lblWeightVal.Text = $"{latest.Weight:0.0} kg";
                     lblHeightVal.Text = $"{latest.Height:0.#} cm";
-                    lblBMIVal.Text = $"{latest.BMI:0.0}";
-                    lblBMISub.Text = latest.BMI < 18.5m ? "Gầy" : (latest.BMI <= 24.9m ? "Cân đối" : "Thừa cân");
+                    string bmiStatus = latest.BMI < 18.5m ? "Gầy" : (latest.BMI <= 24.9m ? "Cân đối" : "Thừa cân");
+                    lblBMIVal.Text = $"{latest.BMI:0.0} ({bmiStatus})";
+                    lblBMISub.Text = "";
                     lblFatVal.Text = $"{latest.BodyFat:0.0} %";
                     lblMuscleVal.Text = $"{latest.MuscleMass:0.0} kg";
+                    lblWeightSub.Text = "";
+                    lblFatSub.Text = "";
+                    lblMuscleSub.Text = "";
 
                     if (_historyDesc.Count >= 2)
                     {
                         decimal wDiff = latest.Weight - first.Weight;
                         decimal fDiff = latest.BodyFat - first.BodyFat;
                         decimal mDiff = latest.MuscleMass - first.MuscleMass;
-
-                        lblWeightSub.Text = wDiff == 0
-                            ? "Không đổi so với ban đầu"
-                            : (wDiff < 0 ? $"▼ Giảm {Math.Abs(wDiff):0.0} kg" : $"▲ Tăng +{wDiff:0.0} kg");
-                        lblFatSub.Text = fDiff == 0
-                            ? "Body Fat ổn định"
-                            : (fDiff < 0 ? $"▼ Giảm {Math.Abs(fDiff):0.0}%" : $"▲ Tăng +{fDiff:0.0}%");
-                        lblMuscleSub.Text = mDiff == 0
-                            ? "Muscle Mass ổn định"
-                            : (mDiff > 0 ? $"▲ Tăng +{mDiff:0.0} kg" : $"▼ Giảm {Math.Abs(mDiff):0.0} kg");
 
                         string wText = wDiff <= 0 ? $"Giảm {Math.Abs(wDiff):0.0} kg" : $"Tăng +{wDiff:0.0} kg";
                         string fText = fDiff <= 0 ? $"Giảm {Math.Abs(fDiff):0.0}%" : $"Tăng +{fDiff:0.0}%";
@@ -1119,9 +1113,6 @@ namespace QuanLyGym.UI.Forms.Member.Views
                     }
                     else
                     {
-                        lblWeightSub.Text = "Chỉ số gần nhất";
-                        lblFatSub.Text = "Body Fat";
-                        lblMuscleSub.Text = "Muscle Mass";
                         lblComp.Text = $"Lần đo gần nhất ngày {latest.RecordDate:dd/MM/yyyy}. Hãy duy trì luyện tập và đo lại định kỳ để theo dõi xu hướng trên biểu đồ!";
                     }
 

@@ -1,4 +1,4 @@
--- ====================================================================================
+﻿-- ====================================================================================
 -- SCRIPT BỔ SUNG DỮ LIỆU CHO 3 CHI NHÁNH (PHÒNG TẬP, THIẾT BỊ, HỌC VIÊN, NHÂN VIÊN,
 -- DOANH THU & BẢO TRÌ THIẾT BỊ TRẢI DÀI 12 THÁNG)
 -- Database: QuanLyGymFullDB
@@ -209,7 +209,7 @@ BEGIN TRY
                 BEGIN
                     DECLARE @RegDate DATETIME2(7) = DATEADD(DAY, (@RevIdx * 7) % 25, @MonthStart);
                     DECLARE @EndDate DATETIME2(7) = DATEADD(DAY, @PkgDuration, @RegDate);
-                    DECLARE @MStatus NVARCHAR(50) = CASE WHEN @EndDate < GETDATE() THEN N'Hết hạn' ELSE N'Hoạt động' END;
+                    DECLARE @MStatus NVARCHAR(50) = CASE WHEN @EndDate < GETDATE() THEN N'Hết hạn' ELSE N'Đang hoạt động' END;
 
                     INSERT INTO dbo.Memberships (MemberID, PackageID, RegisterDate, StartDate, EndDate, Price, UsedPTSessions, Status, CreatedAt, BranchID, PriceAtPurchase)
                     VALUES (@RandMemberID, @PkgID, @RegDate, @RegDate, @EndDate, @PkgPrice, 0, @MStatus, @RegDate, @BranchID, @PkgPrice);

@@ -776,6 +776,7 @@ namespace QuanLyGym.UI.Forms.Admin
             ConfigureNavButton(btnNavRoom, "btnNavRoom", "🏢  Phòng tập");
             ConfigureNavButton(btnNavGroupClass, "btnNavGroupClass", "👥  Lớp học nhóm");
             ConfigureNavButton(btnNavClassAttendance, "btnNavClassAttendance", "📋  Điểm danh lớp");
+            btnNavClassAttendance.Visible = false;
             ConfigureNavButton(btnNavStaff, "btnNavStaff", "☺  Nhân viên");
             ConfigureNavButton(btnNavMember, "btnNavMember", "♙  Hội viên");
             ConfigureNavButton(btnNavEquipment, "btnNavEquipment", "⚙  Thiết bị");

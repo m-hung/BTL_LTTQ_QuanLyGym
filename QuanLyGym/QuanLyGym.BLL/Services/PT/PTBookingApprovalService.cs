@@ -80,7 +80,7 @@ namespace QuanLyGym.BLL.Services.PT
                             ScheduleID = s.ScheduleID,
                             PTID = s.PTID,
                             MemberID = s.MemberID,
-                            MemberCode = $"HV{s.MemberID:D3}",
+                            MemberCode = !string.IsNullOrWhiteSpace(s.Member?.MemberCode) ? s.Member.MemberCode : $"HV{s.MemberID:D5}",
                             MemberName = s.Member?.FullName ?? $"Hội viên #{s.MemberID}",
                             Phone = s.Member?.Phone ?? "",
                             Email = s.Member?.Email ?? "",

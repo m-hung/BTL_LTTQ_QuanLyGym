@@ -24,7 +24,7 @@ namespace QuanLyGym.BLL.DTOs.PT
 
         public DateTime StartAt => BookingDate.Date + StartTime;
         public DateTime EndAt => BookingDate.Date + EndTime;
-        public bool IsOverdue => Status == "Pending" && EndAt < DateTime.Now;
+        public bool IsOverdue => Helpers.PTScheduleStatus.IsPending(Status) && (BookingDate.Date < DateTime.Today || EndAt < DateTime.Now);
         public string TimeSlotText => PTDisplayHelper.SlotText(StartTime, EndTime);
         public string MemberInitials => PTDisplayHelper.Initials(MemberName);
         public string DayShort => PTDisplayHelper.DayShort(BookingDate);

@@ -471,7 +471,7 @@ namespace QuanLyGym.BLL.Services.PT
                     roster.Add(new PTSessionRosterItemDto
                     {
                         MemberID = m.MemberID,
-                        MemberCode = $"HV{m.MemberID:D3}",
+                        MemberCode = !string.IsNullOrWhiteSpace(m.Member.MemberCode) ? m.Member.MemberCode : $"HV{m.MemberID:D5}",
                         MemberName = m.Member.FullName,
                         Phone = m.Member.Phone,
                         Email = m.Member.Email,

@@ -136,10 +136,10 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 Padding = new Padding((int)(18 * scale), (int)(14 * scale), (int)(18 * scale), (int)(14 * scale))
             };
 
-            var allPackages = MemberService.Instance.GetAllPackages();
-            var otherPackages = _currentPackageId.HasValue
-                ? allPackages.Where(p => p.PackageID != _currentPackageId.Value).ToList()
-                : allPackages.ToList();
+            var allPackages = MemberService.Instance.GetAllPackages()
+                .OrderByDescending(p => _currentPackageId.HasValue && p.PackageID == _currentPackageId.Value)
+                .ToList();
+            var otherPackages = allPackages;
 
             if (otherPackages.Count == 0)
             {
@@ -196,13 +196,14 @@ namespace QuanLyGym.UI.Forms.Member.Views
             int benefitRows = Math.Max(1, (int)Math.Ceiling(benefits.Count / 2.0));
             int cardHeight = (int)Math.Round((128f + benefitRows * 24f) * scale);
 
+            bool isCurrent = _currentPackageId.HasValue && pkg.PackageID == _currentPackageId.Value;
             RoundedPanel card = new RoundedPanel
             {
                 Width = width,
                 Height = cardHeight,
                 CornerRadius = 12,
-                BackColor = Color.White,
-                BorderColor = UITheme.Border,
+                BackColor = isCurrent ? Color.FromArgb(239, 246, 255) : Color.White,
+                BorderColor = isCurrent ? UITheme.Primary : UITheme.Border,
                 Margin = new Padding(0, 0, 0, (int)(12 * scale)),
                 Padding = new Padding((int)(18 * scale), (int)(14 * scale), (int)(18 * scale), (int)(12 * scale))
             };
@@ -225,9 +226,9 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             Label lblName = new Label
             {
-                Text = pkg.PackageName,
+                Text = isCurrent ? $"★ {pkg.PackageName} (Đang dùng)" : pkg.PackageName,
                 Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
-                ForeColor = UITheme.TextDark,
+                ForeColor = isCurrent ? UITheme.PrimaryDark : UITheme.TextDark,
                 AutoSize = true,
                 Margin = new Padding(0, (int)(2 * scale), (int)(10 * scale), 0),
                 UseMnemonic = false

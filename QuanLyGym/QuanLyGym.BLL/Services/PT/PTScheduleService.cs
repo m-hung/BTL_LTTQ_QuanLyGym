@@ -172,7 +172,7 @@ namespace QuanLyGym.BLL.Services.PT
                     // Cộng thêm 1 buổi đã sử dụng vào gói tập PT Active của hội viên
                     var activeMembership = db.Memberships
                         .Include(m => m.Package)
-                        .Where(m => m.MemberID == booking.MemberID && m.Status == "Active")
+                        .Where(m => m.MemberID == booking.MemberID && m.Status == "Đang hoạt động")
                         .OrderByDescending(m => m.Package != null && (m.Package.IsPTPackage || m.Package.TotalPTSessions > 0))
                         .ThenByDescending(m => m.EndDate)
                         .FirstOrDefault();

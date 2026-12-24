@@ -101,14 +101,14 @@ public sealed partial class GeminiChatSession
         var broken = equipment.Where(e => EquipmentService.NormalizeStatus(e.Status) == "Hỏng hóc").ToList();
         var flagged = equipment.Where(e => EquipmentService.NormalizeStatus(e.Status) == "Cần bảo trì").ToList();
         var soon = today.AddDays(8);
-        var due = await maintenance.Where(m => m.NextMaintenanceDate < soon)
-            .OrderBy(m => m.NextMaintenanceDate)
-            .Select(m => new { m.NextMaintenanceDate, Name = m.Equipment!.EquipmentName, Code = m.Equipment.EquipmentCode }).ReadCompleteAsync(token, 20000);
+        var due = await maintenance.Where(m => m.MaintenanceDate < soon)
+            .OrderBy(m => m.MaintenanceDate)
+            .Select(m => new { m.MaintenanceDate, Name = m.Equipment!.EquipmentName, Code = m.Equipment.EquipmentCode }).ReadCompleteAsync(token, 20000);
         if (intent.Action == "equipment_alerts")
         {
             var rows = broken.Select(e => $"{e.EquipmentName} ({e.EquipmentCode}) · Đang hỏng")
                 .Concat(flagged.Select(e => $"{e.EquipmentName} ({e.EquipmentCode}) · Cần bảo trì"))
-                .Concat(due.Select(m => $"{m.Name} ({m.Code}) · {(m.NextMaintenanceDate < today ? "Quá hạn" : "Đến hạn")} {m.NextMaintenanceDate:dd/MM/yyyy}"));
+                .Concat(due.Select(m => $"{m.Name} ({m.Code}) · {(m.MaintenanceDate < today ? "Quá hạn" : "Đến hạn")} {m.MaintenanceDate:dd/MM/yyyy}"));
             intent.Publish?.Invoke(new { scope, broken=broken.Count, flagged=flagged.Count, due=due.Count });
             return AdminReport("Thiết bị và bảo trì", scope, "Đến hết 7 ngày tới", rows.Take(30));
         }
@@ -117,7 +117,7 @@ public sealed partial class GeminiChatSession
         int expiring = await db.Memberships.Where(m => (branchId == null || m.BranchID == branchId) && m.Status == "Active" &&
                 m.StartDate < today.AddDays(1) && m.EndDate >= today && m.EndDate < today.AddDays(7))
             .Select(m => m.MemberID).Distinct().CountAsync(token);
-        int overdue = due.Count(m => m.NextMaintenanceDate < today);
+        int overdue = due.Count(m => m.MaintenanceDate < today);
         int scheduledDue = due.Count - overdue;
         intent.Publish?.Invoke(new { scope, expiring, broken=broken.Count, flagged=flagged.Count, overdue, scheduledDue, openIssues });
         var priorities = new List<string>();

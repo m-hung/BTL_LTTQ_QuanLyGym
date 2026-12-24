@@ -107,7 +107,7 @@ namespace QuanLyGym.UI.Services
                     .Include(m => m.Package)
                     .Include(m => m.Branch)
                     .OrderByDescending(m => m.MembershipID)
-                    .FirstOrDefault(m => m.MemberID == CurrentMemberId && m.Status == "Active");
+                    .FirstOrDefault(m => m.MemberID == CurrentMemberId && m.Status == "Đang hoạt động");
             }
             catch
             {
@@ -453,7 +453,7 @@ namespace QuanLyGym.UI.Services
                 // 2. Kiểm tra gói tập Active còn hạn & số buổi PT còn lại
                 var activeMemberships = db.Memberships
                     .Include(m => m.Package)
-                    .Where(m => m.MemberID == CurrentMemberId && m.Status == "Active")
+                    .Where(m => m.MemberID == CurrentMemberId && m.Status == "Đang hoạt động")
                     .OrderByDescending(m => m.EndDate)
                     .ThenByDescending(m => m.MembershipID)
                     .ToList();
@@ -1300,7 +1300,7 @@ namespace QuanLyGym.UI.Services
 
                 // Kiểm tra gói tập Active còn hạn
                 var activeMemberships = db.Memberships
-                    .Where(m => m.MemberID == CurrentMemberId && m.Status == "Active")
+                    .Where(m => m.MemberID == CurrentMemberId && m.Status == "Đang hoạt động")
                     .OrderByDescending(m => m.EndDate)
                     .ToList();
 

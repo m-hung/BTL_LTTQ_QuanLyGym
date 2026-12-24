@@ -38,23 +38,16 @@ namespace QuanLyGym.BLL.Services.PT
                     var membersBySchedule = _memberService.GetMembersByPT(ptId);
                     var memberMap = membersBySchedule.ToDictionary(m => m.MemberID);
 
-                    // Bổ sung các hội viên từng được PT này đo InBody (nếu chưa có trong Schedules)
-                    var extraMemberIds = db.Progresses
+                    // Bổ sung tất cả các hội viên còn lại trong database để PT có thể tra cứu full InBody
+                    var extraMembers = db.Members
                         .AsNoTracking()
-                        .Where(p => p.PTID == ptId)
-                        .Select(p => p.MemberID)
-                        .Distinct()
                         .ToList()
-                        .Where(id => !memberMap.ContainsKey(id))
+                        .Where(m => !memberMap.ContainsKey(m.MemberID))
                         .ToList();
 
-                    if (extraMemberIds.Count > 0)
+                    if (extraMembers.Count > 0)
                     {
-                        var extraMembers = db.Members
-                            .AsNoTracking()
-                            .Where(m => extraMemberIds.Contains(m.MemberID))
-                            .ToList();
-
+                        var extraMemberIds = extraMembers.Select(m => m.MemberID).ToList();
                         var extraMemberships = db.Memberships
                             .AsNoTracking()
                             .Include(m => m.Package)
@@ -70,7 +63,7 @@ namespace QuanLyGym.BLL.Services.PT
                             memberMap[m.MemberID] = new PTMemberSummaryDto
                             {
                                 MemberID = m.MemberID,
-                                MemberCode = $"HV{m.MemberID:D3}",
+                                MemberCode = !string.IsNullOrWhiteSpace(m.MemberCode) ? m.MemberCode : $"HV{m.MemberID:D5}",
                                 FullName = m.FullName,
                                 Initials = PTDisplayHelper.Initials(m.FullName),
                                 Phone = m.Phone ?? string.Empty,
@@ -102,8 +95,8 @@ namespace QuanLyGym.BLL.Services.PT
                     }
 
                     return result
-                        .OrderByDescending(x => x.LastRecordedDate ?? DateTime.MinValue)
-                        .ThenBy(x => x.FullName)
+                        .OrderBy(x => x.MemberCode, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(x => x.MemberID)
                         .ToList();
                 }
                 catch

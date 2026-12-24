@@ -128,9 +128,9 @@ namespace QuanLyGym.UI.Forms.Member.Views
             table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             table.Controls.Add(CreateStatPill("TỔNG BUỔI ĐIỂM DANH", "0 Buổi", UITheme.Primary, scale, out lblTotalVal), 0, 0);
-            table.Controls.Add(CreateStatPill("PT ĐÃ DUYỆT", "0 Buổi", UITheme.Success, scale, out lblApprovedVal), 1, 0);
+            table.Controls.Add(CreateStatPill("TỔNG BUỔI TẬP VỚI PT", "0 Buổi", UITheme.Success, scale, out lblApprovedVal), 1, 0);
             table.Controls.Add(CreateStatPill("ĐANG CHỜ DUYỆT", "0 Buổi", UITheme.Warning, scale, out lblPendingVal), 2, 0);
-            table.Controls.Add(CreateStatPill("TỶ LỆ CHUYÊN CẦN", "100%", UITheme.Secondary, scale, out lblRateVal), 3, 0);
+            table.Controls.Add(CreateStatPill("TỔNG BUỔI THAM GIA LỚP HỌC", "0 Buổi", UITheme.Secondary, scale, out lblRateVal), 3, 0);
 
             return table;
         }
@@ -240,6 +240,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
             btnModeExcel = new Button
             {
                 Text = "📊 Dạng Excel",
+                Visible = false,
                 Font = UITheme.FontSmallBold,
                 Size = new Size(btnW, btnH),
                 FlatStyle = FlatStyle.Flat,
@@ -764,6 +765,64 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 .OrderBy(c => c.CheckInTime)
                 .ToList();
 
+            var ptSessionsByDate = new Dictionary<DateTime, List<string>>();
+            var pendingPtByDate = new Dictionary<DateTime, List<string>>();
+            var approvedFuturePtByDate = new Dictionary<DateTime, List<string>>();
+            var classAttByDate = new Dictionary<DateTime, List<(string Label, bool IsPresent)>>();
+            try
+            {
+                int mId = MemberService.Instance.CurrentMemberId;
+                if (mId > 0)
+                {
+                    using var db = new QuanLyGym.DAL.AppDbContext();
+                    var pts = db.Schedules
+                        .Where(s => s.MemberID == mId && s.TrainingDate.Year == _currentMonth.Year && s.TrainingDate.Month == _currentMonth.Month && (s.Status == "Completed" || s.Status == "Hoàn thành"))
+                        .Select(s => new { s.TrainingDate, s.StartTime })
+                        .ToList();
+                    foreach (var p in pts)
+                    {
+                        var d = p.TrainingDate.Date;
+                        if (!ptSessionsByDate.ContainsKey(d)) ptSessionsByDate[d] = new List<string>();
+                        ptSessionsByDate[d].Add($"🏋️ {p.StartTime:hh\\:mm} Tập PT");
+                    }
+
+                    var pendingPts = db.Schedules
+                        .Where(s => s.MemberID == mId && s.TrainingDate.Year == _currentMonth.Year && s.TrainingDate.Month == _currentMonth.Month && (s.Status == "Pending" || s.Status == "Chờ HLV duyệt"))
+                        .Select(s => new { s.TrainingDate, s.StartTime })
+                        .ToList();
+                    foreach (var p in pendingPts)
+                    {
+                        var d = p.TrainingDate.Date;
+                        if (!pendingPtByDate.ContainsKey(d)) pendingPtByDate[d] = new List<string>();
+                        pendingPtByDate[d].Add($"⏳ {p.StartTime:hh\\:mm} Chờ PT duyệt");
+                    }
+
+                    var approvedPts = db.Schedules
+                        .Where(s => s.MemberID == mId && s.TrainingDate >= DateTime.Today && s.TrainingDate.Year == _currentMonth.Year && s.TrainingDate.Month == _currentMonth.Month && (s.Status == "Confirmed" || s.Status == "Approved" || s.Status == "Scheduled" || s.Status == "Đã duyệt"))
+                        .Select(s => new { s.TrainingDate, s.StartTime })
+                        .ToList();
+                    foreach (var p in approvedPts)
+                    {
+                        var d = p.TrainingDate.Date;
+                        if (!approvedFuturePtByDate.ContainsKey(d)) approvedFuturePtByDate[d] = new List<string>();
+                        approvedFuturePtByDate[d].Add($"✅ {p.StartTime:hh\\:mm} Hẹn PT (Đã duyệt)");
+                    }
+
+                    var cls = db.ClassSessionAttendances
+                        .Where(a => a.MemberID == mId && a.SessionDate.Year == _currentMonth.Year && a.SessionDate.Month == _currentMonth.Month)
+                        .Select(a => new { a.SessionDate, Status = a.AttendanceStatus })
+                        .ToList();
+                    foreach (var c in cls)
+                    {
+                        var d = c.SessionDate.Date;
+                        bool present = c.Status == "Attended" || c.Status == "Present" || c.Status == "Có mặt";
+                        if (!classAttByDate.ContainsKey(d)) classAttByDate[d] = new List<(string, bool)>();
+                        classAttByDate[d].Add((present ? "✅ Lớp (Có mặt)" : "❌ Lớp (Vắng)", present));
+                    }
+                }
+            }
+            catch { }
+
             int currentDay = 1;
             DateTime today = DateTime.Today;
 
@@ -807,6 +866,29 @@ namespace QuanLyGym.UI.Forms.Member.Views
                     cell.LblDayNum.Font = (isToday || isSelected) ? UITheme.FontBold : UITheme.FontSmallBold;
                     cell.LblDayNum.ForeColor = (col == 6) ? UITheme.Danger : (isToday ? UITheme.PrimaryDark : UITheme.TextDark);
 
+                    var extraEvents = new List<(string Text, Color Bg, Color Fg)>();
+                    if (ptSessionsByDate.TryGetValue(cellDate.Date, out var ptList))
+                    {
+                        foreach (var ptTxt in ptList)
+                            extraEvents.Add((ptTxt, Color.FromArgb(243, 232, 255), Color.FromArgb(107, 33, 168)));
+                    }
+                    if (pendingPtByDate.TryGetValue(cellDate.Date, out var pendList))
+                    {
+                        foreach (var pendTxt in pendList)
+                            extraEvents.Add((pendTxt, Color.FromArgb(254, 243, 199), Color.FromArgb(180, 83, 9)));
+                    }
+                    if (approvedFuturePtByDate.TryGetValue(cellDate.Date, out var appList))
+                    {
+                        foreach (var appTxt in appList)
+                            extraEvents.Add((appTxt, UITheme.PrimaryLight, UITheme.Primary));
+                    }
+                    if (classAttByDate.TryGetValue(cellDate.Date, out var clsList))
+                    {
+                        foreach (var cl in clsList)
+                            extraEvents.Add((cl.Label, cl.IsPresent ? UITheme.SuccessLight : Color.FromArgb(254, 226, 226), cl.IsPresent ? UITheme.Success : UITheme.Danger));
+                    }
+
+                    int extraIdx = 0;
                     for (int i = 0; i < 3; i++)
                     {
                         if (i < dayCheckIns.Count)
@@ -838,6 +920,14 @@ namespace QuanLyGym.UI.Forms.Member.Views
                                 cell.EventLabels[i].ForeColor = pillText;
                                 cell.EventLabels[i].Visible = true;
                             }
+                        }
+                        else if (extraIdx < extraEvents.Count)
+                        {
+                            var ev = extraEvents[extraIdx++];
+                            cell.EventLabels[i].Text = ev.Text;
+                            cell.EventLabels[i].BackColor = ev.Bg;
+                            cell.EventLabels[i].ForeColor = ev.Fg;
+                            cell.EventLabels[i].Visible = true;
                         }
                         else
                         {
@@ -875,7 +965,46 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             if (dayCheckIns.Count == 0)
             {
-                lblSelectedDayDetail.Text = $"📅 Ngày {date:dd/MM/yyyy}: Không có lượt điểm danh nào.";
+                var details = new List<string>();
+                try
+                {
+                    int mId = MemberService.Instance.CurrentMemberId;
+                    if (mId > 0)
+                    {
+                        using var db = new QuanLyGym.DAL.AppDbContext();
+                        var dayPts = db.Schedules
+                            .Where(s => s.MemberID == mId && s.TrainingDate.Date == date.Date)
+                            .Select(s => new { s.StartTime, s.EndTime, s.TrainingType, s.Status })
+                            .ToList();
+                        foreach (var p in dayPts)
+                        {
+                            string st = p.Status switch
+                            {
+                                "Completed" => "Hoàn thành",
+                                "Confirmed" => "Đã duyệt",
+                                "Approved" => "Đã duyệt",
+                                "Scheduled" => "Đã duyệt",
+                                "Pending" => "Chờ HLV duyệt",
+                                _ => p.Status ?? ""
+                            };
+                            details.Add($"🏋️ PT {p.StartTime:hh\\:mm}-{p.EndTime:hh\\:mm} ({p.TrainingType} - {st})");
+                        }
+                        var dayCls = db.ClassSessionAttendances
+                            .Where(a => a.MemberID == mId && a.SessionDate.Date == date.Date)
+                            .Select(a => new { a.AttendanceStatus })
+                            .ToList();
+                        foreach (var c in dayCls)
+                        {
+                            string st = (c.AttendanceStatus == "Attended" || c.AttendanceStatus == "Present" || c.AttendanceStatus == "Có mặt") ? "Có mặt" : "Vắng";
+                            details.Add($"🎓 Lớp nhóm ({st})");
+                        }
+                    }
+                }
+                catch { }
+
+                lblSelectedDayDetail.Text = details.Count > 0
+                    ? $"📅 Ngày {date:dd/MM/yyyy}: {string.Join("  |  ", details)}"
+                    : $"📅 Ngày {date:dd/MM/yyyy}: Không có lượt điểm danh nào.";
                 return;
             }
 
@@ -962,15 +1091,39 @@ namespace QuanLyGym.UI.Forms.Member.Views
         {
             try
             {
-                int total = _checkIns.Count;
-                int approved = _checkIns.Count(c => c.Status == "Approved");
                 int pending = _checkIns.Count(c => c.Status == "Pending");
-                int rate = total > 0 ? (int)Math.Round((double)approved / total * 100) : 100;
+                int ptSessionsMonth = 0;
+                int classAttendedMonth = 0;
+                var activeDates = new HashSet<DateTime>(_checkIns
+                    .Where(c => c.CheckInTime.Year == _currentMonth.Year && c.CheckInTime.Month == _currentMonth.Month)
+                    .Select(c => c.CheckInTime.Date));
 
-                if (lblTotalVal != null) lblTotalVal.Text = $"{total} Buổi";
-                if (lblApprovedVal != null) lblApprovedVal.Text = $"{approved} Buổi";
+                int memberId = MemberService.Instance.CurrentMemberId;
+                if (memberId > 0)
+                {
+                    using var db = new QuanLyGym.DAL.AppDbContext();
+                    var ptDates = db.Schedules
+                        .Where(s => s.MemberID == memberId && (s.Status == "Completed" || s.Status == "Hoàn thành"))
+                        .Select(s => s.TrainingDate)
+                        .ToList();
+                    foreach (var d in ptDates.Where(d => d.Year == _currentMonth.Year && d.Month == _currentMonth.Month)) activeDates.Add(d.Date);
+                    ptSessionsMonth = ptDates.Count(d => d.Year == _currentMonth.Year && d.Month == _currentMonth.Month);
+
+                    var classAtts = db.ClassSessionAttendances
+                        .Where(a => a.MemberID == memberId && (a.AttendanceStatus == "Attended" || a.AttendanceStatus == "Present" || a.AttendanceStatus == "Có mặt"))
+                        .Select(a => a.SessionDate)
+                        .ToList();
+                    foreach (var d in classAtts.Where(d => d.Year == _currentMonth.Year && d.Month == _currentMonth.Month)) activeDates.Add(d.Date);
+                    classAttendedMonth = classAtts.Count(d => d.Year == _currentMonth.Year && d.Month == _currentMonth.Month);
+                }
+
+                int daysInMonth = DateTime.DaysInMonth(_currentMonth.Year, _currentMonth.Month);
+                int daysWithNoActivity = Math.Max(0, daysInMonth - activeDates.Count);
+                int totalActiveDays = daysInMonth - daysWithNoActivity;
+                if (lblTotalVal != null) lblTotalVal.Text = $"{totalActiveDays} Ngày";
+                if (lblApprovedVal != null) lblApprovedVal.Text = $"{ptSessionsMonth} Buổi";
                 if (lblPendingVal != null) lblPendingVal.Text = $"{pending} Buổi";
-                if (lblRateVal != null) lblRateVal.Text = $"{rate}% (Chuyên cần)";
+                if (lblRateVal != null) lblRateVal.Text = $"{classAttendedMonth} Buổi";
             }
             catch { }
         }

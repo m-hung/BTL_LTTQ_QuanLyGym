@@ -507,21 +507,23 @@ namespace QuanLyGym.UI.Forms.PT
 
             // 3. Cột nút thao tác bên phải (.cx-req-act: góc vuông, chữ IN HOA)
             int actX = row.Width - 224;
+            bool canAct = !req.IsOverdue;
             Button btnApprove = new Button
             {
                 Text = "DUYỆT CA NÀY",
                 Size = new Size(200, 40),
                 Location = new Point(actX, 20),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = PTUITheme.PrimaryLime,
-                ForeColor = Color.FromArgb(10, 10, 10),
+                Enabled = canAct,
+                BackColor = canAct ? PTUITheme.PrimaryLime : Color.FromArgb(52, 58, 72),
+                ForeColor = canAct ? Color.FromArgb(10, 10, 10) : PTUITheme.TextDarkMuted,
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand,
+                Cursor = canAct ? Cursors.Hand : Cursors.Default,
                 UseMnemonic = false
             };
             btnApprove.FlatAppearance.BorderSize = 0;
-            btnApprove.MouseEnter += (s, e) => btnApprove.BackColor = PTUITheme.LimeHover;
-            btnApprove.MouseLeave += (s, e) => btnApprove.BackColor = PTUITheme.PrimaryLime;
+            btnApprove.MouseEnter += (s, e) => { if (canAct) btnApprove.BackColor = PTUITheme.LimeHover; };
+            btnApprove.MouseLeave += (s, e) => { if (canAct) btnApprove.BackColor = PTUITheme.PrimaryLime; };
             btnApprove.Click += (s, e) =>
             {
                 var res = _bookingService.ApproveRequest(req.ScheduleID, _ptId);
@@ -541,10 +543,11 @@ namespace QuanLyGym.UI.Forms.PT
                 Size = new Size(200, 38),
                 Location = new Point(actX, 70),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = isRejectOpen ? Color.FromArgb(36, 22, 26) : Color.Transparent,
-                ForeColor = Color.FromArgb(255, 107, 107),
+                Enabled = canAct,
+                BackColor = !canAct ? Color.FromArgb(30, 34, 44) : (isRejectOpen ? Color.FromArgb(36, 22, 26) : Color.Transparent),
+                ForeColor = canAct ? Color.FromArgb(255, 107, 107) : PTUITheme.TextDarkMuted,
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand,
+                Cursor = canAct ? Cursors.Hand : Cursors.Default,
                 UseMnemonic = false
             };
             btnRejectToggle.FlatAppearance.BorderSize = 1;

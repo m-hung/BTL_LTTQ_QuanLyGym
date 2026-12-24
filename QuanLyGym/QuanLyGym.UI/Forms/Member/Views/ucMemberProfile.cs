@@ -10,6 +10,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
     public class ucMemberProfile : UserControl
     {
         private readonly Action? _onAvatarChanged;
+        private bool _isLoadingProfile;
         private TextBox txtFullName = null!;
         private ComboBox cboGender = null!;
         private DateTimePicker dtpDOB = null!;
@@ -226,13 +227,25 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 Height = (int)(42 * scale),
                 Dock = DockStyle.Top,
                 Margin = new Padding(0, (int)(12 * scale), 0, 0),
-                BackColor = UITheme.Primary,
+                BackColor = Color.FromArgb(203, 213, 225),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
+                Enabled = false,
                 UseMnemonic = false
             };
             btnSave.FlatAppearance.BorderSize = 0;
+            void EnableSaveButton()
+            {
+                if (_isLoadingProfile) return;
+                btnSave.Enabled = true;
+                btnSave.BackColor = UITheme.Primary;
+            }
+            txtFullName.TextChanged += (_, _) => EnableSaveButton();
+            txtPhone.TextChanged += (_, _) => EnableSaveButton();
+            txtEmail.TextChanged += (_, _) => EnableSaveButton();
+            txtAddress.TextChanged += (_, _) => EnableSaveButton();
+            cboGender.SelectedIndexChanged += (_, _) => EnableSaveButton();
             btnSave.Click += (s, e) =>
             {
                 string fn = txtFullName.Text.Trim();
@@ -326,13 +339,24 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 Height = (int)(42 * scale),
                 Dock = DockStyle.Top,
                 Margin = new Padding(0, (int)(12 * scale), 0, 0),
-                BackColor = UITheme.PrimaryLight,
-                ForeColor = UITheme.Primary,
+                BackColor = Color.FromArgb(226, 232, 240),
+                ForeColor = UITheme.TextMuted,
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
+                Enabled = false,
                 UseMnemonic = false
             };
             btnChangePass.FlatAppearance.BorderSize = 0;
+            void SyncChangePassButton()
+            {
+                bool hasInput = !string.IsNullOrEmpty(txtOldPass.Text) || !string.IsNullOrEmpty(txtNewPass.Text) || !string.IsNullOrEmpty(txtConfirmPass.Text);
+                btnChangePass.Enabled = hasInput;
+                btnChangePass.BackColor = hasInput ? UITheme.PrimaryLight : Color.FromArgb(226, 232, 240);
+                btnChangePass.ForeColor = hasInput ? UITheme.Primary : UITheme.TextMuted;
+            }
+            txtOldPass.TextChanged += (_, _) => SyncChangePassButton();
+            txtNewPass.TextChanged += (_, _) => SyncChangePassButton();
+            txtConfirmPass.TextChanged += (_, _) => SyncChangePassButton();
             btnChangePass.Click += (s, e) =>
             {
                 if (string.IsNullOrWhiteSpace(txtOldPass.Text))
@@ -388,6 +412,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
         private void LoadProfileData()
         {
+            _isLoadingProfile = true;
             try
             {
                 var member = MemberService.Instance.GetCurrentMember();
@@ -409,6 +434,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 }
             }
             catch { }
+            finally { _isLoadingProfile = false; }
         }
 
         private void LoadAvatarImage(string? path, string fullName)

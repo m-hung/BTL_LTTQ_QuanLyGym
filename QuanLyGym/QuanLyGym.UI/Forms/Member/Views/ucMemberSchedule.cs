@@ -113,15 +113,16 @@ namespace QuanLyGym.UI.Forms.Member.Views
             var list = MemberService.Instance.GetAllSchedules();
             foreach (var s in list)
             {
-                string source = s.Note?.Contains("tự đặt") == true || s.Status == "Pending" ? "Hội viên tự đặt" : "Lộ trình PT xếp";
+                string source = s.Note?.Contains("PT xếp") == true ? "Lộ trình PT xếp" : "Hội viên tự đặt";
                 string statusDisplay = s.Status switch
                 {
-                    "Confirmed" => "Đã xác nhận",
+                    "Confirmed" => "Đã duyệt",
                     "Pending" => "Chờ HLV duyệt",
                     "Completed" => "Hoàn thành",
-                    "Scheduled" => "Đã xác nhận",
+                    "Scheduled" => "Đã duyệt",
+                    "Đã xác nhận" => "Đã duyệt",
                     "Cancelled" => "Đã hủy",
-                    _ => s.Status ?? "Đã xác nhận"
+                    _ => s.Status ?? "Chờ HLV duyệt"
                 };
 
                 _schedules.Add(new ScheduleItem
@@ -262,10 +263,9 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             string[] filterNames = {
                 "Tất cả",
-                "🏋️ Lộ trình PT xếp",
-                "🙋 Hội viên tự đặt",
                 "⏳ Chờ HLV duyệt",
-                "✅ Đã xác nhận"
+                "✅ Đã duyệt",
+                "✔️ Hoàn thành"
             };
 
             foreach (var f in filterNames)
@@ -729,16 +729,16 @@ namespace QuanLyGym.UI.Forms.Member.Views
             var monthItems = _schedules.Where(x =>
                 x.Date.Year == _currentMonth.Year &&
                 x.Date.Month == _currentMonth.Month &&
-                (x.Status == "Đã xác nhận" || x.Status == "Chờ HLV duyệt")
+                (x.Status == "Đã duyệt" || x.Status == "Chờ HLV duyệt" || x.Status == "Hoàn thành")
             ).ToList();
 
-            // Apply active source filter if user selected one
-            if (_selectedFilter.Contains("Lộ trình PT"))
-                monthItems = monthItems.Where(x => x.Source == "Lộ trình PT xếp").ToList();
-            else if (_selectedFilter.Contains("Hội viên tự đặt"))
-                monthItems = monthItems.Where(x => x.Source == "Hội viên tự đặt").ToList();
-            else if (_selectedFilter.Contains("Chờ"))
+            // Apply active status filter if user selected one
+            if (_selectedFilter.Contains("Chờ"))
                 monthItems = monthItems.Where(x => x.Status == "Chờ HLV duyệt").ToList();
+            else if (_selectedFilter.Contains("Đã duyệt"))
+                monthItems = monthItems.Where(x => x.Status == "Đã duyệt").ToList();
+            else if (_selectedFilter.Contains("Hoàn thành"))
+                monthItems = monthItems.Where(x => x.Status == "Hoàn thành").ToList();
 
             int currentDay = 1;
             DateTime today = DateTime.Today;
@@ -786,14 +786,14 @@ namespace QuanLyGym.UI.Forms.Member.Views
                         if (i < daySchedules.Count)
                         {
                             var s = daySchedules[i];
-                            bool isFixedPT = s.Source == "Lộ trình PT xếp";
                             bool isPending = s.Status == "Chờ HLV duyệt";
+                            bool isCompleted = s.Status == "Hoàn thành";
 
-                            Color pillBg = isPending ? Color.FromArgb(254, 243, 199) : (isFixedPT ? UITheme.PrimaryLight : UITheme.SuccessLight);
-                            Color pillText = isPending ? Color.FromArgb(180, 83, 9) : (isFixedPT ? UITheme.Primary : UITheme.Success);
-                            string icon = isPending ? "⏳" : (isFixedPT ? "🏋️" : "✅");
+                            Color pillBg = isPending ? Color.FromArgb(254, 243, 199) : (isCompleted ? UITheme.SuccessLight : UITheme.PrimaryLight);
+                            Color pillText = isPending ? Color.FromArgb(180, 83, 9) : (isCompleted ? UITheme.Success : UITheme.Primary);
+                            string icon = isPending ? "⏳" : (isCompleted ? "✔️" : "✅");
 
-                            cell.EventLabels[i].Text = $"{icon} {s.TimeRange.Split('-')[0].Trim()} {s.WorkoutType.Split('(')[0].Trim()}";
+                            cell.EventLabels[i].Text = $"{icon} {s.TimeRange.Split('-')[0].Trim()} {s.TrainerName} ({s.Room})";
                             cell.EventLabels[i].BackColor = pillBg;
                             cell.EventLabels[i].ForeColor = pillText;
                             cell.EventLabels[i].Visible = true;
@@ -825,21 +825,17 @@ namespace QuanLyGym.UI.Forms.Member.Views
         {
             var query = _schedules.AsEnumerable();
 
-            if (_selectedFilter.Contains("Lộ trình PT"))
-            {
-                query = query.Where(x => x.Source == "Lộ trình PT xếp");
-            }
-            else if (_selectedFilter.Contains("Hội viên tự đặt"))
-            {
-                query = query.Where(x => x.Source == "Hội viên tự đặt");
-            }
-            else if (_selectedFilter.Contains("Chờ"))
+            if (_selectedFilter.Contains("Chờ"))
             {
                 query = query.Where(x => x.Status == "Chờ HLV duyệt");
             }
-            else if (_selectedFilter.Contains("Đã xác nhận"))
+            else if (_selectedFilter.Contains("Đã duyệt"))
             {
-                query = query.Where(x => x.Status == "Đã xác nhận");
+                query = query.Where(x => x.Status == "Đã duyệt");
+            }
+            else if (_selectedFilter.Contains("Hoàn thành"))
+            {
+                query = query.Where(x => x.Status == "Hoàn thành");
             }
 
             return query.OrderByDescending(x => x.Date);
@@ -1036,6 +1032,52 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 }
             }
             if (cboRoom.Items.Count > 0) cboRoom.SelectedIndex = defaultBranchIdx;
+
+            void SyncTrainerLocks()
+            {
+                if (cboTrainer.SelectedItem is ComboBoxItem selectedPtItem && selectedPtItem.Value is int ptId)
+                {
+                    var pt = pts.FirstOrDefault(p => p.PTID == ptId);
+                    if (pt != null)
+                    {
+                        for (int i = 0; i < cboRoom.Items.Count; i++)
+                        {
+                            if (cboRoom.Items[i] is ComboBoxItem bItem && bItem.Value is int bId && bId == pt.BranchID)
+                            {
+                                cboRoom.SelectedIndex = i;
+                                break;
+                            }
+                        }
+                        cboRoom.Enabled = false;
+
+                        if (!string.IsNullOrWhiteSpace(pt.Specialization))
+                        {
+                            int foundIdx = -1;
+                            for (int i = 0; i < cboType.Items.Count; i++)
+                            {
+                                string itemText = cboType.Items[i]?.ToString() ?? "";
+                                if (itemText.IndexOf(pt.Specialization, StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    foundIdx = i;
+                                    break;
+                                }
+                            }
+                            if (foundIdx >= 0)
+                            {
+                                cboType.SelectedIndex = foundIdx;
+                            }
+                            else
+                            {
+                                cboType.Items.Add(pt.Specialization);
+                                cboType.SelectedIndex = cboType.Items.Count - 1;
+                            }
+                        }
+                        cboType.Enabled = false;
+                    }
+                }
+            }
+            cboTrainer.SelectedIndexChanged += (s, e) => SyncTrainerLocks();
+            SyncTrainerLocks();
 
             // 6. Note
             Label lblNote = new Label { Text = "6. Ghi chú mục tiêu buổi tập & Yêu cầu HLV:", Font = UITheme.FontSmallBold, AutoSize = true, Margin = new Padding(0, (int)(4 * scale), 0, (int)(2 * scale)), UseMnemonic = false };

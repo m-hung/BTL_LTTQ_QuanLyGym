@@ -1725,8 +1725,12 @@ namespace QuanLyGym.UI.Forms.PT
             bool canEdit = CanEditCurrentSession;
             btnMarkAllAttended.Enabled = canEdit;
             btnSaveAttendance.Enabled = canEdit;
+            btnCancelAttendance.Enabled = canEdit;
             btnSaveAttendance.BackColor = canEdit ? PTUITheme.PrimaryLime : Color.FromArgb(52, 58, 72);
             btnSaveAttendance.ForeColor = canEdit ? Color.Black : PTUITheme.TextDarkMuted;
+            btnCancelAttendance.BackColor = canEdit ? Color.FromArgb(40, 46, 62) : Color.FromArgb(30, 34, 44);
+            btnCancelAttendance.ForeColor = canEdit ? PTUITheme.TextWhite : PTUITheme.TextDarkMuted;
+            btnCancelAttendance.FlatAppearance.BorderColor = canEdit ? Color.FromArgb(70, 78, 100) : PTUITheme.CardBorder;
             btnMarkAllAttended.BackColor = canEdit ? PTUITheme.GreenDark : Color.FromArgb(30, 34, 44);
             btnMarkAllAttended.ForeColor = canEdit ? PTUITheme.Green : PTUITheme.TextDarkMuted;
             btnMarkAllAttended.FlatAppearance.BorderColor = canEdit ? PTUITheme.Green : PTUITheme.CardBorder;
@@ -1754,6 +1758,10 @@ namespace QuanLyGym.UI.Forms.PT
             btnSaveAttendance.Enabled = false;
             btnSaveAttendance.BackColor = Color.FromArgb(52, 58, 72);
             btnSaveAttendance.ForeColor = PTUITheme.TextDarkMuted;
+            btnCancelAttendance.Enabled = false;
+            btnCancelAttendance.BackColor = Color.FromArgb(30, 34, 44);
+            btnCancelAttendance.ForeColor = PTUITheme.TextDarkMuted;
+            btnCancelAttendance.FlatAppearance.BorderColor = PTUITheme.CardBorder;
 
             _sessionHistory.Clear();
             _suppressEvents = true;
