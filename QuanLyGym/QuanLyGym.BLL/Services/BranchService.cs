@@ -340,7 +340,7 @@ namespace QuanLyGym.BLL.Services
                     .Where(m => m.BranchID == branchId)
                     .ToList()
                     .GroupBy(m => m.MemberID)
-                    .Select(g => g.OrderByDescending(m => m.Status == "Active").ThenByDescending(m => m.EndDate).First())
+                    .Select(g => g.OrderByDescending(m => m.Status == "Đang hoạt động" || m.Status == "Active").ThenByDescending(m => m.EndDate).First())
                     .ToList();
 
                 var list = new List<BranchMemberItem>();
@@ -369,7 +369,7 @@ namespace QuanLyGym.BLL.Services
                         AssignedPt = assignedPt,
                         StartDate = ms.StartDate.ToString("dd/MM/yyyy"),
                         ExpireDate = ms.EndDate.ToString("dd/MM/yyyy"),
-                        Status = ms.Status == "Active" ? "Đang tập" : "Đã hết hạn"
+                        Status = (ms.Status == "Đang hoạt động" || ms.Status == "Active") ? "Đang hoạt động" : "Hết hạn"
                     });
                 }
 
@@ -459,7 +459,7 @@ namespace QuanLyGym.BLL.Services
                     StartDate = DateTime.Now,
                     EndDate = DateTime.Now.AddMonths(durationMonths),
                     UsedPTSessions = 0,
-                    Status = "Active",
+                    Status = "Đang hoạt động",
                     CreatedAt = DateTime.Now
                 };
 
@@ -492,7 +492,7 @@ namespace QuanLyGym.BLL.Services
                     var memberships = db.Memberships.Where(m => m.MemberID == memberId && m.BranchID == branchId).ToList();
                     foreach (var ms in memberships)
                     {
-                        ms.Status = "Expired";
+                        ms.Status = "Hết hạn";
                     }
 
                     var member = db.Members.Find(memberId);

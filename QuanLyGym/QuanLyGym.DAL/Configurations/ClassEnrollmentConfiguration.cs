@@ -15,7 +15,7 @@ namespace QuanLyGym.DAL.Configurations
                 // =========================================================================
 
                 // Tháng 1 & 2/2026 - Chi nhánh 1
-                new ClassEnrollment { EnrollmentID = 1, ClassID = 1, MemberID = 2, EnrollmentDate = new DateTime(2026, 1, 12, 6, 30, 0), AttendanceStatus = "Attended", Note = "Hoàn thành tốt các tư thế Asana chào mặt trời" },
+                new ClassEnrollment { EnrollmentID = 1, ClassID = 1, MemberID = 4, EnrollmentDate = new DateTime(2026, 1, 12, 6, 30, 0), AttendanceStatus = "Attended", Note = "Hoàn thành tốt các tư thế Asana chào mặt trời" },
                 new ClassEnrollment { EnrollmentID = 2, ClassID = 1, MemberID = 3, EnrollmentDate = new DateTime(2026, 1, 14, 6, 30, 0), AttendanceStatus = "Attended", Note = "Tập trung nhịp thở sâu rất tốt" },
                 new ClassEnrollment { EnrollmentID = 3, ClassID = 2, MemberID = 1, EnrollmentDate = new DateTime(2026, 1, 19, 18, 0, 0), AttendanceStatus = "Attended", Note = "Rèn luyện thể lực đấm bao cát cùng HLV Nam" },
                 new ClassEnrollment { EnrollmentID = 4, ClassID = 2, MemberID = 4, EnrollmentDate = new DateTime(2026, 1, 21, 18, 0, 0), AttendanceStatus = "Absent", Note = "Hội viên bận công việc đột xuất chưa đến lớp" },
@@ -35,7 +35,7 @@ namespace QuanLyGym.DAL.Configurations
                 new ClassEnrollment { EnrollmentID = 14, ClassID = 12, MemberID = 9, EnrollmentDate = new DateTime(2026, 6, 18, 7, 0, 0), AttendanceStatus = "Attended", Note = "Tập trung siết cơ mông đùi" },
 
                 // Tháng 7 & 8/2026 - Các chi nhánh
-                new ClassEnrollment { EnrollmentID = 15, ClassID = 1, MemberID = 2, EnrollmentDate = new DateTime(2026, 7, 6, 6, 30, 0), AttendanceStatus = "Attended", Note = "Độ dẻo dai cơ gân kheo cải thiện" },
+                new ClassEnrollment { EnrollmentID = 15, ClassID = 1, MemberID = 5, EnrollmentDate = new DateTime(2026, 7, 6, 6, 30, 0), AttendanceStatus = "Attended", Note = "Độ dẻo dai cơ gân kheo cải thiện" },
                 new ClassEnrollment { EnrollmentID = 16, ClassID = 2, MemberID = 1, EnrollmentDate = new DateTime(2026, 7, 15, 18, 0, 0), AttendanceStatus = "Attended", Note = "Tập đấm đá phản xạ chân mông" },
                 new ClassEnrollment { EnrollmentID = 17, ClassID = 3, MemberID = 5, EnrollmentDate = new DateTime(2026, 8, 4, 18, 30, 0), AttendanceStatus = "Cancelled", Note = "Hủy lịch vì lý do sức khỏe cá nhân" },
                 new ClassEnrollment { EnrollmentID = 18, ClassID = 6, MemberID = 6, EnrollmentDate = new DateTime(2026, 8, 17, 18, 0, 0), AttendanceStatus = "Attended", Note = "Buổi tập Kickfit cường độ tối đa" },
@@ -49,7 +49,7 @@ namespace QuanLyGym.DAL.Configurations
                 // Tháng 11/2026 - Hiện tại
                 new ClassEnrollment { EnrollmentID = 23, ClassID = 1, MemberID = 3, EnrollmentDate = new DateTime(2026, 11, 9, 6, 30, 0), AttendanceStatus = "Attended", Note = "Tập thở Pranayama nâng cao" },
                 new ClassEnrollment { EnrollmentID = 24, ClassID = 2, MemberID = 1, EnrollmentDate = new DateTime(2026, 11, 16, 18, 0, 0), AttendanceStatus = "Attended", Note = "Kiểm tra kỹ thuật gạt đòn và phản công" },
-                new ClassEnrollment { EnrollmentID = 25, ClassID = 3, MemberID = 2, EnrollmentDate = new DateTime(2026, 11, 24, 18, 30, 0), AttendanceStatus = "Attended", Note = "Hội viên tham gia đầy đủ nhiệt tình" }
+                new ClassEnrollment { EnrollmentID = 25, ClassID = 2, MemberID = 2, EnrollmentDate = new DateTime(2026, 11, 24, 18, 30, 0), AttendanceStatus = "Attended", Note = "Hội viên tham gia đầy đủ nhiệt tình" }
             );
         }
     }

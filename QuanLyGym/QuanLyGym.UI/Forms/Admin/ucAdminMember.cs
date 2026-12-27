@@ -160,7 +160,7 @@ namespace QuanLyGym.UI.Forms.Admin
                         .Include(m => m.Package)
                         .Include(m => m.Branch)
                         .ToList()
-                        .OrderByDescending(m => string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                        .OrderByDescending(m => string.Equals(m.Status, "Đang hoạt động", StringComparison.OrdinalIgnoreCase) || string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase))
                         .ThenByDescending(m => m.RegisterDate)
                         .ThenByDescending(m => m.EndDate)
                         .ToList();
@@ -1354,7 +1354,7 @@ namespace QuanLyGym.UI.Forms.Admin
                             RegisterDate = item.RegisterDate == default ? DateTime.Now : item.RegisterDate,
                             StartDate = item.StartDate,
                             EndDate = item.EndDate,
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             BranchID = branch?.BranchID
                         });
                         db.SaveChanges();

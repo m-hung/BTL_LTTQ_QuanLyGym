@@ -112,7 +112,7 @@ public sealed partial class GeminiChatSession
             if (days is < 1 or > 90) return "Hãy chọn khoảng từ 1 đến 90 ngày để kiểm tra gói sắp hết hạn.";
             var start = DateTime.Today;
             var end = start.AddDays(days);
-            var active = query.Where(m => m.Status == "Active" && m.StartDate < start.AddDays(1) && m.EndDate >= start && m.EndDate < end);
+            var active = query.Where(m => (m.Status == "Đang hoạt động" || m.Status == "Active") && m.StartDate < start.AddDays(1) && m.EndDate >= start && m.EndDate < end);
             int members = await active.Select(m => m.MemberID).Distinct().CountAsync(token);
             int registrations = await active.CountAsync(token);
             intent.Publish?.Invoke(new { scope, start, endExclusive=end, members, registrations });
@@ -192,7 +192,7 @@ public sealed partial class GeminiChatSession
         var student = matches[0];
         var today = DateTime.Today;
         var plans = await db.Memberships
-            .Where(m => m.MemberID == student.MemberID && m.Status == "Active" && m.Package!.IsPTPackage &&
+            .Where(m => m.MemberID == student.MemberID && (m.Status == "Đang hoạt động" || m.Status == "Active") && m.Package!.IsPTPackage &&
                 m.StartDate < today.AddDays(1) && m.EndDate >= today)
             .Select(m => new { m.Package!.PackageName, m.Package.TotalPTSessions, m.UsedPTSessions, m.EndDate })
             .ReadCompleteAsync(token);

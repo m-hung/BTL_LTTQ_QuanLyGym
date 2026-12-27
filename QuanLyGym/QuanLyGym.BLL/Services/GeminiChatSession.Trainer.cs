@@ -86,7 +86,7 @@ public sealed partial class GeminiChatSession
         var measurements = await db.Progresses.Where(p => p.MemberID == studentId)
             .OrderByDescending(p => p.RecordDate).ThenByDescending(p => p.ProgressID).Take(5)
             .Select(p => new StudentMeasurement(p.RecordDate, p.Weight, p.MuscleMass, p.BodyFat, p.Note)).ToArrayAsync(token);
-        var balances = await db.Memberships.Where(m => m.MemberID == studentId && m.Status == "Active" &&
+        var balances = await db.Memberships.Where(m => m.MemberID == studentId && (m.Status == "Đang hoạt động" || m.Status == "Active") &&
                 m.StartDate < today.AddDays(1) && m.EndDate >= today && m.Package!.IsPTPackage)
             .Select(m => new StudentBalance(m.Package!.PackageName, Math.Max(0, m.Package.TotalPTSessions - m.UsedPTSessions), m.EndDate))
             .ToArrayAsync(token);
@@ -169,7 +169,7 @@ public sealed partial class GeminiChatSession
             WorkoutTable.Read(content).Length == 0 || string.IsNullOrWhiteSpace(nutrition))
             throw new InvalidOperationException("Hãy điền tên, mục tiêu, lịch tập hợp lệ và dinh dưỡng.");
         var today = DateTime.Today;
-        if (!await db.Memberships.AnyAsync(m => m.MemberID == studentId && m.Status == "Active" && m.Package!.IsPTPackage &&
+        if (!await db.Memberships.AnyAsync(m => m.MemberID == studentId && (m.Status == "Đang hoạt động" || m.Status == "Active") && m.Package!.IsPTPackage &&
             m.Package.TotalPTSessions > 0 && m.StartDate < today.AddDays(1) && m.EndDate >= today, token))
             throw new InvalidOperationException("Học viên cần có gói tập kèm PT còn hiệu lực để nhận giáo án.");
         var plan = new TrainingPlan

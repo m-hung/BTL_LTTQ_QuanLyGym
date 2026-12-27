@@ -546,7 +546,7 @@ namespace QuanLyGym.BLL.Services
                 // 1. Gói tập sắp hết hạn (<= 7 ngày), tránh tạo trùng trong vòng 7 ngày
                 var expiring = db.Memberships
                     .Include(mp => mp.Package)
-                    .Where(mp => mp.MemberID == memberId && mp.Status == "Active" && mp.EndDate >= today && mp.EndDate <= today.AddDays(7))
+                    .Where(mp => mp.MemberID == memberId && (mp.Status == "Đang hoạt động" || mp.Status == "Active") && mp.EndDate >= today && mp.EndDate <= today.AddDays(7))
                     .OrderBy(mp => mp.EndDate)
                     .FirstOrDefault();
 

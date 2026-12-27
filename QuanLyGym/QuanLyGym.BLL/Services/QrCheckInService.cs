@@ -49,9 +49,25 @@ namespace QuanLyGym.BLL.Services
 
         public async Task<QrCheckInResult> CheckInAsync(int adminId, int branchId, string input, bool fromCamera)
         {
-            string code = input.Trim();
-            if (!code.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) ||
-                !Guid.TryParseExact(code[Prefix.Length..], "N", out Guid cardId) || cardId == Guid.Empty)
+            string code = (input ?? string.Empty).Trim();
+            Guid cardId = Guid.Empty;
+            string? memberCodeLookup = null;
+
+            if (code.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string raw = code[Prefix.Length..].Trim();
+                if (!Guid.TryParse(raw, out cardId) || cardId == Guid.Empty)
+                    return new(QrCheckInStatus.InvalidCode, "Dùng mã QR hoặc mã thẻ trên thẻ tập của hội viên.");
+            }
+            else if (Guid.TryParse(code, out Guid parsedGuid) && parsedGuid != Guid.Empty)
+            {
+                cardId = parsedGuid;
+            }
+            else if (!string.IsNullOrWhiteSpace(code))
+            {
+                memberCodeLookup = code.ToUpperInvariant();
+            }
+            else
             {
                 return new(QrCheckInStatus.InvalidCode, "Dùng mã QR hoặc mã thẻ trên thẻ tập của hội viên.");
             }
@@ -61,12 +77,14 @@ namespace QuanLyGym.BLL.Services
                 from admin in db.Accounts
                 where admin.AccountID == adminId && admin.Role == "Admin" && admin.Status
                 from branch in db.Branches.Where(item => item.BranchID == branchId && item.Status).DefaultIfEmpty()
-                from member in db.Members.Where(item => item.QrCardId == cardId).DefaultIfEmpty()
+                from member in db.Members.Where(item =>
+                    cardId != Guid.Empty ? item.QrCardId == cardId : item.MemberCode == memberCodeLookup).DefaultIfEmpty()
                 select new
                 {
                     BranchName = branch == null ? null : branch.BranchName,
                     MemberId = member == null ? (int?)null : member.MemberID,
                     MemberName = member == null ? null : member.FullName,
+                    MemberQrCardId = member == null ? Guid.Empty : member.QrCardId,
                     MemberActive = member != null && member.Account != null && member.Account.Status
                 }).SingleOrDefaultAsync();
             if (lookup == null)
@@ -77,6 +95,9 @@ namespace QuanLyGym.BLL.Services
                 return new(QrCheckInStatus.InvalidCode, "Không tìm thấy thẻ hội viên.");
             if (!lookup.MemberActive)
                 return new(QrCheckInStatus.InvalidAccount, $"{lookup.MemberName} · Tài khoản hội viên đã bị khóa.");
+
+            if (cardId == Guid.Empty)
+                cardId = lookup.MemberQrCardId;
 
 
             await using var transaction = await db.Database.BeginTransactionAsync();
@@ -91,7 +112,7 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
             DateTime earliest = now.AddMinutes(-5);
             var membership = await db.Memberships
                 .Where(item => item.MemberID == memberId &&
-                    (item.Status == "Đang hoạt động" || item.Status == "Active") &&
+                    (item.Status == "Đang hoạt động" || item.Status == "Hoạt động" || item.Status == "Active") &&
                     item.StartDate <= now && item.EndDate >= today)
                 .Select(item => new
                 {

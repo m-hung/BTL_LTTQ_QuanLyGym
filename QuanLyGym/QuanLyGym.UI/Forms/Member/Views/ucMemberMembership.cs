@@ -435,7 +435,11 @@ namespace QuanLyGym.UI.Forms.Member.Views
                         string sDate = m.StartDate.ToString("dd/MM/yyyy");
                         string eDate = m.EndDate.ToString("dd/MM/yyyy");
                         string pPrice = $"{m.Price:N0} đ";
-                        string statusStr = m.Status == "Active" ? "Đã thanh toán (Active)" : (m.Status == "Completed" ? "Đã hoàn thành" : (m.Status == "Pending" ? "Chờ duyệt" : m.Status));
+                        string statusStr = (m.Status == "Đang hoạt động" || m.Status == "Active")
+                            ? "Đang hoạt động"
+                            : (m.Status == "Hết hạn" || m.Status == "Expired")
+                                ? "Hết hạn"
+                                : m.Status;
                         dgv.Rows.Add(hdCode, pName, sDate, eDate, pPrice, statusStr);
                     }
                 }
@@ -454,9 +458,14 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 if (dgv.Columns[e.ColumnIndex].Name == "Status" && e.Value != null)
                 {
                     string status = e.Value.ToString() ?? "";
-                    if (status.Contains("thanh toán") || status.Contains("hoàn thành"))
+                    if (status == "Đang hoạt động" || status.Contains("thanh toán") || status.Contains("hoàn thành"))
                     {
                         e.CellStyle.ForeColor = UITheme.Success;
+                        e.CellStyle.Font = UITheme.FontBold;
+                    }
+                    else if (status == "Hết hạn")
+                    {
+                        e.CellStyle.ForeColor = UITheme.Danger;
                         e.CellStyle.Font = UITheme.FontBold;
                     }
                 }

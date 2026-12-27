@@ -199,7 +199,7 @@ internal sealed class AdminTrainingPlans : UserControl
         var today = DateTime.Today;
         var tomorrow = today.AddDays(1);
         return db.Memberships
-            .Where(m => m.Status == "Active" && m.StartDate < tomorrow && m.EndDate >= today &&
+            .Where(m => (m.Status == "Đang hoạt động" || m.Status == "Active") && m.StartDate < tomorrow && m.EndDate >= today &&
                 m.Package != null && m.Package.IsPTPackage && m.Package.TotalPTSessions > 0)
             .Select(m => m.MemberID);
     }

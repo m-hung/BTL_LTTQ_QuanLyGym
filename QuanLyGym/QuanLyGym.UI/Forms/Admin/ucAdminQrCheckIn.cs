@@ -151,9 +151,14 @@ namespace QuanLyGym.UI.Forms.Admin
                 _camera = new QrCameraView { Dock = DockStyle.Fill };
                 _camera.CodeRead += async code =>
                 {
-                    if (_busy || !Visible) return;
-                    _code.Text = code;
-                    await ProcessCheckInAsync(fromCamera: true);
+                    async Task HandleAsync()
+                    {
+                        if (_busy || !Visible) return;
+                        _code.Text = code.Trim();
+                        await ProcessCheckInAsync(fromCamera: true);
+                    }
+                    if (InvokeRequired) BeginInvoke(new Action(async () => await HandleAsync()));
+                    else await HandleAsync();
                 };
                 _cameraHost.Controls.Add(_camera);
             }

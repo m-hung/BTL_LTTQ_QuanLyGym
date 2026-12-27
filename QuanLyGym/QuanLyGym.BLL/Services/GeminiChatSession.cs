@@ -282,7 +282,7 @@ public sealed partial class GeminiChatSession(string role, int accountId, int me
     }
 
     private static IQueryable<Membership> Memberships(AppDbContext db, int owner) =>
-        db.Memberships.AsNoTracking().Where(m => m.MemberID == owner && m.Status == "Active")
+        db.Memberships.AsNoTracking().Where(m => m.MemberID == owner && (m.Status == "Đang hoạt động" || m.Status == "Active"))
             .OrderByDescending(m => m.MembershipID)
             .Select(m => new Membership(m.Package!.PackageName, m.StartDate, m.EndDate, m.UsedPTSessions,
                 m.Package.TotalPTSessions, m.Package.IsPTPackage, m.Branch!.BranchName));

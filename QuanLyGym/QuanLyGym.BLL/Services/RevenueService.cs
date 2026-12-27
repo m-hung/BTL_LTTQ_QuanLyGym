@@ -37,7 +37,7 @@ namespace QuanLyGym.BLL.Services
 
                 int totalMembers = db.Members.Count();
                 int activeMembers = db.Memberships
-                    .Where(m => m.Status == "Active")
+                    .Where(m => m.Status == "Đang hoạt động" || m.Status == "Active")
                     .Select(m => m.MemberID)
                     .Distinct()
                     .Count();
@@ -339,7 +339,7 @@ namespace QuanLyGym.BLL.Services
                     .Include(m => m.Member)
                     .Include(m => m.Branch)
                     .Include(m => m.Package)
-                .Where(m => m.EndDate >= today && m.EndDate <= threshold && m.Status == "Active")
+                .Where(m => m.EndDate >= today && m.EndDate <= threshold && (m.Status == "Đang hoạt động" || m.Status == "Active"))
                     .OrderBy(m => m.EndDate)
                     .Take(15)
                     .Select(m => new ExpiringMembershipDto
@@ -772,7 +772,7 @@ namespace QuanLyGym.BLL.Services
                         PurchaseDate = m.RegisterDate != default ? m.RegisterDate : m.CreatedAt,
                         PaymentMethod = "Chưa lưu trong CSDL",
                         Amount = m.PriceAtPurchase > 0 ? m.PriceAtPurchase : m.Price,
-                        Status = m.Status == "Active" ? "Hoàn thành" : (m.Status == "Pending" ? "Chờ xác nhận" : "Đã kích hoạt")
+                        Status = (m.Status == "Đang hoạt động" || m.Status == "Active") ? "Đang hoạt động" : (m.Status == "Hết hạn" || m.Status == "Expired" ? "Hết hạn" : m.Status)
                     });
                 }
                 return result;

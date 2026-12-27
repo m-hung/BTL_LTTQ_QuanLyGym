@@ -114,7 +114,7 @@ public sealed partial class GeminiChatSession
         }
 
         int openIssues = await issues.CountAsync(token);
-        int expiring = await db.Memberships.Where(m => (branchId == null || m.BranchID == branchId) && m.Status == "Active" &&
+        int expiring = await db.Memberships.Where(m => (branchId == null || m.BranchID == branchId) && (m.Status == "Đang hoạt động" || m.Status == "Active") &&
                 m.StartDate < today.AddDays(1) && m.EndDate >= today && m.EndDate < today.AddDays(7))
             .Select(m => m.MemberID).Distinct().CountAsync(token);
         int overdue = due.Count(m => m.MaintenanceDate < today);

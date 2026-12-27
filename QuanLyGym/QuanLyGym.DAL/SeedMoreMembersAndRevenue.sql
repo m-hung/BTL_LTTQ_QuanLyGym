@@ -95,7 +95,7 @@ BEGIN TRY
                 DECLARE @RandMemberID INT;
                 SELECT TOP 1 @RandMemberID = MemberID
                 FROM dbo.Members
-                WHERE BranchID = @BranchID
+                WHERE BranchID = @BranchID AND MemberID NOT IN (1, 2) AND FullName NOT LIKE N'%Thu Hà%' AND FullName NOT LIKE N'%Khánh Hưng%'
                 ORDER BY NEWID();
 
                 IF @RandMemberID IS NOT NULL
