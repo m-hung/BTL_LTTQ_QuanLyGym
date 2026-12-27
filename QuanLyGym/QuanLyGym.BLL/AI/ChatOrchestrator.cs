@@ -28,7 +28,11 @@ internal sealed class ChatOrchestrator
     private static bool HasUnverifiedNumbers(string text, IReadOnlyList<string> facts)
     {
         string allFacts = string.Join("\n", facts);
+        var verifiedHvIds = Regex.Matches(allFacts, @"(?i)\bHV[-_]?0*([1-9]\d*)\b")
+            .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
         string cleaned = Regex.Replace(text, @"(?i)\b1[-–]1\b|\b(quận|cơ sở|chi nhánh|cn)\s*\d+\b|\b(thứ\s*[2-7]|t[2-7])\b", "");
+        cleaned = Regex.Replace(cleaned, @"(?i)\bHV[-_]?0*([1-9]\d*)\b", m =>
+            verifiedHvIds.Contains(m.Groups[1].Value) || allFacts.Contains(m.Value, StringComparison.OrdinalIgnoreCase) ? "HV" : m.Value);
         cleaned = Regex.Replace(cleaned, @"(?i)\btháng\s*(1[0-2]|0?[1-9])(?:/(20\d{2}))?\b", m =>
         {
             int month = int.Parse(m.Groups[1].Value);
@@ -109,6 +113,7 @@ internal sealed class ChatOrchestrator
             Ngày yyyy-MM-dd, from_date và to_date đều bao gồm, tuần từ thứ hai.
             Tuần này luôn tính trọn từ thứ hai đến chủ nhật kể cả các ngày đã qua, trừ khi hỏi rõ ngày cụ thể.
             Tháng này là cả tháng trừ khi hỏi đến hôm nay. Năm nay hoặc năm cụ thể tính từ 01-01 đến 12-31 của năm đó.
+            Với công cụ thống kê Admin (doanh thu, gói bán chạy, tải/hủy lịch PT, giờ cao điểm check-in), nếu câu hỏi không nêu mốc thời gian cụ thể thì mặc định lấy trọn tháng hiện tại.
             Chỉ dùng compare_previous_month=true nếu câu hỏi yêu cầu so sánh tăng/giảm/chênh lệch, và phải chọn trọn tháng.
             Mỗi công cụ lịch lớp PT hoặc giờ trống chỉ hỗ trợ tối đa bảy ngày, kỳ dài hơn phải hỏi lại.
             part_of_day dùng morning trước 12h, afternoon trước 18h hoặc evening. limit 1..20.
@@ -138,9 +143,9 @@ internal sealed class ChatOrchestrator
         bool asksSelectedPlanWithoutTool = selected && Regex.IsMatch(question,
             @"(?i)giáo án|lộ trình|dinh dưỡng|thực đơn|chế độ ăn|lịch tập|bài tập|\bbuổi\s*\d+");
         bool asksDataTopic = Regex.IsMatch(question,
-            @"(?i)doanh thu|gói (tập|mình|của|bán chạy)|bán chạy|hết hạn|lịch (PT|dạy|lớp)|tải lịch|tỷ lệ hủy|hủy lịch|điểm danh|check-?in|cao điểm|còn .*buổi PT|giá gói|sự cố|thiết bị|bảo trì|máy hỏng|vận hành|lớp nào|InBody|giáo án|lộ trình");
+            @"(?i)doanh thu|gói (tập|mình|của|bán chạy)|bán chạy|hết hạn|lịch (PT|dạy|lớp)|tải lịch|tỷ lệ hủy|hủy lịch|điểm danh|check-?in|cao điểm|còn .*buổi PT|giá gói|sự cố|thiết bị|bảo trì|máy hỏng|vận hành|lớp nào|InBody|giáo án|lộ trình|\bHV[-_]?\d+\b");
         bool asksFollowUpTurn = turns.Count > 0 && Regex.IsMatch(question,
-            @"(?i)(^\s*(thế |vậy |vậy còn |thế còn )?(còn|thế)\b|\b(tháng|tuần|năm|kỳ)\s*(trước|sau|này|\d)|\bso với\b)");
+            @"(?i)(^\s*(thế |vậy |vậy còn |thế còn )?(còn|thế)\b|\b(tháng|tuần|năm|kỳ)\s*(trước|sau|này|\d)|\bso với\b|\b(bạn|hội viên|học viên)\s+(đó|này|ấy)\b)");
         string? pinnedModel = null;
         bool retriedTurnWithBackupModel = false;
         var initialMessagesCount = messages.Count;
@@ -243,10 +248,11 @@ internal sealed class ChatOrchestrator
                     token.ThrowIfCancellationRequested();
                     var name = call.GetProperty("name").GetString();
                     var tool = tools.SingleOrDefault(t => t.Name == name);
-                    if (tool == null) throw new UnauthorizedAccessException();
+                    if (tool == null)
+                        throw Tool.IsKnown(name) ? new UnauthorizedAccessException() : new NotSupportedException(name);
                     var args = call.TryGetProperty("args",out var a) ? a : JsonSerializer.SerializeToElement(new {});
                     if (!tool.Accepts(args)) throw new JsonException();
-                    args = GeminiChatSession.CalendarArguments(question,args,DateTime.Today);
+                    args = GeminiChatSession.CalendarArguments(question,args,DateTime.Today,name);
                     if (!tool.Accepts(args)) throw new JsonException();
                     var signature = name + JsonSerializer.Serialize(args.EnumerateObject().OrderBy(p=>p.Name)
                         .ToDictionary(p=>p.Name,p=>p.Value.ToString()));

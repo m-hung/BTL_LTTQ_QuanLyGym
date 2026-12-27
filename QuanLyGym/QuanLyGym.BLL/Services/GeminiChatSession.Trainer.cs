@@ -86,7 +86,8 @@ public sealed partial class GeminiChatSession
         var measurements = await db.Progresses.Where(p => p.MemberID == studentId)
             .OrderByDescending(p => p.RecordDate).ThenByDescending(p => p.ProgressID).Take(5)
             .Select(p => new StudentMeasurement(p.RecordDate, p.Weight, p.MuscleMass, p.BodyFat, p.Note)).ToArrayAsync(token);
-        var balances = await db.Memberships.Where(m => m.MemberID == studentId && (m.Status == "Đang hoạt động" || m.Status == "Active") &&
+        var balances = await db.Memberships.Where(m => m.MemberID == studentId &&
+                (m.Status == "Đang hoạt động" || m.Status == "Active" || m.Status == "Hoạt động" || m.Status == "Hoáº¡t Ä‘á»™ng") &&
                 m.StartDate < today.AddDays(1) && m.EndDate >= today && m.Package!.IsPTPackage)
             .Select(m => new StudentBalance(m.Package!.PackageName, Math.Max(0, m.Package.TotalPTSessions - m.UsedPTSessions), m.EndDate))
             .ToArrayAsync(token);

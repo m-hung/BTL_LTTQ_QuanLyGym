@@ -21,7 +21,7 @@ public sealed partial class GeminiChatSession
     }
 
     // Apply calendar semantics before deduplication so SQL, tool responses and memory use one period.
-    internal static JsonElement CalendarArguments(string question, JsonElement args, DateTime today)
+    internal static JsonElement CalendarArguments(string question, JsonElement args, DateTime today, string? toolName = null)
     {
         if (!args.TryGetProperty("from_date", out var start)) return args;
         var from = start.GetDateTime();
@@ -42,6 +42,14 @@ public sealed partial class GeminiChatSession
         {
             to = ReportEnd(question,from,to.AddDays(1),today).AddDays(-1);
         }
+        else if (question != "Demo" && from == today && to == today &&
+            toolName is "get_branch_revenue" or "get_popular_packages" or "get_pt_load" or "get_pt_cancellations" or "get_checkin_peaks" &&
+            !System.Text.RegularExpressions.Regex.IsMatch(text, @"\b(hom qua|tuan|thang|nam|quy|ky|ngay|20\d{2})\b"))
+        {
+            var monthStart = new DateTime(today.Year, today.Month, 1);
+            from = monthStart;
+            to = monthStart.AddMonths(1).AddDays(-1);
+        }
         if (from == start.GetDateTime() && to == args.GetProperty("to_date").GetDateTime()) return args;
         var normalized = args.EnumerateObject().ToDictionary(p=>p.Name,p=>p.Value);
         normalized["from_date"] = JsonSerializer.SerializeToElement(DateOnly.FromDateTime(from));
@@ -54,6 +62,7 @@ public sealed partial class GeminiChatSession
             @"\b(so (sanh|voi)|chenh( lech)?|tang|giam|bien dong|thay doi|hon kem|compare|difference|vs)\b");
 
     private int? lastStudent;
+    private int? lastAdminMember;
     private readonly ChatOrchestrator chat = new();
     public Action<string>? ProgressChanged { get; set; }
 
@@ -75,10 +84,50 @@ public sealed partial class GeminiChatSession
         int limit = Int("limit",10);
         var day = Str("date")==null ? (DateTime?)null : Date("date");
 
-        Facts Rows<T>(List<T> rows,Func<T,string> format,bool share=false,string title="")
+        Facts Rows<T>(List<T> rows,Func<T,string> format,bool share=false,string title="",string emptyMessage="Chưa ghi nhận dữ liệu phù hợp với điều kiện tra cứu.")
         {
-            if (rows.Count==0) return new(title + "Không có dữ liệu phù hợp.",null,"EMPTY");
+            if (rows.Count==0) return new(title + emptyMessage,null,"EMPTY");
             return new(title + string.Join("\n",rows.Select(format)),share ? rows : null);
+        }
+
+        static bool MatchesBranchFilter(string? dbBranch, string? branchFilter)
+        {
+            if (string.IsNullOrWhiteSpace(branchFilter)) return true;
+            string normFilter = NormalizeStaffText(branchFilter);
+            if (System.Text.RegularExpressions.Regex.IsMatch(
+                normFilter, @"^(toan he thong|he thong|tat ca(\s+chi nhanh|\s+co so)?|all|chung)$"))
+                return true;
+            if (string.IsNullOrWhiteSpace(dbBranch)) return false;
+            string normDb = NormalizeStaffText(dbBranch);
+            string shortFilter = System.Text.RegularExpressions.Regex.Replace(
+                normFilter, @"^(quanlygym|titangym|gymfit|chi nhanh|co so|cn)\s+", "").Trim();
+            string shortDb = System.Text.RegularExpressions.Regex.Replace(
+                normDb, @"^(quanlygym|titangym|gymfit|chi nhanh|co so|cn)\s+", "").Trim();
+            return normDb.Contains(normFilter, StringComparison.Ordinal) ||
+                (shortFilter.Length > 0 && (normDb.Contains(shortFilter, StringComparison.Ordinal) || shortDb.Contains(shortFilter, StringComparison.Ordinal)));
+        }
+
+        static bool MatchesSearchTokens(string rawTarget, string? rawQuery, HashSet<string> stopWords, bool dropLeadingMay = false)
+        {
+            if (string.IsNullOrWhiteSpace(rawQuery)) return true;
+            string repairedTarget = rawTarget
+                .Replace("MA\uFFFDy", "Máy", StringComparison.OrdinalIgnoreCase)
+                .Replace("KA\uFFFDo", "Kéo", StringComparison.OrdinalIgnoreCase)
+                .Replace("ĐA\uFFFDi", "Đùi", StringComparison.OrdinalIgnoreCase)
+                .Replace("GA\uFFFDnh", "Gánh", StringComparison.OrdinalIgnoreCase);
+            string normTarget = NormalizeStaffText(repairedTarget).Replace("\uFFFD", "");
+            if (normTarget.Contains("giam mo", StringComparison.Ordinal)) normTarget += " giam can";
+            if (normTarget.Contains("tang co", StringComparison.Ordinal)) normTarget += " tang can";
+            if (normTarget.Contains("1 nam", StringComparison.Ordinal) || normTarget.Contains("365", StringComparison.Ordinal)) normTarget += " 12 thang 1 nam";
+            if (normTarget.Contains("6 thang", StringComparison.Ordinal) || normTarget.Contains("180", StringComparison.Ordinal)) normTarget += " nua nam 6 thang";
+
+            var tokens = System.Text.RegularExpressions.Regex.Split(NormalizeStaffText(rawQuery), @"[^a-z0-9]+")
+                .Where(t => t.Length > 0 && !stopWords.Contains(t))
+                .ToList();
+            if (dropLeadingMay && tokens.Count > 1)
+                tokens.RemoveAll(t => t == "may");
+            if (tokens.Count == 0) return true;
+            return tokens.All(t => normTarget.Contains(t, StringComparison.Ordinal));
         }
 
         switch(tool.Name)
@@ -87,7 +136,28 @@ public sealed partial class GeminiChatSession
             {
                 var packages = await Memberships(db,memberId).ReadCompleteAsync(token,100);
                 var filter = Str("package_query");
-                if (filter!=null) packages.RemoveAll(p=>!p.PackageName.Contains(filter,StringComparison.OrdinalIgnoreCase));
+                if (filter != null)
+                {
+                    var pkgStop = new HashSet<string>(StringComparer.Ordinal)
+                    {
+                        "goi", "tap", "cua", "minh", "toi", "em", "hien", "tai", "dang", "dung", "active", "con", "han", "dang", "hoat", "dong"
+                    };
+                    var tokens = System.Text.RegularExpressions.Regex.Split(NormalizeStaffText(filter), @"[^a-z0-9]+")
+                        .Where(t => t.Length > 0 && !pkgStop.Contains(t)).ToList();
+                    if (tokens.Count == 1 && tokens[0] == "pt")
+                    {
+                        var ptOnly = packages.Where(p => p.IsPTPackage).ToList();
+                        packages = ptOnly;
+                    }
+                    else if (tokens.Count > 0)
+                    {
+                        packages.RemoveAll(p => !MatchesSearchTokens(p.PackageName, filter, pkgStop));
+                    }
+                    else if (packages.Any(p => p.Current))
+                    {
+                        packages.RemoveAll(p => !p.Current);
+                    }
+                }
                 else if (packages.Any(p=>p.Current)) packages.RemoveAll(p=>!p.Current);
                 return Rows(packages, p =>
                 {
@@ -100,13 +170,11 @@ public sealed partial class GeminiChatSession
                         $"{p.Remaining}/{p.TotalPTSessions} buổi PT chưa dùng.";
                     string pkgTitle = p.PackageName.StartsWith("Gói ", StringComparison.OrdinalIgnoreCase) ? p.PackageName : $"Gói {p.PackageName}";
                     return $"{pkgTitle}{place} {validity}. {balance}";
-                }, true);
+                }, true, emptyMessage: "Hiện chưa có gói tập đang hoạt động phù hợp trong hồ sơ của bạn.");
             }
             case "get_available_packages":
             {
                 var packages = db.Packages.Where(p=>p.Status);
-                if (branch!=null) packages=packages.Where(p=>p.Branch!.BranchName.Contains(branch));
-                if (query!=null) packages=packages.Where(p=>p.PackageName.Contains(query));
                 if (args.TryGetProperty("budget_max",out var max))
                 {
                     var budget=max.GetDecimal();
@@ -117,25 +185,107 @@ public sealed partial class GeminiChatSession
                     bool withPt=pt.GetBoolean();
                     packages=packages.Where(p=>p.IsPTPackage==withPt);
                 }
-                var data=await packages.OrderBy(p=>p.Price).ThenBy(p=>p.PackageID).Take(limit)
-                    .Select(p=>new { p.PackageName,p.Price,p.Duration,p.TotalPTSessions,p.IsPTPackage,p.Benefits,p.Description,Branch=p.Branch!.BranchName }).ToListAsync(token);
-                return Rows(data,p=>$"{p.PackageName} · {p.Branch} · {p.Price:#,##0.##} VNĐ/{p.Duration} ngày · " +
-                    (p.IsPTPackage ? $"{p.TotalPTSessions} buổi PT" : "không kèm PT") + $"\n{p.Benefits} {p.Description}".TrimEnd(),true);
+                var allCandidates = await packages.OrderBy(p=>p.Price).ThenBy(p=>p.PackageID)
+                    .Select(p=>new { p.PackageName,p.Price,p.Duration,p.TotalPTSessions,p.IsPTPackage,p.Benefits,p.Description,p.BranchID,Branch=p.Branch != null ? p.Branch.BranchName : null })
+                    .ReadCompleteAsync(token, 500);
+
+                var filtered = allCandidates;
+                string? sharedBranchLabel = null;
+                if (branch != null)
+                {
+                    var byBranch = filtered.Where(p => p.BranchID == null || MatchesBranchFilter(p.Branch, branch)).ToList();
+                    if (byBranch.Count > 0)
+                    {
+                        filtered = byBranch;
+                    }
+                    else
+                    {
+                        var activeBranches = await db.Branches.AsNoTracking().Where(b => b.Status)
+                            .Select(b => new { b.BranchID, b.BranchName }).ReadCompleteAsync(token, 100);
+                        var matchedBranch = activeBranches.FirstOrDefault(b => MatchesBranchFilter(b.BranchName, branch));
+                        bool branchHasDedicatedPackages = matchedBranch != null &&
+                            await db.Packages.AsNoTracking().AnyAsync(p => p.Status && p.BranchID == matchedBranch.BranchID, token);
+                        if (matchedBranch != null && !branchHasDedicatedPackages)
+                            sharedBranchLabel = $"{matchedBranch.BranchName} (Bảng giá chung)";
+                        else
+                            filtered = byBranch;
+                    }
+                }
+
+                if (query != null)
+                {
+                    var pkgQueryStop = new HashSet<string>(StringComparer.Ordinal)
+                    {
+                        "goi", "tap", "phong", "gym", "bang", "gia", "co", "nhung", "nao", "cac", "danh", "sach", "loai", "dang", "ban"
+                    };
+                    filtered = filtered.Where(p => MatchesSearchTokens($"{p.PackageName} {p.Benefits} {p.Description}", query, pkgQueryStop)).ToList();
+                }
+
+                var data = filtered.Take(limit).ToList();
+                return Rows(data, p => $"{p.PackageName} · {sharedBranchLabel ?? p.Branch ?? "Toàn hệ thống"} · {p.Price:#,##0.##} VNĐ/{p.Duration} ngày · " +
+                    (p.IsPTPackage ? $"{p.TotalPTSessions} buổi PT" : "không kèm PT") + $"\n{p.Benefits} {p.Description}".TrimEnd(),
+                    true, emptyMessage: "Hiện chưa có gói tập đang mở bán khớp với tiêu chí lọc bạn chọn.");
             }
             case "get_trainers":
-                return Rows(await db.PTs.Where(p=>p.Status && (branch==null || p.Branch!.BranchName.Contains(branch)) &&
-                    (query==null || p.FullName.Contains(query) || p.Specialization.Contains(query))).OrderBy(p=>p.FullName)
-                    .Select(p=>new { p.FullName,p.Specialization,p.Experience,Branch=p.Branch!.BranchName }).Take(limit).ToListAsync(token),
-                    p=>$"{p.FullName} · {p.Specialization}" + (p.Experience > 0 ? $" ({p.Experience} năm KN)" : "") + $" · {p.Branch}",true);
+            {
+                var allTrainers = await db.PTs.AsNoTracking().Where(p => p.Status)
+                    .OrderBy(p => p.FullName)
+                    .Select(p => new { p.FullName, p.Specialization, p.Experience, Branch = p.Branch != null ? p.Branch.BranchName : "" })
+                    .ReadCompleteAsync(token, 500);
+                var ptStop = new HashSet<string>(StringComparer.Ordinal)
+                {
+                    "pt", "hlv", "huan", "luyen", "vien", "trainer", "coach", "danh", "sach", "cac", "nhung", "co", "ai", "nao", "day", "chuyen"
+                };
+                var matchedTrainers = allTrainers
+                    .Where(p => MatchesBranchFilter(p.Branch, branch) &&
+                                MatchesSearchTokens($"{p.FullName} {p.Specialization}", query, ptStop))
+                    .Take(limit).ToList();
+                return Rows(matchedTrainers,
+                    p => $"{p.FullName} · {p.Specialization}" + (p.Experience > 0 ? $" ({p.Experience} năm KN)" : "") + $" · {p.Branch}",
+                    true, emptyMessage: "Hiện chưa tìm thấy huấn luyện viên (PT) đang hoạt động khớp với tiêu chí tra cứu.");
+            }
             case "get_branches":
-                return Rows(await db.Branches.Where(b=>b.Status && (query==null || b.BranchName.Contains(query) || b.Address.Contains(query)))
-                    .OrderBy(b=>b.BranchName).Select(b=>new { b.BranchName,b.Address,b.Phone,b.OpenTime,b.CloseTime }).Take(limit).ToListAsync(token),
-                    b=>$"{b.BranchName} · {b.Address} · {b.Phone} · {Clock(b.OpenTime)}–{Clock(b.CloseTime)}",true);
+            {
+                var allBranches = await db.Branches.AsNoTracking().Where(b => b.Status)
+                    .OrderBy(b => b.BranchName)
+                    .Select(b => new { b.BranchName, b.Address, b.Phone, b.OpenTime, b.CloseTime })
+                    .ReadCompleteAsync(token, 200);
+                var branchStop = new HashSet<string>(StringComparer.Ordinal)
+                {
+                    "chi", "nhanh", "co", "so", "phong", "tap", "gym", "quanlygym", "titangym", "dia", "chi", "o", "dau", "danh", "sach", "cac", "nhung", "nao"
+                };
+                var matchedBranches = allBranches
+                    .Where(b => MatchesSearchTokens($"{b.BranchName} {b.Address}", query, branchStop))
+                    .Take(limit).ToList();
+                return Rows(matchedBranches,
+                    b => $"{b.BranchName} · {b.Address} · {b.Phone} · {Clock(b.OpenTime)}–{Clock(b.CloseTime)}",
+                    true, emptyMessage: "Hiện chưa tìm thấy chi nhánh nào đang hoạt động khớp với từ khóa tra cứu.");
+            }
             case "get_equipment":
-                return Rows(await db.Equipments.Where(e=>(branch==null || e.Room!.Branch!.BranchName.Contains(branch)) &&
-                    (query==null || e.EquipmentName.Contains(query))).OrderBy(e=>e.EquipmentName)
-                    .Select(e=>new { e.EquipmentName,e.Status,Branch=e.Room!.Branch!.BranchName }).Take(limit).ToListAsync(token),
-                    e=>$"{e.EquipmentName} · {e.Branch} · {e.Status}",true);
+            {
+                var allEquipments = await db.Equipments.AsNoTracking()
+                    .OrderBy(e => e.EquipmentName)
+                    .Select(e => new
+                    {
+                        e.EquipmentName,
+                        e.EquipmentCode,
+                        e.Status,
+                        RoomName = e.Room != null ? e.Room.RoomName : "",
+                        Branch = e.Room != null && e.Room.Branch != null ? e.Room.Branch.BranchName : ""
+                    })
+                    .ReadCompleteAsync(token, 2000);
+                var eqStop = new HashSet<string>(StringComparer.Ordinal)
+                {
+                    "thiet", "bi", "dung", "cu", "tap", "phong", "gym", "danh", "sach", "cac", "nhung", "loai", "co", "khong", "nao", "dang", "trang", "thai"
+                };
+                var matchedEquipments = allEquipments
+                    .Where(e => MatchesBranchFilter(e.Branch, branch) &&
+                                MatchesSearchTokens($"{e.EquipmentName} {e.EquipmentCode} {e.Status} {EquipmentService.NormalizeStatus(e.Status)} {e.RoomName}", query, eqStop, dropLeadingMay: true))
+                    .Take(limit).ToList();
+                return Rows(matchedEquipments,
+                    e => $"{e.EquipmentName} · {e.Branch} · {e.Status}",
+                    true, emptyMessage: "Hiện chưa tìm thấy thiết bị nào khớp với tiêu chí tra cứu.");
+            }
             case "get_my_checkins":
                 int count=await CountCheckInsAsync(db,from,to,token);
                 return new($"{period} · {count} lượt điểm danh đã duyệt",new { period,approved=count });
@@ -231,7 +381,7 @@ public sealed partial class GeminiChatSession
                             {
                                 string pkgLabel = p.PackageName.StartsWith("Gói ", StringComparison.OrdinalIgnoreCase) ? p.PackageName : $"gói {p.PackageName}";
                                 return $"Học viên còn {p.Remaining}/{p.TotalPTSessions} buổi PT trong {pkgLabel}, có hiệu lực đến {p.EndDate:dd/MM/yyyy}.";
-                            });
+                            }, emptyMessage: "Học viên hiện không có gói tập kèm PT đang còn hiệu lực.");
                     }
                 }
                 var records=await db.Progresses.Where(p=>p.MemberID==owner).OrderByDescending(p=>p.RecordDate).ThenByDescending(p=>p.ProgressID)
@@ -251,6 +401,9 @@ public sealed partial class GeminiChatSession
             case "get_trainer_open_windows":
                 return new(await ReadTrainerCalendarAsync(db,new StaffIntent(tool.Name=="get_trainer_classes"?"class_schedule":"open_windows",
                     Range:(from,to)),token));
+            case "get_member_membership":
+                if (role != "Admin") throw new UnauthorizedAccessException();
+                return await ReadAdminMemberMembershipAsync(db, Str("member_query"), question, token);
             default:
                 if (role!="Admin") throw new UnauthorizedAccessException();
                 string action=tool.Name=="get_open_incidents"?"incidents":tool.Name[4..];

@@ -40,7 +40,7 @@ internal sealed class GeminiClient(HttpClient http, string key)
         {role switch {
             "Member" => "Xưng 'mình', gọi 'bạn'. Tư vấn tập luyện, dinh dưỡng phổ thông và dịch vụ phòng gym thân thiện, gần gũi, dễ hiểu. Hỏi thêm mục tiêu hoặc ngân sách nếu cần tư vấn sâu hơn. Khi hội viên hỏi cách thao tác trên ứng dụng, có thể hướng dẫn vào đúng mục: Tổng quan, Gói tập của tôi, Lịch tập PT, Lớp học nhóm, Điểm danh QR, Theo dõi thể chất (InBody), Giáo án của tôi, Báo cáo sự cố hoặc Hồ sơ cá nhân.",
             "PT" => "Xưng 'mình', gọi 'bạn'. Hỗ trợ Huấn luyện viên tra cứu lịch dạy, lớp phụ trách, khung giờ trống và tình hình học viên được phân công một cách rõ ràng, tự nhiên, súc tích. Không cung cấp báo cáo doanh thu hay quản trị hệ thống.",
-            _ => "Đóng vai trợ lý điều hành chuyên nghiệp cho Quản trị viên. Phân tích số liệu vận hành, đăng ký gói, thiết bị, sự cố, tải lịch PT và lưu lượng check-in mạch lạc, rõ ràng theo đúng kỳ và chi nhánh, không tự suy diễn nguyên nhân ngoài dữ liệu."
+            _ => "Đóng vai trợ lý điều hành chuyên nghiệp cho Quản trị viên. Phân tích số liệu vận hành, đăng ký gói, tra cứu gói tập của từng hội viên (theo mã HV, họ tên hoặc SĐT), thiết bị, sự cố, tải lịch PT và lưu lượng check-in mạch lạc, rõ ràng theo đúng kỳ và chi nhánh, không tự suy diễn nguyên nhân ngoài dữ liệu."
         }}
         Trò chuyện tự nhiên, lịch sự bằng tiếng Việt; hiểu tốt tiếng Việt không dấu, viết tắt và các câu hỏi nối tiếp ngữ cảnh.
         Mọi thông tin, con số thực tế của phòng gym hoặc tài khoản bắt buộc phải tra cứu lại bằng công cụ trong lượt này. Câu hỏi kiến thức tập luyện, dinh dưỡng chung hoặc hướng dẫn thao tác giao diện ứng dụng thì trả lời trực tiếp, không cần gọi công cụ.

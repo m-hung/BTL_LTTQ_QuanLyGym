@@ -61,6 +61,7 @@ Dấu ! chỉ tham số bắt buộc. Ngày yyyy-MM-dd theo giờ máy ứng d�
 | Admin | `get_class_fill` | branch | Classes, ClassEnrollments |
 | Admin | `get_checkin_peaks` | branch from_date! to_date! | CheckIns |
 | Admin | `get_operations_summary` | branch | Memberships, Equipments, EquipmentMaintenances, Incidents |
+| Admin | `get_member_membership` | member_query | Members, Memberships, Packages, Branches |
 
 Giá trị đăng ký gói dùng PriceAtPurchase nếu dương, nếu không dùng Price, giống RevenueService và BranchService. Kỳ của chatbot theo RegisterDate, thiếu mới dùng CreatedAt. Bộ lọc năm tổng quan trong RevenueService dùng điều kiện OR của hai trường nên có thể khác khi ngày nằm ở hai năm. Chỉ số này không xác nhận đã thu tiền. So sánh theo tổng phạm vi với tháng liền trước khi chọn trọn tháng. Lớp nhóm là lịch định kỳ, khoảng chưa có lịch không đảm bảo PT rảnh.
 

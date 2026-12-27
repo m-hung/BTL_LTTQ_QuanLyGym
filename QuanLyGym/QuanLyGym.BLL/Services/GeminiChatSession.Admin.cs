@@ -25,13 +25,14 @@ public sealed partial class GeminiChatSession
                     .OrderByDescending(p => p.Count).ThenBy(p => p.PackageName).Take(intent.Limit).ToListAsync(token);
                 if (rows.Count > 0) intent.Publish?.Invoke(new { scope, period, rows });
                 return AdminReport("Gói bán chạy theo lượt đăng ký", scope, period,
-                    rows.Select(p => $"{p.PackageName}: {p.Count} lượt"));
+                    rows.Select(p => $"{p.PackageName}: {p.Count} lượt"),
+                    "Chưa ghi nhận lượt đăng ký gói tập nào trong kỳ này.");
             }
             case "pt_load":
             case "pt_cancellations":
             {
                 var rows = await db.Schedules.Where(s => s.TrainingDate >= from && s.TrainingDate < to &&
-                        (branchId == null || s.BranchID == branchId))
+                        (branchId == null || (s.BranchID ?? s.PT!.BranchID) == branchId))
                     .Select(s => new { s.PTID, Name = s.PT!.FullName, s.Status, s.StartTime, s.EndTime }).ReadCompleteAsync(token, 20000);
                 var stats = rows.GroupBy(s => new { s.PTID, s.Name }).Select(g =>
                 {
@@ -45,7 +46,8 @@ public sealed partial class GeminiChatSession
                     stats.OrderByDescending(s => s.Hours).ThenByDescending(s => s.Kept);
                 intent.Publish?.Invoke(new { scope, period, totals=stats.Take(10).Select(s => new { s.Total,s.Kept,s.Cancelled,s.Hours,s.Rate }) });
                 return AdminReport("Lịch và tỷ lệ hủy của PT", scope, period, stats.Take(10)
-                    .Select(s => $"{s.Name}: {s.Kept} ca đã xác nhận/hoàn thành, {s.Hours:0.##} giờ · hủy {s.Cancelled}/{s.Total} ({s.Rate:P0})") );
+                    .Select(s => $"{s.Name}: {s.Kept} ca đã xác nhận/hoàn thành, {s.Hours:0.##} giờ · hủy {s.Cancelled}/{s.Total} ({s.Rate:P0})"),
+                    "Chưa ghi nhận ca dạy PT nào trong kỳ này.");
             }
             case "class_fill":
             {
@@ -57,19 +59,25 @@ public sealed partial class GeminiChatSession
                 intent.Publish?.Invoke(new { scope, classes=classes });
                 return AdminReport("Lớp có ít đăng ký nhất", scope, "Đăng ký hiện tại", classes.Select(c =>
                         $"{c.ClassName} · {c.Branch}: {c.Enrolled}/{c.MaxCapacity} chỗ" +
-                        (c.MaxCapacity > 0 ? $" ({(decimal)c.Enrolled / c.MaxCapacity:P0})" : "")));
+                        (c.MaxCapacity > 0 ? $" ({(decimal)c.Enrolled / c.MaxCapacity:P0})" : "")),
+                    "Hiện chưa có lớp tập nhóm nào đang hoạt động trong phạm vi này.");
             }
             case "checkin_peaks":
             {
                 var hours = await db.CheckIns.Where(c => c.Status == "Approved" && c.CheckInTime >= from && c.CheckInTime < to &&
-                        (branchId == null || c.BranchID == branchId))
-                    .GroupBy(c => new { c.BranchID, Name = c.Branch!.BranchName, Hour = c.CheckInTime.Hour })
+                        (branchId == null || (c.BranchID ?? c.Member!.BranchID) == branchId))
+                    .GroupBy(c => new {
+                        BranchID = c.BranchID ?? c.Member!.BranchID,
+                        Name = c.Branch != null ? c.Branch.BranchName : c.Member!.Branch!.BranchName,
+                        Hour = c.CheckInTime.Hour
+                    })
                     .Select(g => new { g.Key.BranchID, g.Key.Name, g.Key.Hour, Count = g.Count() }).ReadCompleteAsync(token, 24000);
                 intent.Publish?.Invoke(new { scope, period, peak=hours.OrderByDescending(h=>h.Count).Take(10).Select(h=>new { h.Name,h.Hour,h.Count }) });
                 return AdminReport("Khung giờ có nhiều check-in đã duyệt nhất", scope, period, hours
                     .GroupBy(h => new { h.BranchID, h.Name }).Select(g =>
                         $"{g.Key.Name ?? "Chưa gán chi nhánh"}: " + string.Join(", ", g.Where(h => h.Count == g.Max(x => x.Count))
-                            .OrderBy(h => h.Hour).Select(h => $"{h.Hour:00}:00–{h.Hour + 1:00}:00 ({h.Count} lượt)"))));
+                            .OrderBy(h => h.Hour).Select(h => $"{h.Hour:00}:00–{h.Hour + 1:00}:00 ({h.Count} lượt)"))),
+                    "Chưa ghi nhận lượt check-in đã duyệt nào trong kỳ này.");
             }
         }
 
@@ -110,11 +118,13 @@ public sealed partial class GeminiChatSession
                 .Concat(flagged.Select(e => $"{e.EquipmentName} ({e.EquipmentCode}) · Cần bảo trì"))
                 .Concat(due.Select(m => $"{m.Name} ({m.Code}) · {(m.MaintenanceDate < today ? "Quá hạn" : "Đến hạn")} {m.MaintenanceDate:dd/MM/yyyy}"));
             intent.Publish?.Invoke(new { scope, broken=broken.Count, flagged=flagged.Count, due=due.Count });
-            return AdminReport("Thiết bị và bảo trì", scope, "Đến hết 7 ngày tới", rows.Take(30));
+            return AdminReport("Thiết bị và bảo trì", scope, "Đến hết 7 ngày tới", rows.Take(30),
+                "Hiện không ghi nhận thiết bị hỏng hay lịch bảo trì đến hạn trong 7 ngày tới.");
         }
 
         int openIssues = await issues.CountAsync(token);
-        int expiring = await db.Memberships.Where(m => (branchId == null || m.BranchID == branchId) && (m.Status == "Đang hoạt động" || m.Status == "Active") &&
+        int expiring = await db.Memberships.Where(m => (branchId == null || m.BranchID == branchId) &&
+                (m.Status == "Đang hoạt động" || m.Status == "Active" || m.Status == "Hoạt động" || m.Status == "Hoáº¡t Ä‘á»™ng") &&
                 m.StartDate < today.AddDays(1) && m.EndDate >= today && m.EndDate < today.AddDays(7))
             .Select(m => m.MemberID).Distinct().CountAsync(token);
         int overdue = due.Count(m => m.MaintenanceDate < today);
@@ -148,9 +158,199 @@ public sealed partial class GeminiChatSession
             advice;
     }
 
-    private static string AdminReport(string label, string scope, string period, IEnumerable<string> entries)
+    private async Task<Facts> ReadAdminMemberMembershipAsync(AppDbContext db, string? rawQuery, string question, CancellationToken token)
+    {
+        string? candidate = string.IsNullOrWhiteSpace(rawQuery) ? null : rawQuery.Trim();
+        if (candidate == null && question != "Demo")
+        {
+            var codeMatch = System.Text.RegularExpressions.Regex.Match(question, @"(?i)\bHV[-_ ]*\d+\b");
+            if (codeMatch.Success) candidate = codeMatch.Value.Trim();
+            else
+            {
+                var phoneMatch = System.Text.RegularExpressions.Regex.Match(
+                    question.Replace(".", "").Replace("-", ""), @"\b(?:\+?84|0)\d{8,10}\b");
+                if (phoneMatch.Success) candidate = phoneMatch.Value;
+            }
+        }
+
+        int? targetId = null;
+        if (candidate != null)
+        {
+            string normCandidate = NormalizeStaffText(candidate);
+            bool isPronoun = System.Text.RegularExpressions.Regex.IsMatch(
+                normCandidate, @"^(ban|hoc vien|hoi vien|khach|khach hang|anh|chi|em|nguoi)(\s+(do|nay|ay|vua roi))?$|^hv\s+(do|nay|ay|vua roi)$");
+            if (isPronoun)
+            {
+                targetId = lastAdminMember;
+            }
+            else
+            {
+                var members = await db.Members.AsNoTracking()
+                    .Select(m => new
+                    {
+                        m.MemberID,
+                        m.MemberCode,
+                        m.FullName,
+                        m.Phone,
+                        BranchName = m.Branch != null ? m.Branch.BranchName : null,
+                        AccountActive = m.Account == null || m.Account.Status
+                    })
+                    .ReadCompleteAsync(token, 10000);
+
+                static string FormatCode(int id, string? code) =>
+                    !string.IsNullOrWhiteSpace(code) ? code.Trim() : $"HV{id:D5}";
+
+                var codeRegex = System.Text.RegularExpressions.Regex.Match(
+                    normCandidate, @"^(?:ma\s*(?:hoi vien|hv)?\s*)?hv[-_ ]*0*([1-9]\d*)$");
+                string strippedDigits = System.Text.RegularExpressions.Regex.Replace(candidate, @"[\s.\-()]", "");
+
+                var matched = members.Where(m =>
+                    !string.IsNullOrWhiteSpace(m.MemberCode) &&
+                    string.Equals(m.MemberCode.Trim(), candidate, StringComparison.OrdinalIgnoreCase)).ToList();
+
+                if (matched.Count == 0 && codeRegex.Success && int.TryParse(codeRegex.Groups[1].Value, out int parsedId))
+                {
+                    matched = members.Where(m =>
+                        m.MemberID == parsedId ||
+                        (!string.IsNullOrWhiteSpace(m.MemberCode) &&
+                         System.Text.RegularExpressions.Regex.Match(m.MemberCode.Trim(), @"(?i)^hv[-_ ]*0*([1-9]\d*)$") is { Success: true } cm &&
+                         int.TryParse(cm.Groups[1].Value, out int cmId) && cmId == parsedId))
+                        .ToList();
+                }
+
+                if (matched.Count == 0 && System.Text.RegularExpressions.Regex.IsMatch(strippedDigits, @"^\+?\d{7,15}$"))
+                {
+                    matched = members.Where(m =>
+                    {
+                        string phone = System.Text.RegularExpressions.Regex.Replace(m.Phone ?? "", @"[\s.\-()]", "");
+                        return phone.Length > 0 && (phone.Equals(strippedDigits, StringComparison.OrdinalIgnoreCase) || phone.Contains(strippedDigits, StringComparison.OrdinalIgnoreCase));
+                    }).ToList();
+                }
+
+                if (matched.Count == 0)
+                {
+                    string cleanedName = System.Text.RegularExpressions.Regex.Replace(
+                        normCandidate, @"^(hoi vien|hoc vien|khach hang|ma)\s+", "").Trim();
+                    if (cleanedName.Length >= 2)
+                    {
+                        var exactName = members.Where(m => NormalizeStaffText(m.FullName) == cleanedName).ToList();
+                        matched = exactName.Count > 0
+                            ? exactName
+                            : members.Where(m => HasName(NormalizeStaffText(m.FullName), cleanedName)).ToList();
+                    }
+                }
+
+                if (matched.Count == 0)
+                {
+                    lastAdminMember = null;
+                    return new($"Không tìm thấy hội viên nào khớp với \"{candidate}\".", null, "EMPTY");
+                }
+                if (matched.Count > 1)
+                {
+                    lastAdminMember = null;
+                    string preview = string.Join("; ", matched.Take(5).Select(m => $"{m.FullName} ({FormatCode(m.MemberID, m.MemberCode)})"));
+                    return new($"Có {matched.Count} hội viên trùng khớp: {preview}. Bạn vui lòng nhập mã HV cụ thể nhé.", null, "AMBIGUOUS");
+                }
+                targetId = matched[0].MemberID;
+            }
+        }
+        else
+        {
+            targetId = lastAdminMember;
+        }
+
+        if (targetId == null)
+            return new("Hãy nhập mã hội viên (ví dụ HV00002), họ tên hoặc số điện thoại cần tra cứu.", null, "AMBIGUOUS");
+
+        var target = await db.Members.AsNoTracking()
+            .Where(m => m.MemberID == targetId.Value)
+            .Select(m => new
+            {
+                m.MemberID,
+                m.MemberCode,
+                m.FullName,
+                BranchName = m.Branch != null ? m.Branch.BranchName : null,
+                AccountActive = m.Account == null || m.Account.Status
+            })
+            .SingleOrDefaultAsync(token);
+
+        if (target == null)
+        {
+            lastAdminMember = null;
+            return new("Không tìm thấy hồ sơ hội viên cần tra cứu.", null, "EMPTY");
+        }
+
+        lastAdminMember = target.MemberID;
+        string displayCode = !string.IsNullOrWhiteSpace(target.MemberCode) ? target.MemberCode.Trim() : $"HV{target.MemberID:D5}";
+        var today = DateTime.Today;
+        var plans = await db.Memberships.AsNoTracking()
+            .Where(m => m.MemberID == target.MemberID)
+            .OrderByDescending(m => m.EndDate)
+            .ThenByDescending(m => m.MembershipID)
+            .Select(m => new
+            {
+                PackageName = m.Package != null ? m.Package.PackageName : "Gói tập",
+                IsPT = m.Package != null && m.Package.IsPTPackage,
+                TotalPT = m.Package != null ? m.Package.TotalPTSessions : 0,
+                m.UsedPTSessions,
+                m.StartDate,
+                m.EndDate,
+                m.Status,
+                BranchName = m.Branch != null ? m.Branch.BranchName : (m.Package != null && m.Package.Branch != null ? m.Package.Branch.BranchName : null)
+            })
+            .ReadCompleteAsync(token, 100);
+
+        static bool IsActiveStatus(string? status)
+        {
+            if (string.IsNullOrWhiteSpace(status)) return false;
+            string norm = NormalizeStaffText(status);
+            return norm is "active" or "dang hoat dong" or "hoat dong" || status.Contains("Hoáº¡t", StringComparison.Ordinal);
+        }
+
+        static string CleanStatusText(string? status) =>
+            string.IsNullOrWhiteSpace(status) ? "Không hoạt động" :
+            status.Contains("Háº¿t", StringComparison.Ordinal) ? "Hết hạn" :
+            status.Contains("Hoáº¡t", StringComparison.Ordinal) ? "Đang hoạt động" : status.Trim();
+
+        static string FormatPkgTitle(string name) =>
+            name.StartsWith("Gói ", StringComparison.OrdinalIgnoreCase) ? name : $"Gói {name}";
+
+        string header = $"Hội viên: {target.FullName} ({displayCode})" +
+            (!string.IsNullOrWhiteSpace(target.BranchName) ? $" · Chi nhánh: {target.BranchName}" : "") +
+            (!target.AccountActive ? " · Tài khoản đang khóa" : "");
+
+        var currentActive = plans.Where(p => IsActiveStatus(p.Status) && p.StartDate.Date <= today && p.EndDate.Date >= today).ToList();
+        if (currentActive.Count > 0)
+        {
+            var lines = currentActive.Select(p =>
+            {
+                string place = string.IsNullOrWhiteSpace(p.BranchName) ? "" : $" tại {p.BranchName}";
+                string ptBalance = p.IsPT && p.TotalPT > 0
+                    ? $" · Còn {Math.Max(0, p.TotalPT - p.UsedPTSessions)}/{p.TotalPT} buổi PT"
+                    : " · Không kèm PT";
+                return $"- Đang dùng: {FormatPkgTitle(p.PackageName)}{place} · Hiệu lực {p.StartDate:dd/MM/yyyy} – {p.EndDate:dd/MM/yyyy}{ptBalance}";
+            });
+            return new(header + "\n" + string.Join("\n", lines));
+        }
+
+        if (plans.Count > 0)
+        {
+            var latest = plans[0];
+            string state = !IsActiveStatus(latest.Status)
+                ? $"trạng thái {CleanStatusText(latest.Status)}"
+                : latest.EndDate.Date < today
+                    ? $"đã hết hạn ngày {latest.EndDate:dd/MM/yyyy}"
+                    : $"chưa tới ngày bắt đầu ({latest.StartDate:dd/MM/yyyy} – {latest.EndDate:dd/MM/yyyy})";
+            return new(header + $"\n- Hiện không có gói tập đang hoạt động. Gói gần nhất: {FormatPkgTitle(latest.PackageName)} ({state}).");
+        }
+
+        return new(header + "\n- Hiện chưa đăng ký gói tập nào.");
+    }
+
+    private static string AdminReport(string label, string scope, string period, IEnumerable<string> entries,
+        string emptyMessage = "Chưa ghi nhận dữ liệu trong phạm vi và kỳ đã chọn.")
     {
         var rows = entries.ToArray();
-        return $"{label} · {scope} · {period}\n" + (rows.Length > 0 ? "- " + string.Join("\n- ", rows) : "Không có dữ liệu phù hợp.");
+        return $"{label} · {scope} · {period}\n" + (rows.Length > 0 ? "- " + string.Join("\n- ", rows) : emptyMessage);
     }
 }

@@ -28,8 +28,13 @@ Check(wholeWeek.GetProperty("from_date").GetDateTime()==today.AddDays(-4) &&
       wholeWeek.GetProperty("part_of_day").GetString()=="evening","P02 normalize partial week");
 foreach(string wording in new[]{"Từ hôm nay đến hết tuần này","Tối thứ Sáu tuần này","Cuối tuần này","t6 tuan nay"})
     Check(GeminiChatSession.CalendarArguments(wording,shortWeek,today).GetRawText()==shortWeek.GetRawText(),"specific dates "+wording);
+var singleDay=JsonSerializer.SerializeToElement(new {from_date="2026-12-18",to_date="2026-12-18"});
+var autoMonth=GeminiChatSession.CalendarArguments("Lớp nào ít học viên nhất và khung giờ cao điểm check-in?",singleDay,today,"get_checkin_peaks");
+Check(autoMonth.GetProperty("from_date").GetDateTime()==month && autoMonth.GetProperty("to_date").GetDateTime()==new DateTime(2026,12,31),"Admin unqualified stats default to current month");
+var explicitToday=GeminiChatSession.CalendarArguments("Hôm nay khung giờ cao điểm check-in?",singleDay,today,"get_checkin_peaks");
+Check(explicitToday.GetRawText()==singleDay.GetRawText(),"Admin explicit today preserved");
 var member=Tool.For("Member").ToDictionary(t=>t.Name);
-Check(member.Count==12 && Tool.For("Admin").Count()==10 && Tool.For("PT").Count()==5,"role registry");
+Check(member.Count==12 && Tool.For("Admin").Count()==11 && Tool.For("PT").Count()==5,"role registry");
 foreach(var t in new[]{"Member","Admin","PT"}.SelectMany(Tool.For))
     Check(!t.Accepts(JsonSerializer.SerializeToElement(new { memberId=123, role="Admin" })),t.Name+" rejects ID");
 bool Accept(string name,object args)=>member[name].Accepts(JsonSerializer.SerializeToElement(args));
@@ -48,6 +53,8 @@ foreach (var invalid in new[] { "[[A]]", "[[A]][[A]][[B]]", "[[A]][[B]][[C]]", "
 foreach (var text in new[] { "Học viên Demo còn [[A]] buổi PT.", "Gói tập của học viên Demo sẽ hết hạn vào ngày [[A]].",
     "Doanh thu tháng này của chi nhánh FixtureBranch là [[A]].", "Gói PT của bạn còn lại [[A]]." })
     Check(ChatOrchestrator.Compose(text,["Đoạn dữ kiện."])=="Đoạn dữ kiện.","R03 reject inline fact");
+Check(ChatOrchestrator.Compose("Thông tin gói tập của hội viên HV002:\n[[A]]",["Hội viên: Demo (HV00002)\n- Đang dùng: Gói Vàng"]).StartsWith("Thông tin gói tập của hội viên HV002:"),"R03 verified HV code allowed in intro");
+Check(ChatOrchestrator.Compose("Thông tin gói tập của hội viên HV999:\n[[A]]",["Hội viên: Demo (HV00002)\n- Đang dùng: Gói Vàng"])=="Hội viên: Demo (HV00002)\n- Đang dùng: Gói Vàng","R03 unverified HV code rejected");
 var fake=new Fake();
 var client=new GeminiClient(new HttpClient(fake),"test");
 var chat=new ChatOrchestrator();
@@ -73,6 +80,8 @@ await Ask();
 Check(!fake.Bodies.Last().Contains("get_my_memberships "),"clear");
 Model(Call("get_branch_revenue","x"));
 try { await Ask("PT"); throw new Exception(); } catch(UnauthorizedAccessException){Check(count==3,"cross-role");}
+Model(Call("hallucinated_unknown_tool","u"));
+try { await Ask("Admin"); throw new Exception(); } catch(NotSupportedException){Check(count==3,"unknown tool separated from cross-role");}
 Model(Call("get_my_memberships","x"));
 Model(Call("get_my_memberships","y"));
 Check((await Ask()).Contains("4 buổi") && count==4,"duplicate stopped");

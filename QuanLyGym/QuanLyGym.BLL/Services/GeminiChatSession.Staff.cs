@@ -33,13 +33,14 @@ public sealed partial class GeminiChatSession
 
         return (role, intent.Action) switch
         {
+            ("Admin", "member_membership") => (await ReadAdminMemberMembershipAsync(db, null, question, token)).Local,
             ("Admin", "branch_revenue" or "expiring_members" or "popular_packages" or "equipment_alerts" or "incidents" or "pt_load" or "pt_cancellations" or "class_fill" or "checkin_peaks" or "operations_summary") =>
                 await ReadAdminMetricsAsync(db, intent, q, key, token),
             ("PT", "class_schedule" or "open_windows") => await ReadTrainerCalendarAsync(db, intent, token),
             ("PT", "teaching_schedule") => await ReadTeachingScheduleAsync(db, intent.Period, token),
             ("PT", "remaining_sessions") => await ReadStudentSessionsAsync(db, q, token),
             _ => role == "Admin"
-                ? "Trợ lý Admin hỗ trợ doanh thu, gói tập, thiết bị, sự cố, tải lịch PT, lớp nhóm và lưu lượng check-in. Ví dụ: AI Tóm tắt vận hành hôm nay."
+                ? "Trợ lý Admin hỗ trợ doanh thu, gói tập hội viên (theo mã HV, tên hoặc SĐT), gói bán chạy, thiết bị, sự cố, tải lịch PT, lớp nhóm và lưu lượng check-in. Ví dụ: AI Tóm tắt vận hành hôm nay."
                 : "Trợ lý PT hỗ trợ lịch dạy, lớp phụ trách, khoảng chưa có lịch và số buổi còn lại của học viên bạn phụ trách."
         };
     }
@@ -65,6 +66,8 @@ public sealed partial class GeminiChatSession
                 return new StaffIntent("expiring_members", Days: days.Success ? int.Parse(days.Groups[1].Value) : null);
             }
             if (q.Contains("doanh thu")) return new StaffIntent("branch_revenue", period);
+            if (Regex.IsMatch(q, @"\bhv[-_ ]*\d+\b") || (q.Contains("goi") && (q.Contains("dang dung") || q.Contains("cua hoi vien") || q.Contains("cua hv"))))
+                return new StaffIntent("member_membership");
         }
         else
         {
@@ -112,7 +115,9 @@ public sealed partial class GeminiChatSession
             if (days is < 1 or > 90) return "Hãy chọn khoảng từ 1 đến 90 ngày để kiểm tra gói sắp hết hạn.";
             var start = DateTime.Today;
             var end = start.AddDays(days);
-            var active = query.Where(m => (m.Status == "Đang hoạt động" || m.Status == "Active") && m.StartDate < start.AddDays(1) && m.EndDate >= start && m.EndDate < end);
+            var active = query.Where(m =>
+                (m.Status == "Đang hoạt động" || m.Status == "Active" || m.Status == "Hoạt động" || m.Status == "Hoáº¡t Ä‘á»™ng") &&
+                m.StartDate < start.AddDays(1) && m.EndDate >= start && m.EndDate < end);
             int members = await active.Select(m => m.MemberID).Distinct().CountAsync(token);
             int registrations = await active.CountAsync(token);
             intent.Publish?.Invoke(new { scope, start, endExclusive=end, members, registrations });
@@ -192,8 +197,9 @@ public sealed partial class GeminiChatSession
         var student = matches[0];
         var today = DateTime.Today;
         var plans = await db.Memberships
-            .Where(m => m.MemberID == student.MemberID && (m.Status == "Đang hoạt động" || m.Status == "Active") && m.Package!.IsPTPackage &&
-                m.StartDate < today.AddDays(1) && m.EndDate >= today)
+            .Where(m => m.MemberID == student.MemberID &&
+                (m.Status == "Đang hoạt động" || m.Status == "Active" || m.Status == "Hoạt động" || m.Status == "Hoáº¡t Ä‘á»™ng") &&
+                m.Package!.IsPTPackage && m.StartDate < today.AddDays(1) && m.EndDate >= today)
             .Select(m => new { m.Package!.PackageName, m.Package.TotalPTSessions, m.UsedPTSessions, m.EndDate })
             .ReadCompleteAsync(token);
         if (plans.Count == 0) return $"{student.Name} hiện không có gói kèm PT còn hiệu lực.";

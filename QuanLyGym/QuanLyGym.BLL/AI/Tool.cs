@@ -33,9 +33,11 @@ internal sealed record Tool(string Role, string Name, string Description, string
         new("Admin","get_pt_cancellations","Tỷ lệ hủy trên tổng số ca","branch from_date! to_date!"),
         new("Admin","get_class_fill","Mức lấp đầy lớp hiện tại","branch"),
         new("Admin","get_checkin_peaks","Giờ cao điểm check-in đã duyệt","branch from_date! to_date!"),
-        new("Admin","get_operations_summary","Tóm tắt vận hành hôm nay","branch")
+        new("Admin","get_operations_summary","Tóm tắt vận hành hôm nay","branch"),
+        new("Admin","get_member_membership","Tra cứu gói tập, chi nhánh, thời hạn và số buổi PT còn lại của một hội viên theo mã HV (như HV00002, HV002), họ tên hoặc số điện thoại. Bỏ member_query khi hỏi tiếp về hội viên vừa tra cứu","member_query")
     ];
     internal static IEnumerable<Tool> For(string role) => Catalog.Where(t => t.Role == role);
+    internal static bool IsKnown(string? name) => !string.IsNullOrWhiteSpace(name) && Catalog.Any(t => t.Name == name);
     private string[] Keys => Fields.Split(' ', StringSplitOptions.RemoveEmptyEntries);
     private static string Type(string key) => key switch
     {

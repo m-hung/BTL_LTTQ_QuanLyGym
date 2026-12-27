@@ -29,6 +29,7 @@ public sealed partial class GeminiChatSession(string role, int accountId, int me
         history.Clear();
         chat.Clear();
         lastStudent = null;
+        lastAdminMember = null;
     }
 
     public async Task<string> ReplyAsync(string question, CancellationToken token)
@@ -62,10 +63,29 @@ public sealed partial class GeminiChatSession(string role, int accountId, int me
             return mode + "\n" + await LocalReplyAsync(question,token);
         }
         catch (ChatQueryLimitException ex) { return ex.Message; }
-        catch (UnauthorizedAccessException) { return "Yêu cầu vượt quyền hoặc phiên đã hết hiệu lực."; }
+        catch (NotSupportedException) { return UnsupportedScopeMessage(); }
+        catch (UnauthorizedAccessException)
+        {
+            try
+            {
+                using var checkDb = OpenChatDb();
+                if (!await AuthorizedAsync(checkDb, token))
+                    return "Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.";
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch { return "Không xác minh được phiên đăng nhập hiện tại. Vui lòng thử lại."; }
+            return UnsupportedScopeMessage();
+        }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception) { return "Không đọc được dữ liệu hoặc dịch vụ tạm thời gián đoạn. Hãy thử lại."; }
     }
+
+    private string UnsupportedScopeMessage() => role switch
+    {
+        "Admin" => "Trợ lý AI hiện chưa hỗ trợ tra cứu hoặc thao tác mục này trên khung chat. Bạn có thể hỏi về doanh thu, gói tập của hội viên (theo mã HV, tên hoặc SĐT), hội viên sắp hết hạn, gói bán chạy, thiết bị, sự cố, lịch PT, lớp nhóm hoặc check-in.",
+        "PT" => "Tài khoản PT chỉ hỗ trợ tra cứu lịch dạy, lớp phụ trách, khung giờ trống và thông tin học viên đã có ca dạy hợp lệ với bạn.",
+        _ => "Trợ lý Hội viên chỉ hỗ trợ tra cứu gói tập, lịch tập, điểm danh, InBody, giáo án của chính bạn và thông tin dịch vụ chung của phòng tập."
+    };
 
     private async Task<string> LocalReplyAsync(string question,CancellationToken token)
     {
@@ -282,8 +302,9 @@ public sealed partial class GeminiChatSession(string role, int accountId, int me
     }
 
     private static IQueryable<Membership> Memberships(AppDbContext db, int owner) =>
-        db.Memberships.AsNoTracking().Where(m => m.MemberID == owner && (m.Status == "Đang hoạt động" || m.Status == "Active"))
+        db.Memberships.AsNoTracking().Where(m => m.MemberID == owner &&
+                (m.Status == "Đang hoạt động" || m.Status == "Active" || m.Status == "Hoạt động" || m.Status == "Hoáº¡t Ä‘á»™ng"))
             .OrderByDescending(m => m.MembershipID)
             .Select(m => new Membership(m.Package!.PackageName, m.StartDate, m.EndDate, m.UsedPTSessions,
-                m.Package.TotalPTSessions, m.Package.IsPTPackage, m.Branch!.BranchName));
+                m.Package.TotalPTSessions, m.Package.IsPTPackage, m.Branch != null ? m.Branch.BranchName : m.Package.Branch!.BranchName));
 }

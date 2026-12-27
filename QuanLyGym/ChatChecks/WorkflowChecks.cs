@@ -179,6 +179,13 @@ internal static class WorkflowChecks
                 }
                 Environment.SetEnvironmentVariable("GEMINI_API_KEY","test");
                 check((await pt.ReplyAsync("Doanh thu toàn hệ thống?",default)).Contains("chỉ tra cứu"),"P05 deny before Gemini");
+                var adminSession = Session("Admin",admin);
+                Model(new { functionCall=new { name="invented_member_tool",args=new {} } });
+                string unknownReply = await adminSession.ReplyAsync("Tra cứu ngoài danh mục",default);
+                check(unknownReply.Contains("chưa hỗ trợ") && !unknownReply.Contains("hết hiệu lực") && !unknownReply.Contains("vượt quyền"),"A06 unknown tool friendly message");
+                Model(new { functionCall=new { name="get_my_memberships",args=new {} } });
+                string crossRoleReply = await adminSession.ReplyAsync("Gói của tôi",default);
+                check(crossRoleReply.Contains("chưa hỗ trợ") && !crossRoleReply.Contains("hết hiệu lực") && !crossRoleReply.Contains("vượt quyền"),"A06 cross-role tool friendly message when session valid");
                 UserSession.Role="Member";
                 UserSession.AccountID=account;
                 var online=Session("Member",account);
