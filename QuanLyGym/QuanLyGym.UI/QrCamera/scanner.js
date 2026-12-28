@@ -1,10 +1,13 @@
 const devices = document.getElementById("devices");
 const start = document.getElementById("start");
+const pickFile = document.getElementById("pickFile");
+const qrFile = document.getElementById("qrFile");
 const statusLabel = document.getElementById("status");
 const placeholder = document.getElementById("placeholder");
 const reader = document.getElementById("reader");
 const viewport = reader.parentElement;
 let scanner;
+let fileScanner;
 
 function fitPreview() {
     const video = reader.querySelector("video");
@@ -78,17 +81,17 @@ async function toggleCamera(changeDevice = false) {
         if (!scanner) {
             scanner = new Html5Qrcode("reader", {
                 formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-                useBarCodeDetectorIfSupported: false
+                useBarCodeDetectorIfSupported: true
             });
         }
         lastCode = "";
         const camera = devices.options[0]?.value ? devices.value : { facingMode: "user" };
         reader.style.width = reader.clientWidth + "px";
         await scanner.start(camera, {
-            fps: 12,
+            fps: 15,
             aspectRatio: 4 / 3,
             qrbox: (width, height) => {
-                const side = Math.floor(Math.min(width, height) * 0.86);
+                const side = Math.max(80, Math.floor(Math.min(width, height) * 0.86));
                 return { width: side, height: side };
             }
         }, raw => {
@@ -140,4 +143,33 @@ async function toggleCamera(changeDevice = false) {
 start.addEventListener("click", () => toggleCamera());
 devices.addEventListener("change", () => {
     if (scanner?.isScanning) toggleCamera(true);
+});
+pickFile?.addEventListener("click", () => {
+    qrFile.value = "";
+    qrFile.click();
+});
+qrFile?.addEventListener("change", async () => {
+    const file = qrFile.files?.[0];
+    if (!file) return;
+    pickFile.disabled = true;
+    statusLabel.textContent = "Đang đọc mã từ ảnh…";
+    try {
+        if (!fileScanner) {
+            fileScanner = new Html5Qrcode("fileReader", {
+                formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+                useBarCodeDetectorIfSupported: true
+            });
+        }
+        const decoded = (await fileScanner.scanFile(file, false)).trim();
+        if (decoded && decoded.length <= 80) {
+            statusLabel.textContent = "Đã đọc mã QR từ ảnh. Xem kết quả check-in ở bên phải.";
+            window.chrome.webview.postMessage(decoded);
+        } else {
+            statusLabel.textContent = "Mã đọc được không hợp lệ.";
+        }
+    } catch {
+        statusLabel.textContent = "Không nhận diện được mã QR trong ảnh đã chọn. Hãy chọn ảnh rõ nét hơn.";
+    } finally {
+        pickFile.disabled = false;
+    }
 });

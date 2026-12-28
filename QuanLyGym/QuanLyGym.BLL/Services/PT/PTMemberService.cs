@@ -84,7 +84,7 @@ namespace QuanLyGym.BLL.Services.PT
                         // Lấy gói tập PT hiện hành (ưu tiên Active + có buổi PT)
                         membershipsByMember.TryGetValue(memberId, out var memShips);
                         var activePkg = memShips?
-                            .OrderByDescending(m => string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                            .OrderByDescending(m => string.Equals(m.Status, "Đang hoạt động", StringComparison.OrdinalIgnoreCase) || string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase))
                             .ThenByDescending(m => m.Package != null && (m.Package.IsPTPackage || m.Package.TotalPTSessions > 0))
                             .ThenByDescending(m => m.EndDate)
                             .FirstOrDefault();

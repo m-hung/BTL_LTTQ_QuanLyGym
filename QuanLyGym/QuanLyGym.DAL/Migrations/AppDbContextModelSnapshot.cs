@@ -81,7 +81,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 2,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "nam.nguyen@titangym.vn",
+                            Email = "nam.nguyen@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -91,7 +91,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 3,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "bich.tran@titangym.vn",
+                            Email = "bich.tran@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -101,7 +101,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 4,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "minh.duc@titangym.vn",
+                            Email = "minh.duc@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -111,7 +111,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 5,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "thao.phan@titangym.vn",
+                            Email = "thao.phan@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -121,7 +121,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 6,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "long.vu@titangym.vn",
+                            Email = "long.vu@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -131,7 +131,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 17,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "hoangnam.le@titangym.vn",
+                            Email = "hoangnam.le@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -141,7 +141,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 18,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "thuthao.dang@titangym.vn",
+                            Email = "thuthao.dang@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -151,7 +151,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 19,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "ngocanh.pham@titangym.vn",
+                            Email = "ngocanh.pham@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -161,7 +161,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 20,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "quocbao.tran@titangym.vn",
+                            Email = "quocbao.tran@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -171,7 +171,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 21,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "khanhlinh.do@titangym.vn",
+                            Email = "khanhlinh.do@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -181,7 +181,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 22,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "tiendat.nguyen@titangym.vn",
+                            Email = "tiendat.nguyen@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -191,7 +191,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             AccountID = 23,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "kimngan.hoang@titangym.vn",
+                            Email = "kimngan.hoang@quanlygym.vn",
                             PasswordHash = "PBKDF2$100000$6nqYawHporBDCQpOTdXZdA==$HJcSl22pVMBm2pEqQMq0C/h8wthaCgMd1P2n7IfzI7o=",
                             Role = "PT",
                             Status = true,
@@ -345,9 +345,9 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             BranchID = 1,
                             Address = "123 Nguyễn Thị Minh Khai, Phường Bến Thành, Quận 1, TP. HCM",
-                            BranchName = "TitanGym Quận 1",
+                            BranchName = "QuanLyGym Quận 1",
                             CloseTime = new TimeSpan(0, 22, 0, 0, 0),
-                            Email = "quan1@titangym.vn",
+                            Email = "quan1@quanlygym.vn",
                             OpenTime = new TimeSpan(0, 6, 0, 0, 0),
                             Phone = "02838221122",
                             Status = true
@@ -356,9 +356,9 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             BranchID = 2,
                             Address = "456 Điện Biên Phủ, Phường 25, Quận Bình Thạnh, TP. HCM",
-                            BranchName = "TitanGym Bình Thạnh",
+                            BranchName = "QuanLyGym Bình Thạnh",
                             CloseTime = new TimeSpan(0, 22, 0, 0, 0),
-                            Email = "binhthanh@titangym.vn",
+                            Email = "binhthanh@quanlygym.vn",
                             OpenTime = new TimeSpan(0, 6, 0, 0, 0),
                             Phone = "02838332233",
                             Status = true
@@ -367,9 +367,9 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             BranchID = 3,
                             Address = "789 Nguyễn Lương Bằng, Phường Tân Phú, Quận 7, TP. HCM",
-                            BranchName = "TitanGym Quận 7",
+                            BranchName = "QuanLyGym Quận 7",
                             CloseTime = new TimeSpan(0, 22, 0, 0, 0),
-                            Email = "quan7@titangym.vn",
+                            Email = "quan7@quanlygym.vn",
                             OpenTime = new TimeSpan(0, 6, 0, 0, 0),
                             Phone = "02838443344",
                             Status = true
@@ -1113,7 +1113,7 @@ namespace QuanLyGym.DAL.Migrations
                             AttendanceStatus = "Attended",
                             ClassID = 1,
                             EnrollmentDate = new DateTime(2026, 1, 12, 6, 30, 0, 0, DateTimeKind.Unspecified),
-                            MemberID = 2,
+                            MemberID = 4,
                             Note = "Hoàn thành tốt các tư thế Asana chào mặt trời"
                         },
                         new
@@ -1239,7 +1239,7 @@ namespace QuanLyGym.DAL.Migrations
                             AttendanceStatus = "Attended",
                             ClassID = 1,
                             EnrollmentDate = new DateTime(2026, 7, 6, 6, 30, 0, 0, DateTimeKind.Unspecified),
-                            MemberID = 2,
+                            MemberID = 5,
                             Note = "Độ dẻo dai cơ gân kheo cải thiện"
                         },
                         new
@@ -1327,7 +1327,7 @@ namespace QuanLyGym.DAL.Migrations
                         {
                             EnrollmentID = 25,
                             AttendanceStatus = "Attended",
-                            ClassID = 3,
+                            ClassID = 2,
                             EnrollmentDate = new DateTime(2026, 11, 24, 18, 30, 0, 0, DateTimeKind.Unspecified),
                             MemberID = 2,
                             Note = "Hội viên tham gia đầy đủ nhiệt tình"
@@ -2257,7 +2257,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 12500000m,
                             RegisterDate = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 25
                         },
                         new
@@ -2272,7 +2272,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 1, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 1, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 14
                         },
                         new
@@ -2287,7 +2287,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 5800000m,
                             RegisterDate = new DateTime(2026, 2, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 2, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Hết hạn",
                             UsedPTSessions = 18
                         },
                         new
@@ -2302,7 +2302,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 2, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 2, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 12
                         },
                         new
@@ -2317,7 +2317,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 2, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 2, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 8
                         },
                         new
@@ -2332,7 +2332,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 2, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 2, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 6
                         },
                         new
@@ -2347,7 +2347,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 2, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 2, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 15
                         },
                         new
@@ -2362,7 +2362,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 9
                         },
                         new
@@ -2377,7 +2377,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 2800000m,
                             RegisterDate = new DateTime(2026, 3, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 3, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 10
                         },
                         new
@@ -2392,7 +2392,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 3, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 3, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 5
                         },
                         new
@@ -2407,7 +2407,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 5800000m,
                             RegisterDate = new DateTime(2026, 3, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 3, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 14
                         },
                         new
@@ -2422,7 +2422,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 2800000m,
                             RegisterDate = new DateTime(2026, 4, 16, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 4, 16, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 8
                         },
                         new
@@ -2437,7 +2437,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 4, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 4, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 10
                         },
                         new
@@ -2452,7 +2452,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 2800000m,
                             RegisterDate = new DateTime(2026, 5, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 5, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 11
                         },
                         new
@@ -2467,7 +2467,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 5800000m,
                             RegisterDate = new DateTime(2026, 5, 22, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 5, 22, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 20
                         },
                         new
@@ -2482,7 +2482,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 2800000m,
                             RegisterDate = new DateTime(2026, 6, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 6, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 9
                         },
                         new
@@ -2497,7 +2497,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 6, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 6, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 7
                         },
                         new
@@ -2512,7 +2512,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 12500000m,
                             RegisterDate = new DateTime(2026, 7, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 7, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 22
                         },
                         new
@@ -2527,7 +2527,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 5800000m,
                             RegisterDate = new DateTime(2026, 7, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 7, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 16
                         },
                         new
@@ -2542,7 +2542,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 2800000m,
                             RegisterDate = new DateTime(2026, 8, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 8, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 8
                         },
                         new
@@ -2557,7 +2557,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 2800000m,
                             RegisterDate = new DateTime(2026, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 6
                         },
                         new
@@ -2572,7 +2572,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 5800000m,
                             RegisterDate = new DateTime(2026, 9, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 9, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 12
                         },
                         new
@@ -2587,7 +2587,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 9, 25, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 9, 25, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 10
                         },
                         new
@@ -2602,7 +2602,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 12500000m,
                             RegisterDate = new DateTime(2026, 10, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 10, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 15
                         },
                         new
@@ -2617,7 +2617,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 500000m,
                             RegisterDate = new DateTime(2026, 10, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 10, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 5
                         },
                         new
@@ -2632,7 +2632,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 5800000m,
                             RegisterDate = new DateTime(2026, 11, 2, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 11, 2, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 4
                         },
                         new
@@ -2647,7 +2647,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 5800000m,
                             RegisterDate = new DateTime(2026, 11, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 11, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 2
                         },
                         new
@@ -2662,7 +2662,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 2800000m,
                             RegisterDate = new DateTime(2026, 11, 22, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 11, 22, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 1
                         },
                         new
@@ -2671,13 +2671,13 @@ namespace QuanLyGym.DAL.Migrations
                             BranchID = 1,
                             CreatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             EndDate = new DateTime(2027, 6, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            MemberID = 2,
+                            MemberID = 4,
                             PackageID = 3,
                             Price = 5800000m,
                             PriceAtPurchase = 5800000m,
                             RegisterDate = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 0
                         },
                         new
@@ -2692,7 +2692,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 12500000m,
                             RegisterDate = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 12, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 0
                         },
                         new
@@ -2707,7 +2707,7 @@ namespace QuanLyGym.DAL.Migrations
                             PriceAtPurchase = 2800000m,
                             RegisterDate = new DateTime(2026, 12, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             StartDate = new DateTime(2026, 12, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Status = "Active",
+                            Status = "Đang hoạt động",
                             UsedPTSessions = 0
                         });
                 });
@@ -2985,7 +2985,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 2,
                             BranchID = 1,
                             DateOfBirth = new DateTime(1995, 5, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "nam.nguyen@titangym.vn",
+                            Email = "nam.nguyen@quanlygym.vn",
                             Experience = 6,
                             FullName = "Nguyễn Văn Nam",
                             Gender = "Nam",
@@ -3000,7 +3000,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 3,
                             BranchID = 1,
                             DateOfBirth = new DateTime(1997, 8, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "bich.tran@titangym.vn",
+                            Email = "bich.tran@quanlygym.vn",
                             Experience = 5,
                             FullName = "Trần Thị Bích",
                             Gender = "Nữ",
@@ -3015,7 +3015,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 17,
                             BranchID = 1,
                             DateOfBirth = new DateTime(1996, 3, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "hoangnam.le@titangym.vn",
+                            Email = "hoangnam.le@quanlygym.vn",
                             Experience = 5,
                             FullName = "Lê Hoàng Nam",
                             Gender = "Nam",
@@ -3030,7 +3030,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 18,
                             BranchID = 1,
                             DateOfBirth = new DateTime(1998, 10, 22, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "thuthao.dang@titangym.vn",
+                            Email = "thuthao.dang@quanlygym.vn",
                             Experience = 4,
                             FullName = "Đặng Thu Thảo",
                             Gender = "Nữ",
@@ -3045,7 +3045,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 4,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1994, 3, 25, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "minh.duc@titangym.vn",
+                            Email = "minh.duc@quanlygym.vn",
                             Experience = 7,
                             FullName = "Nguyễn Đức Minh",
                             Gender = "Nam",
@@ -3060,7 +3060,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 5,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1998, 11, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "thao.phan@titangym.vn",
+                            Email = "thao.phan@quanlygym.vn",
                             Experience = 4,
                             FullName = "Phan Thị Thảo",
                             Gender = "Nữ",
@@ -3075,7 +3075,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 19,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1996, 7, 19, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "ngocanh.pham@titangym.vn",
+                            Email = "ngocanh.pham@quanlygym.vn",
                             Experience = 5,
                             FullName = "Phạm Ngọc Ánh",
                             Gender = "Nữ",
@@ -3090,7 +3090,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 20,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1995, 12, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "quocbao.tran@titangym.vn",
+                            Email = "quocbao.tran@quanlygym.vn",
                             Experience = 6,
                             FullName = "Trần Quốc Bảo",
                             Gender = "Nam",
@@ -3105,7 +3105,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 6,
                             BranchID = 3,
                             DateOfBirth = new DateTime(1996, 9, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "long.vu@titangym.vn",
+                            Email = "long.vu@quanlygym.vn",
                             Experience = 5,
                             FullName = "Vũ Hoàng Long",
                             Gender = "Nam",
@@ -3120,7 +3120,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 21,
                             BranchID = 3,
                             DateOfBirth = new DateTime(1997, 4, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "khanhlinh.do@titangym.vn",
+                            Email = "khanhlinh.do@quanlygym.vn",
                             Experience = 5,
                             FullName = "Đỗ Khánh Linh",
                             Gender = "Nữ",
@@ -3135,7 +3135,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 22,
                             BranchID = 3,
                             DateOfBirth = new DateTime(1996, 11, 30, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "tiendat.nguyen@titangym.vn",
+                            Email = "tiendat.nguyen@quanlygym.vn",
                             Experience = 4,
                             FullName = "Nguyễn Tiến Đạt",
                             Gender = "Nam",
@@ -3150,7 +3150,7 @@ namespace QuanLyGym.DAL.Migrations
                             AccountID = 23,
                             BranchID = 3,
                             DateOfBirth = new DateTime(1999, 8, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "kimngan.hoang@titangym.vn",
+                            Email = "kimngan.hoang@quanlygym.vn",
                             Experience = 4,
                             FullName = "Hoàng Kim Ngân",
                             Gender = "Nữ",
@@ -4645,7 +4645,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 16000000m,
                             BranchID = 1,
                             DateOfBirth = new DateTime(1995, 5, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "nam.nguyen@titangym.vn",
+                            Email = "nam.nguyen@quanlygym.vn",
                             FullName = "Nguyễn Văn Nam",
                             Gender = "Nam",
                             PTID = 1,
@@ -4660,7 +4660,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 15500000m,
                             BranchID = 1,
                             DateOfBirth = new DateTime(1997, 8, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "bich.tran@titangym.vn",
+                            Email = "bich.tran@quanlygym.vn",
                             FullName = "Trần Thị Bích",
                             Gender = "Nữ",
                             PTID = 2,
@@ -4675,7 +4675,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 15000000m,
                             BranchID = 1,
                             DateOfBirth = new DateTime(1996, 3, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "hoangnam.le@titangym.vn",
+                            Email = "hoangnam.le@quanlygym.vn",
                             FullName = "Lê Hoàng Nam",
                             Gender = "Nam",
                             PTID = 6,
@@ -4690,7 +4690,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 14500000m,
                             BranchID = 1,
                             DateOfBirth = new DateTime(1998, 10, 22, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "thuthao.dang@titangym.vn",
+                            Email = "thuthao.dang@quanlygym.vn",
                             FullName = "Đặng Thu Thảo",
                             Gender = "Nữ",
                             PTID = 7,
@@ -4705,7 +4705,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 16500000m,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1994, 3, 25, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "minh.duc@titangym.vn",
+                            Email = "minh.duc@quanlygym.vn",
                             FullName = "Nguyễn Đức Minh",
                             Gender = "Nam",
                             PTID = 3,
@@ -4720,7 +4720,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 14500000m,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1998, 11, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "thao.phan@titangym.vn",
+                            Email = "thao.phan@quanlygym.vn",
                             FullName = "Phan Thị Thảo",
                             Gender = "Nữ",
                             PTID = 4,
@@ -4735,7 +4735,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 15000000m,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1996, 7, 19, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "ngocanh.pham@titangym.vn",
+                            Email = "ngocanh.pham@quanlygym.vn",
                             FullName = "Phạm Ngọc Ánh",
                             Gender = "Nữ",
                             PTID = 8,
@@ -4750,7 +4750,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 16000000m,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1995, 12, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "quocbao.tran@titangym.vn",
+                            Email = "quocbao.tran@quanlygym.vn",
                             FullName = "Trần Quốc Bảo",
                             Gender = "Nam",
                             PTID = 9,
@@ -4765,7 +4765,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 15000000m,
                             BranchID = 3,
                             DateOfBirth = new DateTime(1996, 9, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "long.vu@titangym.vn",
+                            Email = "long.vu@quanlygym.vn",
                             FullName = "Vũ Hoàng Long",
                             Gender = "Nam",
                             PTID = 5,
@@ -4780,7 +4780,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 15000000m,
                             BranchID = 3,
                             DateOfBirth = new DateTime(1997, 4, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "khanhlinh.do@titangym.vn",
+                            Email = "khanhlinh.do@quanlygym.vn",
                             FullName = "Đỗ Khánh Linh",
                             Gender = "Nữ",
                             PTID = 10,
@@ -4795,7 +4795,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 14500000m,
                             BranchID = 3,
                             DateOfBirth = new DateTime(1996, 11, 30, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "tiendat.nguyen@titangym.vn",
+                            Email = "tiendat.nguyen@quanlygym.vn",
                             FullName = "Nguyễn Tiến Đạt",
                             Gender = "Nam",
                             PTID = 11,
@@ -4810,7 +4810,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 14500000m,
                             BranchID = 3,
                             DateOfBirth = new DateTime(1999, 8, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "kimngan.hoang@titangym.vn",
+                            Email = "kimngan.hoang@quanlygym.vn",
                             FullName = "Hoàng Kim Ngân",
                             Gender = "Nữ",
                             PTID = 12,
@@ -4825,7 +4825,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 9000000m,
                             BranchID = 1,
                             DateOfBirth = new DateTime(2000, 3, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "lananh.tn@titangym.vn",
+                            Email = "lananh.tn@quanlygym.vn",
                             FullName = "Nguyễn Thị Lan Anh",
                             Gender = "Nữ",
                             Phone = "0912345679",
@@ -4839,7 +4839,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 9000000m,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1999, 12, 4, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "quanghuy.tn@titangym.vn",
+                            Email = "quanghuy.tn@quanlygym.vn",
                             FullName = "Trần Quang Huy",
                             Gender = "Nam",
                             Phone = "0934567891",
@@ -4853,7 +4853,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 9500000m,
                             BranchID = 3,
                             DateOfBirth = new DateTime(2001, 5, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "minhchau.tn@titangym.vn",
+                            Email = "minhchau.tn@quanlygym.vn",
                             FullName = "Đặng Minh Châu",
                             Gender = "Nữ",
                             Phone = "0966222333",
@@ -4867,7 +4867,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 7500000m,
                             BranchID = 1,
                             DateOfBirth = new DateTime(1980, 8, 20, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "maile.tv@titangym.vn",
+                            Email = "maile.tv@quanlygym.vn",
                             FullName = "Lê Thị Mai",
                             Gender = "Nữ",
                             Phone = "0905111222",
@@ -4881,7 +4881,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 7500000m,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1982, 10, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "saunguyen.tv@titangym.vn",
+                            Email = "saunguyen.tv@quanlygym.vn",
                             FullName = "Nguyễn Thị Sáu",
                             Gender = "Nữ",
                             Phone = "0932333444",
@@ -4895,7 +4895,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 7500000m,
                             BranchID = 3,
                             DateOfBirth = new DateTime(1985, 4, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "ngahoang.tv@titangym.vn",
+                            Email = "ngahoang.tv@quanlygym.vn",
                             FullName = "Hoàng Thị Nga",
                             Gender = "Nữ",
                             Phone = "0988444555",
@@ -4909,7 +4909,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 8500000m,
                             BranchID = 1,
                             DateOfBirth = new DateTime(1978, 1, 25, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "dungbui.bv@titangym.vn",
+                            Email = "dungbui.bv@quanlygym.vn",
                             FullName = "Bùi Văn Dũng",
                             Gender = "Nam",
                             Phone = "0911777888",
@@ -4923,7 +4923,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 9000000m,
                             BranchID = 2,
                             DateOfBirth = new DateTime(1983, 6, 30, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "haingo.bv@titangym.vn",
+                            Email = "haingo.bv@quanlygym.vn",
                             FullName = "Ngô Quang Hải",
                             Gender = "Nam",
                             Phone = "0944888999",
@@ -4937,7 +4937,7 @@ namespace QuanLyGym.DAL.Migrations
                             BaseSalary = 8500000m,
                             BranchID = 3,
                             DateOfBirth = new DateTime(1986, 9, 17, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "tuando.bv@titangym.vn",
+                            Email = "tuando.bv@quanlygym.vn",
                             FullName = "Đỗ Văn Tuấn",
                             Gender = "Nam",
                             Phone = "0977999000",

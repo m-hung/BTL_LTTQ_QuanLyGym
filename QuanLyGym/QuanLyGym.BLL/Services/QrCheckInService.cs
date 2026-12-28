@@ -28,7 +28,7 @@ namespace QuanLyGym.BLL.Services
         {
             using var db = new AppDbContext();
             return await db.Branches.AsNoTracking().Where(branch => branch.Status)
-                .OrderBy(branch => branch.BranchName)
+                .OrderBy(branch => branch.BranchID)
                 .Select(branch => new QrCheckInBranch(branch.BranchID, branch.BranchName)).ToListAsync();
         }
 
@@ -52,6 +52,7 @@ namespace QuanLyGym.BLL.Services
             string code = (input ?? string.Empty).Trim();
             Guid cardId = Guid.Empty;
             string? memberCodeLookup = null;
+            int? parsedMemberId = null;
 
             if (code.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
             {
@@ -66,38 +67,59 @@ namespace QuanLyGym.BLL.Services
             else if (!string.IsNullOrWhiteSpace(code))
             {
                 memberCodeLookup = code.ToUpperInvariant();
+                var hvMatch = System.Text.RegularExpressions.Regex.Match(memberCodeLookup, @"^HV[-_ ]*0*([1-9]\d*)$");
+                if (hvMatch.Success && int.TryParse(hvMatch.Groups[1].Value, out int hvId))
+                {
+                    parsedMemberId = hvId;
+                    memberCodeLookup = $"HV{hvId:D5}";
+                }
             }
             else
             {
                 return new(QrCheckInStatus.InvalidCode, "Dùng mã QR hoặc mã thẻ trên thẻ tập của hội viên.");
             }
 
+            string rawCodeUpper = code.ToUpperInvariant();
             using var db = new AppDbContext();
-            var lookup = await (
-                from admin in db.Accounts
-                where admin.AccountID == adminId && admin.Role == "Admin" && admin.Status
-                from branch in db.Branches.Where(item => item.BranchID == branchId && item.Status).DefaultIfEmpty()
-                from member in db.Members.Where(item =>
-                    cardId != Guid.Empty ? item.QrCardId == cardId : item.MemberCode == memberCodeLookup).DefaultIfEmpty()
-                select new
-                {
-                    BranchName = branch == null ? null : branch.BranchName,
-                    MemberId = member == null ? (int?)null : member.MemberID,
-                    MemberName = member == null ? null : member.FullName,
-                    MemberQrCardId = member == null ? Guid.Empty : member.QrCardId,
-                    MemberActive = member != null && member.Account != null && member.Account.Status
-                }).SingleOrDefaultAsync();
-            if (lookup == null)
+            var adminOk = await db.Accounts.AsNoTracking()
+                .AnyAsync(a => a.AccountID == adminId && a.Role == "Admin" && a.Status);
+            if (!adminOk)
                 return new(QrCheckInStatus.InvalidAccount, "Tài khoản hiện tại không có quyền check-in tại quầy.");
-            if (lookup.BranchName == null)
-                return new(QrCheckInStatus.InvalidBranch, "Chọn một chi nhánh đang hoạt động.");
-            if (lookup.MemberId is not int memberId)
-                return new(QrCheckInStatus.InvalidCode, "Không tìm thấy thẻ hội viên.");
-            if (!lookup.MemberActive)
-                return new(QrCheckInStatus.InvalidAccount, $"{lookup.MemberName} · Tài khoản hội viên đã bị khóa.");
 
+            var branchName = await db.Branches.AsNoTracking()
+                .Where(b => b.BranchID == branchId && b.Status)
+                .Select(b => b.BranchName)
+                .FirstOrDefaultAsync();
+            if (branchName == null)
+                return new(QrCheckInStatus.InvalidBranch, "Chọn một chi nhánh đang hoạt động.");
+
+            var memberRow = await db.Members.AsNoTracking()
+                .Where(item => cardId != Guid.Empty
+                    ? item.QrCardId == cardId
+                    : (item.MemberCode == rawCodeUpper || item.MemberCode == memberCodeLookup || (parsedMemberId.HasValue && item.MemberID == parsedMemberId.Value)))
+                .OrderByDescending(item => item.MemberCode == rawCodeUpper)
+                .ThenBy(item => item.MemberID)
+                .Select(item => new
+                {
+                    item.MemberID,
+                    item.MemberCode,
+                    item.FullName,
+                    item.QrCardId,
+                    MemberActive = item.Account == null || item.Account.Status
+                })
+                .FirstOrDefaultAsync();
+
+            if (memberRow == null)
+                return new(QrCheckInStatus.InvalidCode, "Không tìm thấy thẻ hội viên.");
+            if (!memberRow.MemberActive)
+                return new(QrCheckInStatus.InvalidAccount, $"{memberRow.FullName} · Tài khoản hội viên đã bị khóa.");
+
+            int memberId = memberRow.MemberID;
             if (cardId == Guid.Empty)
-                cardId = lookup.MemberQrCardId;
+                cardId = memberRow.QrCardId;
+            string displayCode = cardId != Guid.Empty
+                ? FormatCode(cardId)
+                : (!string.IsNullOrWhiteSpace(memberRow.MemberCode) ? memberRow.MemberCode : $"HV{memberId:D5}");
 
 
             await using var transaction = await db.Database.BeginTransactionAsync();
@@ -109,17 +131,18 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
 
             DateTime now = DateTime.Now;
             DateTime today = now.Date;
+            DateTime tomorrow = today.AddDays(1);
             DateTime earliest = now.AddMinutes(-5);
             var membership = await db.Memberships
                 .Where(item => item.MemberID == memberId &&
-                    (item.Status == "Đang hoạt động" || item.Status == "Hoạt động" || item.Status == "Active") &&
-                    item.StartDate <= now && item.EndDate >= today)
+                    (item.Status == "Đang hoạt động" || item.Status == "Hoạt động" || item.Status == "Active" || item.Status == "Hoáº¡t Ä‘á»™ng") &&
+                    item.StartDate < tomorrow && item.EndDate >= today)
                 .Select(item => new
                 {
                     item.MembershipID,
                     item.EndDate,
                     PackageName = item.Package!.PackageName,
-                    AtBranch = item.Package != null && (item.Package.BranchID == null || item.Package.BranchID == branchId),
+                    AtBranch = item.BranchID == branchId || item.BranchID == null || (item.Package != null && (item.Package.BranchID == null || item.Package.BranchID == branchId)),
                     Previous = db.CheckIns.Where(visit => visit.MemberID == memberId && visit.Status == "Approved" &&
                         visit.PTID == null && visit.CheckInTime >= earliest && visit.CheckInTime <= now)
                         .Max(visit => (DateTime?)visit.CheckInTime)
@@ -128,7 +151,7 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
                 .ThenByDescending(item => item.EndDate).ThenByDescending(item => item.MembershipID)
                 .FirstOrDefaultAsync();
             string method = fromCamera ? CameraMethod : ManualMethod;
-            var memberDetails = new QrCheckInMember(lookup.MemberName!, FormatCode(cardId), method);
+            var memberDetails = new QrCheckInMember(memberRow.FullName, displayCode, method);
             if (membership == null)
             {
                 var latest = await db.Memberships
@@ -151,7 +174,7 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
                     });
                     await db.SaveChangesAsync();
                     await transaction.CommitAsync();
-                    var rejectedVisit = new QrCheckInVisit(lookup.MemberName!, FormatCode(cardId), note, now, method, "Rejected");
+                    var rejectedVisit = new QrCheckInVisit(memberRow.FullName, displayCode, note, now, method, "Rejected");
                     return new(QrCheckInStatus.NoMembership, "Hội viên cần đăng ký gói tập trước khi vào.", rejectedVisit, memberDetails);
                 }
 
@@ -174,7 +197,7 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
                 });
                 await db.SaveChangesAsync();
                 await transaction.CommitAsync();
-                var invalidVisit = new QrCheckInVisit(lookup.MemberName!, FormatCode(cardId), invalidNote, now, method, "Rejected");
+                var invalidVisit = new QrCheckInVisit(memberRow.FullName, displayCode, invalidNote, now, method, "Rejected");
                 string invalidMessage = isPending
                     ? "Gói tập chưa thanh toán."
                     : "Gói tập chưa bắt đầu hoặc hiện không hoạt động.";
@@ -201,8 +224,8 @@ IF @result < 0 THROW 51001, 'Could not lock check-in.', 1;");
             });
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
-            var visit = new QrCheckInVisit(lookup.MemberName!, FormatCode(cardId), packageName, now, method);
-            return new(QrCheckInStatus.Accepted, $"Gói tập còn hiệu lực. Đã ghi nhận lượt vào tại {lookup.BranchName}.", visit, memberDetails);
+            var visit = new QrCheckInVisit(memberRow.FullName, displayCode, packageName, now, method);
+            return new(QrCheckInStatus.Accepted, $"Gói tập còn hiệu lực. Đã ghi nhận lượt vào tại {branchName}.", visit, memberDetails);
         }
     }
 }

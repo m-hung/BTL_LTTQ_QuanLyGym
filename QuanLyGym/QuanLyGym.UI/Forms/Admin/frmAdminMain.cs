@@ -563,8 +563,9 @@ namespace QuanLyGym.UI.Forms.Admin
                     _ucQrCheckIn = new ucAdminQrCheckIn { Dock = DockStyle.Fill };
                     Controls.Add(_ucQrCheckIn);
                 }
-                _ucQrCheckIn.BringToFront();
                 _ucQrCheckIn.Visible = true;
+                _ucQrCheckIn.BringToFront();
+                _ucQrCheckIn.ActivatePage();
             }
             else if (_ucQrCheckIn != null)
             {

@@ -50,7 +50,7 @@ namespace QuanLyGym.BLL.Services.PT
                         .ToList()
                         .GroupBy(m => m.MemberID)
                         .ToDictionary(g => g.Key, g => g
-                            .OrderByDescending(m => string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                            .OrderByDescending(m => string.Equals(m.Status, "Đang hoạt động", StringComparison.OrdinalIgnoreCase) || string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase))
                             .ThenByDescending(m => m.Package != null && (m.Package.IsPTPackage || m.Package.TotalPTSessions > 0))
                             .ThenByDescending(m => m.EndDate)
                             .FirstOrDefault());

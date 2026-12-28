@@ -103,12 +103,14 @@ namespace QuanLyGym.UI.Services
             {
                 EnsurePackageBenefitsUpdated();
                 using var db = new AppDbContext();
+                var today = DateTime.Today;
                 return db.Memberships
                     .Include(m => m.Package)
                     .Include(m => m.Branch)
-                    .Where(m => m.MemberID == CurrentMemberId && m.Status == "Đang hoạt động")
-                    .OrderByDescending(m => m.EndDate >= DateTime.Today)
-                    .ThenByDescending(m => m.EndDate)
+                    .Where(m => m.MemberID == CurrentMemberId &&
+                        (m.Status == "Đang hoạt động" || m.Status == "Active") &&
+                        m.EndDate >= today)
+                    .OrderByDescending(m => m.EndDate)
                     .ThenByDescending(m => m.MembershipID)
                     .FirstOrDefault();
             }
@@ -144,7 +146,10 @@ namespace QuanLyGym.UI.Services
                     .Include(m => m.Package)
                     .Include(m => m.Branch)
                     .Where(m => m.MemberID == CurrentMemberId)
-                    .OrderByDescending(m => m.RegisterDate)
+                    .OrderByDescending(m => m.Status == "Đang hoạt động" || m.Status == "Active")
+                    .ThenByDescending(m => m.EndDate)
+                    .ThenByDescending(m => m.StartDate)
+                    .ThenByDescending(m => m.MembershipID)
                     .ToList();
             }
             catch

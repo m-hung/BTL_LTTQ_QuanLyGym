@@ -24,16 +24,21 @@ button:disabled { opacity: .6; cursor: wait; }
 h1 { font-size: 18px; margin: 9px 0 5px; }
 p { margin: 0; color: var(--muted); }
 #status { color: var(--muted); padding: 5px 0 0; font-size: 13px; }
+button.secondary { background: #27272a; color: var(--text); border: 1px solid #3f3f46; }
+button.secondary:enabled:hover { background: #3f3f46; }
 </style>
 </head>
 <body>
 <div class="toolbar">
   <select id="devices" aria-label="Chọn camera" disabled><option value="">Camera mặc định</option></select>
   <button id="start" type="button">Bật camera</button>
+  <button id="pickFile" type="button" class="secondary">Chọn ảnh QR</button>
+  <input id="qrFile" type="file" accept="image/*" hidden>
 </div>
-<div class="viewport">
+<div id="viewport" class="viewport">
   <div id="reader"></div>
-  <div id="placeholder"><div class="brackets" aria-hidden="true">⌗</div><h1>Camera đang tắt</h1><p>Bật camera, rồi giữ mã QR thẳng trong khung.</p></div>
+  <div id="fileReader" hidden></div>
+  <div id="placeholder"><div class="brackets" aria-hidden="true">⌗</div><h1>Camera đang tắt</h1><p>Bật camera hoặc chọn ảnh mã QR để quét.</p></div>
 </div>
 <p id="status" role="status"></p>
 <script src="html5-qrcode.min.js"></script>

@@ -136,7 +136,14 @@ namespace QuanLyGym.UI.Forms.Admin
             RefreshHistory();
         }
 
-        protected override async void OnVisibleChanged(EventArgs e)
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            if (!DesignMode && Visible)
+                ActivatePage();
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
             if (!Visible)
@@ -144,7 +151,15 @@ namespace QuanLyGym.UI.Forms.Admin
                 _camera?.ResetCamera();
                 return;
             }
-            if (DesignMode) return;
+            if (!DesignMode)
+                ActivatePage();
+        }
+
+        public void ActivatePage() => _ = EnsurePageInitializedAsync();
+
+        private async Task EnsurePageInitializedAsync()
+        {
+            if (DesignMode || IsDisposed || Disposing) return;
 
             if (_camera == null)
             {
@@ -153,7 +168,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 {
                     async Task HandleAsync()
                     {
-                        if (_busy || !Visible) return;
+                        if (_busy || !Visible || IsDisposed) return;
                         _code.Text = code.Trim();
                         await ProcessCheckInAsync(fromCamera: true);
                     }
