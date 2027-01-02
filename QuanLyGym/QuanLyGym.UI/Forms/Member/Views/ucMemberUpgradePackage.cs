@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using QuanLyGym.BLL.Services;
 using QuanLyGym.DAL.Entities;
 using QuanLyGym.UI.Helpers;
 using QuanLyGym.UI.Services;
@@ -41,14 +42,14 @@ namespace QuanLyGym.UI.Forms.Member.Views
             };
             pnlRootLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             pnlRootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, (int)(95 * scale)));  // Hàng 0: Hero Banner
-            pnlRootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, (int)(330 * scale))); // Hàng 1: Thẻ gói PT (truy vấn động từ CSDL)
+            pnlRootLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, (int)(330 * scale))); // Hàng 1: Thẻ gói mua/nâng cấp
             pnlRootLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));                // Hàng 2: Bảng so sánh chi tiết
             // 1. Hero Banner
             RoundedPanel pnlHero = CreateHeroBanner(scale);
             pnlHero.Dock = DockStyle.Fill;
             pnlHero.Margin = new Padding(0, 0, 0, (int)(10 * scale));
 
-            // 2. Thẻ gói PT (truy vấn động từ CSDL qua MemberService)
+            // 2. Thẻ gói mua/nâng cấp (truy vấn động từ CSDL qua MemberService)
             TableLayoutPanel pnlCards = CreatePackagesRow(scale);
             pnlCards.Dock = DockStyle.Fill;
             pnlCards.Margin = new Padding(0, 0, 0, (int)(10 * scale));
@@ -68,6 +69,8 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
         private RoundedPanel CreateHeroBanner(float scale)
         {
+            bool hasCurrentMembership = MemberService.Instance.GetActiveMembership() != null;
+            bool hasAvailableUpgrade = MemberService.Instance.GetMembershipPurchaseOptions().Count > 0;
             RoundedPanel banner = new RoundedPanel
             {
                 CornerRadius = 14,
@@ -113,7 +116,11 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             Label lblTitle = new Label
             {
-                Text = "⚡ NÂNG CẤP LỘ TRÌNH 1-1 CÙNG HUẤN LUYỆN VIÊN CHUYÊN NGHIỆP",
+                Text = hasCurrentMembership && !hasAvailableUpgrade
+                    ? "👑 BẠN ĐANG SỬ DỤNG GÓI TẬP CAO NHẤT"
+                    : hasCurrentMembership
+                    ? "⚡ NÂNG CẤP GÓI TẬP CÙNG HUẤN LUYỆN VIÊN CHUYÊN NGHIỆP"
+                    : "🛒 MUA GÓI TẬP MỚI CHO HỘI VIÊN",
                 Font = new Font("Segoe UI", 12f, FontStyle.Bold),
                 ForeColor = Color.White,
                 AutoSize = true,
@@ -123,7 +130,11 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             Label lblDesc = new Label
             {
-                Text = "Chuyển từ gói tự do Classic lên gói có PT để được HLV thiết kế giáo án riêng, cam kết hiệu quả tăng cơ giảm mỡ rõ rệt.",
+                Text = hasCurrentMembership && !hasAvailableUpgrade
+                    ? "Gói hiện tại đang là hạng cao nhất trong hệ thống. Bạn đang được sử dụng đầy đủ quyền lợi của gói cao nhất."
+                    : hasCurrentMembership
+                    ? "Chọn gói có giá cao hơn gói hiện tại. Số tiền thanh toán là giá gói mới trừ giá gói hiện tại."
+                    : "Chọn gói phù hợp để bắt đầu tập luyện. Sau khi xác nhận thanh toán, gói sẽ được kích hoạt tự động.",
                 Font = UITheme.FontSmall,
                 ForeColor = Color.FromArgb(237, 233, 254),
                 AutoSize = true,
@@ -133,7 +144,11 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             Label lblOffer = new Label
             {
-                Text = "🎁 ĐẶC QUYỀN HỘI VIÊN CLASSIC: Giảm 10% học phí + TẶNG THÊM 03 BUỔI PT khi đăng ký nâng cấp trong tháng này!",
+                Text = hasCurrentMembership && !hasAvailableUpgrade
+                    ? "✓ Không còn gói nào cao hơn để nâng cấp"
+                    : hasCurrentMembership
+                    ? "💡 Thanh toán thành công sẽ kết thúc gói cũ và cập nhật ngay gói mới cho member và PT."
+                    : "💡 Giao dịch chưa thành công sẽ không làm thay đổi gói hiện tại của bạn.",
                 Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(253, 224, 71), // Yellow
                 AutoSize = true,
@@ -153,9 +168,8 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
         private TableLayoutPanel CreatePackagesRow(float scale)
         {
-            // Truy vấn động danh sách các gói PT từ CSDL
-            List<Package> ptPackages = MemberService.Instance.GetPTPackages();
-            int count = Math.Max(1, ptPackages.Count);
+            var options = MemberService.Instance.GetMembershipPurchaseOptions();
+            int count = Math.Max(1, options.Count);
 
             TableLayoutPanel table = new TableLayoutPanel
             {
@@ -172,17 +186,87 @@ namespace QuanLyGym.UI.Forms.Member.Views
             }
             table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            for (int i = 0; i < ptPackages.Count; i++)
+            for (int i = 0; i < options.Count; i++)
             {
-                Package pkg = ptPackages[i];
-                RoundedPanel card = CreateDynamicPackageCard(pkg, scale);
+                var option = options[i];
+                RoundedPanel card = CreateDynamicPackageCard(option.Package, option, scale);
                 table.Controls.Add(card, i, 0);
+            }
+
+            if (options.Count == 0)
+            {
+                table.Controls.Add(CreateNoUpgradeCard(scale), 0, 0);
             }
 
             return table;
         }
 
-        private RoundedPanel CreateDynamicPackageCard(Package pkg, float scale)
+        private RoundedPanel CreateNoUpgradeCard(float scale)
+        {
+            var current = MemberService.Instance.GetActiveMembership();
+            bool hasCurrent = current != null;
+            var card = new RoundedPanel
+            {
+                CornerRadius = 14,
+                BackColor = UITheme.CardBg,
+                BorderColor = Color.FromArgb(196, 181, 253),
+                BorderWidth = 1,
+                Padding = new Padding((int)(28 * scale))
+            };
+            // TableLayoutPanel chỉ cấp đầy chiều rộng cho control được dock Fill.
+            // Nếu bỏ qua thuộc tính này, thẻ rỗng bị co lại còn khoảng 200px.
+            card.Dock = DockStyle.Fill;
+            card.Margin = new Padding(0);
+
+            var icon = new Label
+            {
+                Text = hasCurrent ? "👑" : "🛒",
+                Font = new Font("Segoe UI Emoji", 28f),
+                ForeColor = Color.FromArgb(109, 40, 217),
+                AutoSize = true,
+                Location = new Point((int)(28 * scale), (int)(35 * scale)),
+                UseMnemonic = false
+            };
+            var title = new Label
+            {
+                Text = hasCurrent
+                    ? $"Bạn đang sử dụng gói cao nhất: {current!.Package?.PackageName}"
+                    : "Hiện chưa có gói tập đang mở để mua",
+                Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+                ForeColor = UITheme.TextDark,
+                AutoSize = true,
+                Location = new Point((int)(92 * scale), (int)(40 * scale)),
+                UseMnemonic = false
+            };
+            var description = new Label
+            {
+                Text = hasCurrent
+                    ? "Hệ thống hiện chưa có gói nào có giá cao hơn gói hiện tại. Bạn vẫn có thể xem lịch sử và quyền lợi ở trang Gói tập & Thẻ VIP."
+                    : "Vui lòng thử tải lại dữ liệu hoặc liên hệ quầy lễ tân để được hỗ trợ.",
+                Font = UITheme.FontSmall,
+                ForeColor = UITheme.TextMuted,
+                AutoSize = true,
+                MaximumSize = new Size((int)(700 * scale), (int)(55 * scale)),
+                Location = new Point((int)(92 * scale), (int)(72 * scale)),
+                UseMnemonic = false
+            };
+            var note = new Label
+            {
+                Text = hasCurrent ? "✓ Gói hiện tại vẫn đang hoạt động bình thường" : "⚠ Chưa có dữ liệu gói tập phù hợp",
+                Font = UITheme.FontSmallBold,
+                ForeColor = hasCurrent ? UITheme.Success : Color.FromArgb(217, 119, 6),
+                AutoSize = true,
+                Location = new Point((int)(92 * scale), (int)(132 * scale)),
+                UseMnemonic = false
+            };
+            card.Controls.Add(note);
+            card.Controls.Add(description);
+            card.Controls.Add(title);
+            card.Controls.Add(icon);
+            return card;
+        }
+
+        private RoundedPanel CreateDynamicPackageCard(Package pkg, MembershipPurchaseOption option, float scale)
         {
             string lowerName = pkg.PackageName.ToLower();
 
@@ -234,7 +318,9 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 ? pkg.Description 
                 : "Huấn luyện chuyên sâu cùng HLV";
 
-            string priceText = $"{pkg.Price:N0} đ";
+            string priceText = option.AmountDue == pkg.Price
+                ? $"{pkg.Price:N0} đ"
+                : $"{option.AmountDue:N0} đ";
             string durationInfo = $"Hạn: {pkg.Duration} ngày | {pkg.TotalPTSessions} Buổi PT 1-1";
 
             // Phân tích quyền lợi động từ CSDL
@@ -360,7 +446,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
             // Action Button (kết nối trực tiếp với RequestUpgradePackage)
             Button btnAction = new Button
             {
-                Text = isFeatured ? $"⚡ Đăng ký {pkg.PackageName} ngay" : $"Đăng ký {title}",
+                Text = option.IsUpgrade ? $"⚡ Nâng cấp lên {pkg.PackageName}" : $"🛒 Mua {title}",
                 Font = UITheme.FontBold,
                 Dock = DockStyle.Bottom,
                 Height = (int)(36 * scale),
@@ -374,23 +460,25 @@ namespace QuanLyGym.UI.Forms.Member.Views
             btnAction.Click += (s, e) =>
             {
                 var ask = MessageBox.Show(
-                    $"Bạn có chắc chắn muốn gửi yêu cầu nâng cấp lên {pkg.PackageName}?\n\n" +
-                    $"• Giá niêm yết trong hệ thống: {pkg.Price:N0} đ\n" +
+                    $"Bạn có chắc chắn muốn {(option.IsUpgrade ? "gửi yêu cầu nâng cấp" : "mua gói mới")} {pkg.PackageName}?\n\n" +
+                    $"• Giá gói: {pkg.Price:N0} đ\n" +
+                    (option.IsUpgrade ? $"• Trừ giá gói hiện tại: {option.CurrentMembership!.Package!.Price:N0} đ\n• Số tiền cần thanh toán: {option.AmountDue:N0} đ\n" : $"• Số tiền cần thanh toán: {option.AmountDue:N0} đ\n") +
                     $"• Thời hạn sử dụng: {pkg.Duration} ngày\n" +
                     $"• Số buổi PT kèm 1-1: {pkg.TotalPTSessions} buổi\n\n" +
                     "Bộ phận Lễ tân và Huấn luyện viên trưởng sẽ liên hệ trực tiếp để tư vấn giáo án và kích hoạt gói cho bạn.",
-                    "Xác nhận nâng cấp gói tập",
+                    option.IsUpgrade ? "Xác nhận nâng cấp gói tập" : "Xác nhận mua gói tập",
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question
                 );
 
                 if (ask == DialogResult.Yes)
                 {
-                    bool ok = MemberService.Instance.RequestUpgradePackage(pkg.PackageID, out string msg);
-                    if (ok)
+                    bool ok = MembershipPurchaseService.Instance.CreatePaymentSession(
+                        MemberService.Instance.CurrentMemberId, pkg.PackageID, out var session, out string msg);
+                    if (ok && session != null)
                     {
-                        MessageBox.Show(msg, "Đăng ký thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        _navigateCallback?.Invoke("Membership");
+                        using var payment = new frmVnPayPayment(session, _ => _navigateCallback?.Invoke("Upgrade"));
+                        payment.ShowDialog(this);
                     }
                     else
                     {

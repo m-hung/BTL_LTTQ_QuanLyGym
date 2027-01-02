@@ -10,16 +10,16 @@ namespace QuanLyGym.UI.Forms.Admin
 {
     public class ucAdminClassAttendance : UserControl
     {
-        private static readonly Color BgColor = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color BorderColor = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
-        private static readonly Color Cyan = Color.FromArgb(6, 182, 212);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Red = Color.FromArgb(239, 68, 68);
+        private static readonly Color BgColor = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color BorderColor = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        private static readonly Color Cyan = Color.FromArgb(2, 132, 199);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Red = Color.FromArgb(220, 38, 38);
 
         private Label _lblKpiTotal = null!;
         private Label _lblKpiAttended = null!;
@@ -342,13 +342,13 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = "🔍 Lọc",
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 ForeColor = Color.White,
-                BackColor = Color.FromArgb(39, 39, 46),
+                BackColor = Blue,
                 FlatStyle = FlatStyle.Flat,
                 Size = new Size(85, 34),
                 Cursor = Cursors.Hand,
                 Margin = new Padding(0, 0, 8, 0)
             };
-            btnFilter.FlatAppearance.BorderColor = BorderColor;
+            btnFilter.FlatAppearance.BorderColor = Blue;
             btnFilter.Click += (s, e) => ApplyFilter();
             flp.Controls.Add(btnFilter);
 
@@ -356,8 +356,8 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "🔄",
                 Font = new Font("Segoe UI Emoji", 9.5F),
-                ForeColor = MutedColor,
-                BackColor = ItemBg,
+                ForeColor = Color.FromArgb(51, 65, 85),
+                BackColor = Color.FromArgb(248, 250, 252),
                 FlatStyle = FlatStyle.Flat,
                 Size = new Size(38, 34),
                 Cursor = Cursors.Hand,
@@ -390,7 +390,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 if (e.Index < 0) return;
                 bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-                using var bg = new SolidBrush(selected ? Color.FromArgb(45, 45, 55) : ItemBg);
+                using var bg = new SolidBrush(selected ? Color.FromArgb(239, 246, 255) : ItemBg);
                 using var fg = new SolidBrush(TextColor);
                 e.Graphics.FillRectangle(bg, e.Bounds);
                 string text = cbo.Items[e.Index]?.ToString() ?? "";
@@ -420,7 +420,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackgroundColor = CardBg,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(36, 36, 42),
+                GridColor = BorderColor,
                 EnableHeadersVisualStyles = false,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -435,8 +435,10 @@ namespace QuanLyGym.UI.Forms.Admin
 
             _grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Color.FromArgb(20, 20, 24),
+                BackColor = Color.FromArgb(248, 250, 252),
                 ForeColor = MutedColor,
+                SelectionBackColor = Color.FromArgb(248, 250, 252),
+                SelectionForeColor = MutedColor,
                 Font = new Font("Segoe UI", 8F, FontStyle.Bold),
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
                 Padding = new Padding(8, 0, 8, 0)
@@ -448,7 +450,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 BackColor = CardBg,
                 ForeColor = TextColor,
-                SelectionBackColor = Color.FromArgb(32, 32, 38),
+                SelectionBackColor = Color.FromArgb(239, 246, 255),
                 SelectionForeColor = TextColor,
                 Font = new Font("Segoe UI", 8.5F),
                 Padding = new Padding(6, 4, 6, 4)
@@ -593,7 +595,7 @@ namespace QuanLyGym.UI.Forms.Admin
             if (e.ColumnIndex == _grid.Columns["colCode"].Index)
             {
                 var rect = new Rectangle(e.CellBounds.X + 10, e.CellBounds.Y + 18, 48, 26);
-                using (var b = new SolidBrush(Color.FromArgb(30, 30, 36))) e.Graphics.FillRectangle(b, rect);
+                using (var b = new SolidBrush(Color.FromArgb(248, 250, 252))) e.Graphics.FillRectangle(b, rect);
                 using (var p = new Pen(BorderColor, 1f)) e.Graphics.DrawRectangle(p, rect);
                 using (var b = new SolidBrush(TextColor))
                 using (var f = new Font("Segoe UI", 8.2F, FontStyle.Bold))
@@ -609,7 +611,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 using var fName = new Font("Segoe UI", 9F, FontStyle.Bold);
                 using var fPhone = new Font("Segoe UI", 8F);
-                using var bName = new SolidBrush(Color.White);
+                using var bName = new SolidBrush(TextColor);
                 using var bPhone = new SolidBrush(MutedColor);
 
                 e.Graphics.DrawString(item.MemberName, fName, bName, e.CellBounds.X + 8, e.CellBounds.Y + 11);
@@ -678,23 +680,23 @@ namespace QuanLyGym.UI.Forms.Admin
                 string txt;
                 if (item.AttendanceStatus == "Attended")
                 {
-                    bg = Color.FromArgb(20, 83, 45);
-                    border = Green;
-                    fg = Color.FromArgb(187, 247, 208);
+                    bg = Color.FromArgb(220, 252, 231);
+                    border = Color.FromArgb(134, 239, 172);
+                    fg = Color.FromArgb(21, 128, 61);
                     txt = "✓ Đã có mặt";
                 }
                 else if (item.AttendanceStatus == "Absent")
                 {
-                    bg = Color.FromArgb(23, 37, 84);
-                    border = Blue;
-                    fg = Color.FromArgb(191, 219, 254);
+                    bg = Color.FromArgb(239, 246, 255);
+                    border = Color.FromArgb(147, 197, 253);
+                    fg = Color.FromArgb(29, 78, 216);
                     txt = "• Chờ / Vắng";
                 }
                 else
                 {
-                    bg = Color.FromArgb(127, 29, 29);
-                    border = Red;
-                    fg = Color.FromArgb(254, 202, 202);
+                    bg = Color.FromArgb(254, 226, 226);
+                    border = Color.FromArgb(252, 165, 165);
+                    fg = Color.FromArgb(185, 28, 28);
                     txt = "✕ Đã hủy";
                 }
 
@@ -730,10 +732,10 @@ namespace QuanLyGym.UI.Forms.Admin
             if (e.ColumnIndex == _grid.Columns["colDetails"].Index)
             {
                 var rect = GetDetailsRect(e.CellBounds);
-                using (var b = new SolidBrush(Color.FromArgb(25, 45, 70))) e.Graphics.FillRectangle(b, rect);
-                using (var p = new Pen(Blue, 1f)) e.Graphics.DrawRectangle(p, rect);
+                using (var b = new SolidBrush(Color.FromArgb(239, 246, 255))) e.Graphics.FillRectangle(b, rect);
+                using (var p = new Pen(Color.FromArgb(147, 197, 253), 1f)) e.Graphics.DrawRectangle(p, rect);
                 using (var f = new Font("Segoe UI", 7.8F, FontStyle.Bold))
-                using (var b = new SolidBrush(Color.FromArgb(147, 197, 253)))
+                using (var b = new SolidBrush(Color.FromArgb(29, 78, 216)))
                 {
                     var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                     e.Graphics.DrawString("Chi tiết", f, b, rect, sf);
@@ -745,8 +747,8 @@ namespace QuanLyGym.UI.Forms.Admin
             if (e.ColumnIndex == _grid.Columns["colActions"].Index)
             {
                 var delRect = GetDeleteRect(e.CellBounds);
-                using (var b = new SolidBrush(Color.FromArgb(56, 24, 28))) e.Graphics.FillRectangle(b, delRect);
-                using (var p = new Pen(BorderColor, 1f)) e.Graphics.DrawRectangle(p, delRect);
+                using (var b = new SolidBrush(Color.FromArgb(254, 226, 226))) e.Graphics.FillRectangle(b, delRect);
+                using (var p = new Pen(Color.FromArgb(252, 165, 165), 1f)) e.Graphics.DrawRectangle(p, delRect);
                 using (var f = new Font("Segoe UI", 9.5F, FontStyle.Bold))
                 using (var b = new SolidBrush(Red))
                 {
@@ -787,9 +789,9 @@ namespace QuanLyGym.UI.Forms.Admin
 
         private static void DrawTogglePill(Graphics g, Rectangle rect, string text, bool active, Color accent)
         {
-            Color bg = active ? accent : Color.FromArgb(24, 24, 30);
+            Color bg = active ? accent : Color.FromArgb(248, 250, 252);
             Color fg = active ? Color.White : accent;
-            Color border = active ? accent : Color.FromArgb(65, accent.R, accent.G, accent.B);
+            Color border = active ? accent : Color.FromArgb(120, accent.R, accent.G, accent.B);
 
             using (var b = new SolidBrush(bg)) g.FillRectangle(b, rect);
             using (var p = new Pen(border, 1f)) g.DrawRectangle(p, rect);
@@ -945,7 +947,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "Đóng",
                 DialogResult = DialogResult.Cancel,
-                BackColor = Color.FromArgb(39, 39, 46),
+                BackColor = Color.FromArgb(248, 250, 252),
                 ForeColor = TextColor,
                 FlatStyle = FlatStyle.Flat,
                 Size = new Size(88, 34),

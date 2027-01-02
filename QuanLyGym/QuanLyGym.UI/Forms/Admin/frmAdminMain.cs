@@ -18,12 +18,12 @@ namespace QuanLyGym.UI.Forms.Admin
 {
     public partial class frmAdminMain : Form
     {
-        private static readonly Color HeaderColor = Color.FromArgb(10, 10, 12);
-        private static readonly Color CardColor = Color.FromArgb(24, 24, 27);
-        private static readonly Color BorderColor = Color.FromArgb(45, 45, 50);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color HeaderColor = Color.White;
+        private static readonly Color CardColor = Color.White;
+        private static readonly Color BorderColor = Color.FromArgb(226, 232, 240);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
 
         private readonly Button _btnPlans = new();
         private AdminTrainingPlans? _plans;
@@ -38,6 +38,8 @@ namespace QuanLyGym.UI.Forms.Admin
         private int _pendingIncidentCount;
         private int _clockPollCounter;
         private Button? _activeNav;
+        private readonly Dictionary<Button, DateTime> _pageLastLoaded = new();
+        private static readonly TimeSpan PageCacheTtl = TimeSpan.FromSeconds(30);
         private ToolTip? _chartToolTip;
         private string _activeToolTipText = "";
 
@@ -61,7 +63,7 @@ namespace QuanLyGym.UI.Forms.Admin
             var summaryButton = new Button
             {
                 Text = "AI Tóm tắt vận hành hôm nay", Dock = DockStyle.Right, Width = 216,
-                FlatStyle = FlatStyle.Flat, BackColor = CardColor, ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(234, 88, 12),
                 Font = btnExportReport.Font, Cursor = Cursors.Hand
             };
             summaryButton.FlatAppearance.BorderColor = Orange;
@@ -119,23 +121,23 @@ namespace QuanLyGym.UI.Forms.Admin
             // Hiệu ứng hover cho nút Đăng xuất và Chuông thông báo
             btnLogout.MouseEnter += (s, ev) =>
             {
-                btnLogout.BackColor = Color.FromArgb(39, 39, 42);
+                btnLogout.BackColor = Color.FromArgb(241, 245, 249);
                 btnLogout.FlatAppearance.BorderColor = Orange;
             };
             btnLogout.MouseLeave += (s, ev) =>
             {
-                btnLogout.BackColor = Color.FromArgb(24, 24, 27);
-                btnLogout.FlatAppearance.BorderColor = Color.FromArgb(63, 63, 70);
+                btnLogout.BackColor = Color.White;
+                btnLogout.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
             };
 
             btnNotification.MouseEnter += (s, ev) =>
             {
-                btnNotification.ForeColor = Color.White;
-                btnNotification.BackColor = Color.FromArgb(24, 24, 27);
+                btnNotification.ForeColor = Color.FromArgb(15, 23, 42);
+                btnNotification.BackColor = Color.FromArgb(241, 245, 249);
             };
             btnNotification.MouseLeave += (s, ev) =>
             {
-                btnNotification.ForeColor = MutedColor;
+                btnNotification.ForeColor = Color.FromArgb(71, 85, 105);
                 btnNotification.BackColor = Color.Transparent;
             };
             btnNotification.Visible = true;
@@ -230,6 +232,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
         public void LoadAllChartsAndData()
         {
+            _pageLastLoaded[btnNavOverview] = DateTime.UtcNow;
             UpdateRevenueKpis();
             DrawRevenueChart();
             DrawPackageDistributionChart();
@@ -294,282 +297,338 @@ namespace QuanLyGym.UI.Forms.Admin
             }
         }
 
+        private bool ShouldReloadPage(Button btn, bool created, bool loadedInConstructor = true)
+        {
+            var now = DateTime.UtcNow;
+            if (created)
+            {
+                _pageLastLoaded[btn] = now;
+                return !loadedInConstructor;
+            }
+            if (!_pageLastLoaded.TryGetValue(btn, out var last) || (now - last) >= PageCacheTtl)
+            {
+                _pageLastLoaded[btn] = now;
+                return true;
+            }
+            return false;
+        }
+
         private void ShowPage(Button btn)
         {
-            // Trang Tổng quan chỉ hiện khi bấm "Tổng quan"
-            pnlContent.Visible = (btn == btnNavOverview);
-            if (btn == btnNavOverview)
+            SuspendLayout();
+            try
             {
-                LoadAllChartsAndData();
-            }
-
-            // Trang Báo cáo Tổng quan
-            if (btn == _btnNavGeneralReport)
-            {
-                if (_ucGeneralReport == null)
+                // Trang Tổng quan chỉ hiện khi bấm "Tổng quan"
+                pnlContent.Visible = (btn == btnNavOverview);
+                if (btn == btnNavOverview && ShouldReloadPage(btnNavOverview, false))
                 {
-                    _ucGeneralReport = new ucAdminGeneralReport { Dock = DockStyle.Fill };
-                    Controls.Add(_ucGeneralReport);
+                    LoadAllChartsAndData();
                 }
-                _ucGeneralReport.Visible = true;
-                _ucGeneralReport.BringToFront();
-                _ucGeneralReport.ReloadFromDatabase();
-            }
-            else if (_ucGeneralReport != null)
-            {
-                _ucGeneralReport.Visible = false;
-            }
 
-            // Trang Chi nhánh
-            if (btn == btnNavBranch)
-            {
-                if (_ucBranch == null)
+                // Trang Báo cáo Tổng quan
+                if (btn == _btnNavGeneralReport)
                 {
-                    _ucBranch = new ucAdminBranch { Dock = DockStyle.Fill };
-                    Controls.Add(_ucBranch);
-                    _ucBranch.BringToFront();
-                }
-                _ucBranch.Visible = true;
-                _ucBranch.ReloadFromDatabase();
-            }
-            else if (_ucBranch != null)
-            {
-                _ucBranch.Visible = false;
-            }
-
-            // Trang Phòng tập & Studio
-            if (btn == btnNavRoom)
-            {
-                if (_ucRoom == null)
-                {
-                    _ucRoom = new ucAdminRoom { Dock = DockStyle.Fill };
-                    Controls.Add(_ucRoom);
-                    _ucRoom.BringToFront();
-                }
-                _ucRoom.Visible = true;
-                _ucRoom.LoadData();
-            }
-            else if (_ucRoom != null)
-            {
-                _ucRoom.Visible = false;
-            }
-
-            // Trang Quản Lý Lớp Học Nhóm
-            if (btn == btnNavGroupClass)
-            {
-                if (_ucGroupClass == null)
-                {
-                    _ucGroupClass = new ucAdminGroupClass { Dock = DockStyle.Fill };
-                    _ucGroupClass.OnNavigateToAttendance += classId => OpenClassAttendance(classId);
-                    Controls.Add(_ucGroupClass);
-                    _ucGroupClass.BringToFront();
-                }
-                _ucGroupClass.Visible = true;
-                _ucGroupClass.LoadData();
-            }
-            else if (_ucGroupClass != null)
-            {
-                _ucGroupClass.Visible = false;
-            }
-
-            // Trang Điểm Danh Tham Gia Lớp
-            if (btn == btnNavClassAttendance)
-            {
-                if (_ucClassAttendance == null)
-                {
-                    _ucClassAttendance = new ucAdminClassAttendance { Dock = DockStyle.Fill };
-                    _ucClassAttendance.OnNavigateToClasses += () =>
+                    bool created = _ucGeneralReport == null;
+                    if (created)
                     {
-                        SetActiveNav(btnNavGroupClass);
-                        ShowPage(btnNavGroupClass);
-                    };
-                    Controls.Add(_ucClassAttendance);
-                    _ucClassAttendance.BringToFront();
+                        _ucGeneralReport = new ucAdminGeneralReport { Dock = DockStyle.Fill };
+                        Controls.Add(_ucGeneralReport);
+                    }
+                    _ucGeneralReport!.Visible = true;
+                    _ucGeneralReport.BringToFront();
+                    if (ShouldReloadPage(_btnNavGeneralReport, created))
+                        _ucGeneralReport.ReloadFromDatabase();
                 }
-                _ucClassAttendance.Visible = true;
-                _ucClassAttendance.LoadData();
-            }
-            else if (_ucClassAttendance != null)
-            {
-                _ucClassAttendance.Visible = false;
-            }
-
-            // Trang Nhân viên
-            if (btn == btnNavStaff)
-            {
-                if (_ucStaff == null)
+                else if (_ucGeneralReport != null)
                 {
-                    _ucStaff = new ucAdminStaff { Dock = DockStyle.Fill };
-                    Controls.Add(_ucStaff);
-                    _ucStaff.BringToFront();
+                    _ucGeneralReport.Visible = false;
                 }
-                _ucStaff.Visible = true;
-                _ucStaff.ReloadFromDatabase();
-            }
-            else if (_ucStaff != null)
-            {
-                _ucStaff.Visible = false;
-            }
 
-            // Trang Hội viên
-            if (btn == btnNavMember)
-            {
-                if (_ucMember == null)
+                // Trang Chi nhánh
+                if (btn == btnNavBranch)
                 {
-                    _ucMember = new ucAdminMember { Dock = DockStyle.Fill };
-                    Controls.Add(_ucMember);
-                    _ucMember.BringToFront();
+                    bool created = _ucBranch == null;
+                    if (created)
+                    {
+                        _ucBranch = new ucAdminBranch { Dock = DockStyle.Fill };
+                        Controls.Add(_ucBranch);
+                        _ucBranch.BringToFront();
+                    }
+                    _ucBranch!.Visible = true;
+                    if (ShouldReloadPage(btnNavBranch, created))
+                        _ucBranch.ReloadFromDatabase();
                 }
-                _ucMember.Visible = true;
-                _ucMember.ReloadFromDatabase();
-            }
-            else if (_ucMember != null)
-            {
-                _ucMember.Visible = false;
-            }
-
-            // Trang Thiết bị
-            if (btn == btnNavEquipment)
-            {
-                if (_ucEquipment == null)
+                else if (_ucBranch != null)
                 {
-                    _ucEquipment = new ucAdminEquipment { Dock = DockStyle.Fill };
-                    Controls.Add(_ucEquipment);
-                    _ucEquipment.BringToFront();
+                    _ucBranch.Visible = false;
                 }
-                _ucEquipment.Visible = true;
-                _ucEquipment.ReloadFromDatabase();
-            }
-            else if (_ucEquipment != null)
-            {
-                _ucEquipment.Visible = false;
-            }
 
-            // Trang Lịch sử bảo trì - bảo dưỡng
-            if (btn == btnNavMaintenance)
-            {
-                if (_ucMaintenance == null)
+                // Trang Phòng tập & Studio
+                if (btn == btnNavRoom)
                 {
-                    _ucMaintenance = new ucAdminMaintenance { Dock = DockStyle.Fill };
-                    Controls.Add(_ucMaintenance);
-                    _ucMaintenance.BringToFront();
+                    bool created = _ucRoom == null;
+                    if (created)
+                    {
+                        _ucRoom = new ucAdminRoom { Dock = DockStyle.Fill };
+                        Controls.Add(_ucRoom);
+                        _ucRoom.BringToFront();
+                    }
+                    _ucRoom!.Visible = true;
+                    if (ShouldReloadPage(btnNavRoom, created))
+                        _ucRoom.LoadData();
                 }
-                _ucMaintenance.Visible = true;
-                _ucMaintenance.ReloadFromDatabase();
-            }
-            else if (_ucMaintenance != null)
-            {
-                _ucMaintenance.Visible = false;
-            }
-
-            // Trang Gói tập Gym
-            if (btn == btnNavPackage)
-            {
-                if (_ucPackage == null)
+                else if (_ucRoom != null)
                 {
-                    _ucPackage = new ucAdminPackage { Dock = DockStyle.Fill };
-                    Controls.Add(_ucPackage);
-                    _ucPackage.BringToFront();
+                    _ucRoom.Visible = false;
                 }
-                _ucPackage.Visible = true;
-                _ucPackage.ReloadFromDatabase();
-            }
-            else if (_ucPackage != null)
-            {
-                _ucPackage.Visible = false;
-            }
 
-            // Trang Lịch hẹn PT & Huấn luyện 1-1
-            if (btn == btnNavPTSchedule)
-            {
-                if (_ucPTSchedule == null)
+                // Trang Quản Lý Lớp Học Nhóm
+                if (btn == btnNavGroupClass)
                 {
-                    _ucPTSchedule = new ucAdminPTSchedule { Dock = DockStyle.Fill };
-                    Controls.Add(_ucPTSchedule);
-                    _ucPTSchedule.BringToFront();
+                    bool created = _ucGroupClass == null;
+                    if (created)
+                    {
+                        _ucGroupClass = new ucAdminGroupClass { Dock = DockStyle.Fill };
+                        _ucGroupClass.OnNavigateToAttendance += classId => OpenClassAttendance(classId);
+                        Controls.Add(_ucGroupClass);
+                        _ucGroupClass.BringToFront();
+                    }
+                    _ucGroupClass!.Visible = true;
+                    if (ShouldReloadPage(btnNavGroupClass, created))
+                        _ucGroupClass.LoadData();
                 }
-                _ucPTSchedule.Visible = true;
-                _ucPTSchedule.LoadData();
-            }
-            else if (_ucPTSchedule != null)
-            {
-                _ucPTSchedule.Visible = false;
-            }
-
-            // Trang Tài khoản
-            if (btn == btnNavAccount)
-            {
-                if (_ucAccount == null)
+                else if (_ucGroupClass != null)
                 {
-                    _ucAccount = new ucAdminAccount { Dock = DockStyle.Fill };
-                    Controls.Add(_ucAccount);
-                    _ucAccount.BringToFront();
+                    _ucGroupClass.Visible = false;
                 }
-                _ucAccount.Visible = true;
-                _ucAccount.ReloadFromDatabase();
-            }
-            else if (_ucAccount != null)
-            {
-                _ucAccount.Visible = false;
-            }
 
-            if (btn == _btnPlans)
-            {
-                if (_plans == null) { _plans = new AdminTrainingPlans { Dock = DockStyle.Fill }; Controls.Add(_plans); }
-                _plans.Visible = true;
-                _plans.BringToFront();
-                _plans.Reload();
-            }
-            else if (_plans != null) _plans.Visible = false;
-
-            if (btn == _btnNavIncident)
-            {
-                if (_ucIncident == null)
+                // Trang Điểm Danh Tham Gia Lớp
+                if (btn == btnNavClassAttendance)
                 {
-                    _ucIncident = new ucAdminIncident { Dock = DockStyle.Fill };
-                    _ucIncident.OnIncidentsChanged += RefreshNotificationBadge;
-                    Controls.Add(_ucIncident);
-                    _ucIncident.BringToFront();
+                    bool created = _ucClassAttendance == null;
+                    if (created)
+                    {
+                        _ucClassAttendance = new ucAdminClassAttendance { Dock = DockStyle.Fill };
+                        _ucClassAttendance.OnNavigateToClasses += () =>
+                        {
+                            SetActiveNav(btnNavGroupClass);
+                            ShowPage(btnNavGroupClass);
+                        };
+                        Controls.Add(_ucClassAttendance);
+                        _ucClassAttendance.BringToFront();
+                    }
+                    _ucClassAttendance!.Visible = true;
+                    if (ShouldReloadPage(btnNavClassAttendance, created))
+                        _ucClassAttendance.LoadData();
                 }
-                _ucIncident.Visible = true;
-                _ucIncident.ReloadFromDatabase();
-                RefreshNotificationBadge();
-            }
-            else if (_ucIncident != null)
-            {
-                _ucIncident.Visible = false;
-            }
-
-            if (btn == _btnNavNotification)
-            {
-                if (_ucNotification == null)
+                else if (_ucClassAttendance != null)
                 {
-                    _ucNotification = new ucAdminNotification { Dock = DockStyle.Fill };
-                    Controls.Add(_ucNotification);
-                    _ucNotification.BringToFront();
+                    _ucClassAttendance.Visible = false;
                 }
-                _ucNotification.Visible = true;
-                _ucNotification.ReloadHistory();
-            }
-            else if (_ucNotification != null)
-            {
-                _ucNotification.Visible = false;
-            }
 
-            if (btn == _btnNavQrCheckIn)
-            {
-                if (_ucQrCheckIn == null)
+                // Trang Nhân viên
+                if (btn == btnNavStaff)
                 {
-                    _ucQrCheckIn = new ucAdminQrCheckIn { Dock = DockStyle.Fill };
-                    Controls.Add(_ucQrCheckIn);
+                    bool created = _ucStaff == null;
+                    if (created)
+                    {
+                        _ucStaff = new ucAdminStaff { Dock = DockStyle.Fill };
+                        Controls.Add(_ucStaff);
+                        _ucStaff.BringToFront();
+                    }
+                    _ucStaff!.Visible = true;
+                    if (ShouldReloadPage(btnNavStaff, created))
+                        _ucStaff.ReloadFromDatabase();
                 }
-                _ucQrCheckIn.Visible = true;
-                _ucQrCheckIn.BringToFront();
-                _ucQrCheckIn.ActivatePage();
+                else if (_ucStaff != null)
+                {
+                    _ucStaff.Visible = false;
+                }
+
+                // Trang Hội viên
+                if (btn == btnNavMember)
+                {
+                    bool created = _ucMember == null;
+                    if (created)
+                    {
+                        _ucMember = new ucAdminMember { Dock = DockStyle.Fill };
+                        Controls.Add(_ucMember);
+                        _ucMember.BringToFront();
+                    }
+                    _ucMember!.Visible = true;
+                    if (ShouldReloadPage(btnNavMember, created))
+                        _ucMember.ReloadFromDatabase();
+                }
+                else if (_ucMember != null)
+                {
+                    _ucMember.Visible = false;
+                }
+
+                // Trang Thiết bị
+                if (btn == btnNavEquipment)
+                {
+                    bool created = _ucEquipment == null;
+                    if (created)
+                    {
+                        _ucEquipment = new ucAdminEquipment { Dock = DockStyle.Fill };
+                        Controls.Add(_ucEquipment);
+                        _ucEquipment.BringToFront();
+                    }
+                    _ucEquipment!.Visible = true;
+                    if (ShouldReloadPage(btnNavEquipment, created))
+                        _ucEquipment.ReloadFromDatabase();
+                }
+                else if (_ucEquipment != null)
+                {
+                    _ucEquipment.Visible = false;
+                }
+
+                // Trang Lịch sử bảo trì - bảo dưỡng
+                if (btn == btnNavMaintenance)
+                {
+                    bool created = _ucMaintenance == null;
+                    if (created)
+                    {
+                        _ucMaintenance = new ucAdminMaintenance { Dock = DockStyle.Fill };
+                        Controls.Add(_ucMaintenance);
+                        _ucMaintenance.BringToFront();
+                    }
+                    _ucMaintenance!.Visible = true;
+                    if (ShouldReloadPage(btnNavMaintenance, created))
+                        _ucMaintenance.ReloadFromDatabase();
+                }
+                else if (_ucMaintenance != null)
+                {
+                    _ucMaintenance.Visible = false;
+                }
+
+                // Trang Gói tập Gym
+                if (btn == btnNavPackage)
+                {
+                    bool created = _ucPackage == null;
+                    if (created)
+                    {
+                        _ucPackage = new ucAdminPackage { Dock = DockStyle.Fill };
+                        Controls.Add(_ucPackage);
+                        _ucPackage.BringToFront();
+                    }
+                    _ucPackage!.Visible = true;
+                    if (ShouldReloadPage(btnNavPackage, created))
+                        _ucPackage.ReloadFromDatabase();
+                }
+                else if (_ucPackage != null)
+                {
+                    _ucPackage.Visible = false;
+                }
+
+                // Trang Lịch hẹn PT & Huấn luyện 1-1
+                if (btn == btnNavPTSchedule)
+                {
+                    bool created = _ucPTSchedule == null;
+                    if (created)
+                    {
+                        _ucPTSchedule = new ucAdminPTSchedule { Dock = DockStyle.Fill };
+                        Controls.Add(_ucPTSchedule);
+                        _ucPTSchedule.BringToFront();
+                    }
+                    _ucPTSchedule!.Visible = true;
+                    if (ShouldReloadPage(btnNavPTSchedule, created))
+                        _ucPTSchedule.LoadData();
+                }
+                else if (_ucPTSchedule != null)
+                {
+                    _ucPTSchedule.Visible = false;
+                }
+
+                // Trang Tài khoản
+                if (btn == btnNavAccount)
+                {
+                    bool created = _ucAccount == null;
+                    if (created)
+                    {
+                        _ucAccount = new ucAdminAccount { Dock = DockStyle.Fill };
+                        Controls.Add(_ucAccount);
+                        _ucAccount.BringToFront();
+                    }
+                    _ucAccount!.Visible = true;
+                    if (ShouldReloadPage(btnNavAccount, created))
+                        _ucAccount.ReloadFromDatabase();
+                }
+                else if (_ucAccount != null)
+                {
+                    _ucAccount.Visible = false;
+                }
+
+                if (btn == _btnPlans)
+                {
+                    bool created = _plans == null;
+                    if (created) { _plans = new AdminTrainingPlans { Dock = DockStyle.Fill }; Controls.Add(_plans); }
+                    _plans!.Visible = true;
+                    _plans.BringToFront();
+                    if (ShouldReloadPage(_btnPlans, created, loadedInConstructor: false))
+                        _plans.Reload();
+                }
+                else if (_plans != null) _plans.Visible = false;
+
+                if (btn == _btnNavIncident)
+                {
+                    bool created = _ucIncident == null;
+                    if (created)
+                    {
+                        _ucIncident = new ucAdminIncident { Dock = DockStyle.Fill };
+                        _ucIncident.OnIncidentsChanged += RefreshNotificationBadge;
+                        Controls.Add(_ucIncident);
+                        _ucIncident.BringToFront();
+                    }
+                    _ucIncident!.Visible = true;
+                    if (ShouldReloadPage(_btnNavIncident, created))
+                    {
+                        _ucIncident.ReloadFromDatabase();
+                        RefreshNotificationBadge();
+                    }
+                }
+                else if (_ucIncident != null)
+                {
+                    _ucIncident.Visible = false;
+                }
+
+                if (btn == _btnNavNotification)
+                {
+                    bool created = _ucNotification == null;
+                    if (created)
+                    {
+                        _ucNotification = new ucAdminNotification { Dock = DockStyle.Fill };
+                        Controls.Add(_ucNotification);
+                        _ucNotification.BringToFront();
+                    }
+                    _ucNotification!.Visible = true;
+                    if (ShouldReloadPage(_btnNavNotification, created))
+                        _ucNotification.ReloadHistory();
+                }
+                else if (_ucNotification != null)
+                {
+                    _ucNotification.Visible = false;
+                }
+
+                if (btn == _btnNavQrCheckIn)
+                {
+                    if (_ucQrCheckIn == null)
+                    {
+                        _ucQrCheckIn = new ucAdminQrCheckIn { Dock = DockStyle.Fill };
+                        Controls.Add(_ucQrCheckIn);
+                    }
+                    _ucQrCheckIn.Visible = true;
+                    _ucQrCheckIn.BringToFront();
+                    _ucQrCheckIn.ActivatePage();
+                }
+                else if (_ucQrCheckIn != null)
+                {
+                    _ucQrCheckIn.Visible = false;
+                }
             }
-            else if (_ucQrCheckIn != null)
+            finally
             {
-                _ucQrCheckIn.Visible = false;
+                ResumeLayout(true);
             }
         }
 
@@ -614,7 +673,7 @@ namespace QuanLyGym.UI.Forms.Admin
             e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             int bellSize = 22;
             var bellRect = new Rectangle((btnNotification.Width - bellSize) / 2, (btnNotification.Height - bellSize) / 2, bellSize, bellSize);
-            QuanLyGym.UI.Forms.PT.PTUITheme.DrawVectorBell(e.Graphics, bellRect, Color.White);
+            QuanLyGym.UI.Forms.PT.PTUITheme.DrawVectorBell(e.Graphics, bellRect, Color.FromArgb(71, 85, 105));
 
             if (_pendingIncidentCount <= 0) return;
 
@@ -643,10 +702,10 @@ namespace QuanLyGym.UI.Forms.Admin
             var menu = new ContextMenuStrip
             {
                 BackColor = CardColor,
-                ForeColor = Color.FromArgb(244, 244, 245),
+                ForeColor = Color.FromArgb(15, 23, 42),
                 ShowImageMargin = false,
                 Font = new Font("Segoe UI", 9F),
-                Renderer = new DarkMenuRenderer()
+                Renderer = new LightMenuRenderer()
             };
 
             if (_pendingIncidentCount == 0)
@@ -654,7 +713,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 var emptyItem = new ToolStripMenuItem("✅ Không có sự cố / phản hồi mới chờ tiếp nhận")
                 {
                     Enabled = false,
-                    ForeColor = Color.FromArgb(74, 222, 128)
+                    ForeColor = Color.FromArgb(22, 163, 74)
                 };
                 menu.Items.Add(emptyItem);
                 menu.Items.Add(new ToolStripSeparator());
@@ -671,7 +730,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 var header = new ToolStripMenuItem($"🔔 {_pendingIncidentCount} sự cố / phản hồi mới chờ tiếp nhận")
                 {
                     Enabled = false,
-                    ForeColor = Orange,
+                    ForeColor = Color.FromArgb(234, 88, 12),
                     Font = new Font("Segoe UI", 9F, FontStyle.Bold)
                 };
                 menu.Items.Add(header);
@@ -684,7 +743,7 @@ namespace QuanLyGym.UI.Forms.Admin
                     if (label.Length > 68) label = label.Substring(0, 65) + "...";
 
                     int targetId = inc.IncidentID;
-                    var item = new ToolStripMenuItem(label) { ForeColor = Color.White };
+                    var item = new ToolStripMenuItem(label) { ForeColor = Color.FromArgb(15, 23, 42) };
                     item.Click += (_, _) => OpenIncidentPage(targetId);
                     menu.Items.Add(item);
                 }
@@ -692,7 +751,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 menu.Items.Add(new ToolStripSeparator());
                 var viewPending = new ToolStripMenuItem("📋 Xem tất cả ca Chờ tiếp nhận (New) →")
                 {
-                    ForeColor = Color.FromArgb(6, 182, 212),
+                    ForeColor = Color.FromArgb(2, 132, 199),
                     Font = new Font("Segoe UI", 9F, FontStyle.Bold)
                 };
                 viewPending.Click += (_, _) => OpenIncidentPage(null);
@@ -702,7 +761,7 @@ namespace QuanLyGym.UI.Forms.Admin
             menu.Show(btnNotification, new Point(-260, btnNotification.Height));
         }
 
-        private sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
+        private sealed class LightMenuRenderer : ToolStripProfessionalRenderer
         {
             protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
             {
@@ -720,7 +779,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 if (e.Item.Selected && e.Item.Enabled)
                 {
-                    using var b = new SolidBrush(Color.FromArgb(39, 39, 46));
+                    using var b = new SolidBrush(Color.FromArgb(239, 246, 255));
                     e.Graphics.FillRectangle(b, new Rectangle(Point.Empty, e.Item.Size));
                 }
             }
@@ -854,8 +913,8 @@ namespace QuanLyGym.UI.Forms.Admin
             // Cấu hình 4 thẻ chỉ số KPI
             SetupKpiPanel(pnlKpiRevenue, lblKpiRevenueTitle, lblKpiRevenueValue, lblKpiRevenueSub, "TỔNG DOANH THU", "0 đ", "", Orange);
             SetupKpiPanel(pnlKpiMember, lblKpiMemberTitle, lblKpiMemberValue, lblKpiMemberSub, "TỔNG HỘI VIÊN", "0", "", Blue);
-            SetupKpiPanel(pnlKpiBranch, lblKpiBranchTitle, lblKpiBranchValue, lblKpiBranchSub, "CHI NHÁNH", "0", "", Color.FromArgb(34, 197, 94));
-            SetupKpiPanel(pnlKpiStaff, lblKpiStaffTitle, lblKpiStaffValue, lblKpiStaffSub, "NHÂN VIÊN", "0", "Đang tải...", Color.FromArgb(168, 85, 247));
+            SetupKpiPanel(pnlKpiBranch, lblKpiBranchTitle, lblKpiBranchValue, lblKpiBranchSub, "CHI NHÁNH", "0", "", Color.FromArgb(22, 163, 74));
+            SetupKpiPanel(pnlKpiStaff, lblKpiStaffTitle, lblKpiStaffValue, lblKpiStaffSub, "NHÂN VIÊN", "0", "Đang tải...", Color.FromArgb(124, 58, 237));
             _pnlKpiEquipmentIncident = CreateEquipmentIncidentKpi();
             tblKpi.Controls.Clear();
             tblKpi.ColumnStyles.Clear();
@@ -992,7 +1051,7 @@ namespace QuanLyGym.UI.Forms.Admin
             };
             pnl.Paint += (s, e) =>
             {
-                using var pen = new Pen(Color.FromArgb(239, 68, 68));
+                using var pen = new Pen(Color.FromArgb(252, 165, 165));
                 e.Graphics.DrawRectangle(pen, 0, 0, pnl.Width - 1, pnl.Height - 1);
             };
             var title = new Label
@@ -1008,7 +1067,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = "0",
                 Dock = DockStyle.Top,
                 Height = 42,
-                ForeColor = Color.FromArgb(239, 68, 68),
+                ForeColor = Color.FromArgb(220, 38, 38),
                 Font = new Font("Segoe UI", 19F, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleLeft
             };
@@ -1016,7 +1075,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "Đang tải...",
                 Dock = DockStyle.Fill,
-                ForeColor = Color.FromArgb(252, 165, 165),
+                ForeColor = Color.FromArgb(185, 28, 28),
                 Font = new Font("Segoe UI", 8F),
                 AutoEllipsis = true
             };
@@ -1091,7 +1150,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackgroundColor = CardColor,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(35, 35, 40),
+                GridColor = BorderColor,
                 EnableHeadersVisualStyles = false,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -1106,8 +1165,10 @@ namespace QuanLyGym.UI.Forms.Admin
 
             grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Color.FromArgb(28, 28, 32),
+                BackColor = Color.FromArgb(248, 250, 252),
                 ForeColor = MutedColor,
+                SelectionBackColor = Color.FromArgb(248, 250, 252),
+                SelectionForeColor = MutedColor,
                 Font = new Font("Segoe UI", 8F, FontStyle.Bold),
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
                 Padding = new Padding(6, 0, 0, 0)
@@ -1118,10 +1179,10 @@ namespace QuanLyGym.UI.Forms.Admin
             grid.DefaultCellStyle = new DataGridViewCellStyle
             {
                 BackColor = CardColor,
-                ForeColor = Color.FromArgb(244, 244, 245),
+                ForeColor = Color.FromArgb(51, 65, 85),
                 Font = new Font("Segoe UI", 8.5F),
-                SelectionBackColor = Color.FromArgb(39, 39, 42),
-                SelectionForeColor = Color.White,
+                SelectionBackColor = Color.FromArgb(239, 246, 255),
+                SelectionForeColor = Color.FromArgb(15, 23, 42),
                 Padding = new Padding(6, 0, 0, 0)
             };
 
@@ -1142,7 +1203,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackgroundColor = CardColor,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(35, 35, 40),
+                GridColor = BorderColor,
                 EnableHeadersVisualStyles = false,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -1157,8 +1218,10 @@ namespace QuanLyGym.UI.Forms.Admin
 
             grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Color.FromArgb(28, 28, 32),
+                BackColor = Color.FromArgb(248, 250, 252),
                 ForeColor = MutedColor,
+                SelectionBackColor = Color.FromArgb(248, 250, 252),
+                SelectionForeColor = MutedColor,
                 Font = new Font("Segoe UI", 8F, FontStyle.Bold),
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
                 Padding = new Padding(8, 0, 0, 0)
@@ -1169,10 +1232,10 @@ namespace QuanLyGym.UI.Forms.Admin
             grid.DefaultCellStyle = new DataGridViewCellStyle
             {
                 BackColor = CardColor,
-                ForeColor = Color.FromArgb(244, 244, 245),
+                ForeColor = Color.FromArgb(51, 65, 85),
                 Font = new Font("Segoe UI", 8.5F),
-                SelectionBackColor = Color.FromArgb(39, 39, 42),
-                SelectionForeColor = Color.White,
+                SelectionBackColor = Color.FromArgb(239, 246, 255),
+                SelectionForeColor = Color.FromArgb(15, 23, 42),
                 Padding = new Padding(8, 0, 0, 0)
             };
 
@@ -1193,11 +1256,11 @@ namespace QuanLyGym.UI.Forms.Admin
             if (prev != null)
             {
                 prev.BackColor = HeaderColor;
-                prev.ForeColor = MutedColor;
+                prev.ForeColor = Color.FromArgb(71, 85, 105);
             }
             _activeNav = btn;
-            _activeNav.BackColor = Color.FromArgb(28, 28, 34);
-            _activeNav.ForeColor = Orange;
+            _activeNav.BackColor = Color.FromArgb(255, 247, 237);
+            _activeNav.ForeColor = Color.FromArgb(234, 88, 12);
             prev?.Invalidate();
             _activeNav.Invalidate();
 
@@ -1286,7 +1349,7 @@ namespace QuanLyGym.UI.Forms.Admin
             area.AxisX.IsMarginVisible = true;
 
             area.AxisY.LineColor = BorderColor;
-            area.AxisY.MajorGrid.LineColor = Color.FromArgb(35, 45, 45, 50);
+            area.AxisY.MajorGrid.LineColor = Color.FromArgb(226, 232, 240);
             area.AxisY.MajorGrid.LineDashStyle = ChartDashStyle.Dash;
             area.AxisY.MajorTickMark.Enabled = false;
             area.AxisY.LabelStyle.ForeColor = MutedColor;
@@ -1349,7 +1412,7 @@ namespace QuanLyGym.UI.Forms.Admin
                     chartRevenue.Series[0].MarkerStyle = MarkerStyle.Circle;
                     chartRevenue.Series[0].MarkerSize = 7;
                     chartRevenue.Series[0].MarkerColor = Orange;
-                    chartRevenue.Series[0].MarkerBorderColor = Color.FromArgb(24, 24, 27);
+                    chartRevenue.Series[0].MarkerBorderColor = Color.White;
                     chartRevenue.Series[0].MarkerBorderWidth = 2;
                 }
             }
@@ -1531,20 +1594,20 @@ namespace QuanLyGym.UI.Forms.Admin
 
                     var row = _gridRecentPT.Rows[rowIdx];
                     row.Cells["Member"].Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-                    row.Cells["Member"].Style.ForeColor = Color.White;
-                    row.Cells["PT"].Style.ForeColor = Orange;
+                    row.Cells["Member"].Style.ForeColor = Color.FromArgb(15, 23, 42);
+                    row.Cells["PT"].Style.ForeColor = Color.FromArgb(234, 88, 12);
 
                     if (item.Status == "Scheduled" || item.StatusDisplay == "Đã duyệt")
                     {
-                        row.Cells["Status"].Style.ForeColor = Color.FromArgb(34, 197, 94);
+                        row.Cells["Status"].Style.ForeColor = Color.FromArgb(22, 163, 74);
                     }
                     else if (item.Status == "Pending" || item.StatusDisplay == "Chờ duyệt")
                     {
-                        row.Cells["Status"].Style.ForeColor = Color.FromArgb(249, 115, 22);
+                        row.Cells["Status"].Style.ForeColor = Color.FromArgb(234, 88, 12);
                     }
                     else
                     {
-                        row.Cells["Status"].Style.ForeColor = Color.FromArgb(59, 130, 246);
+                        row.Cells["Status"].Style.ForeColor = Color.FromArgb(37, 99, 235);
                     }
                 }
             }
@@ -1577,17 +1640,17 @@ namespace QuanLyGym.UI.Forms.Admin
 
                     var row = _gridRecentOrders.Rows[rowIdx];
                     row.Cells["Customer"].Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-                    row.Cells["Customer"].Style.ForeColor = Color.White;
-                    row.Cells["Amount"].Style.ForeColor = Color.FromArgb(34, 197, 94);
+                    row.Cells["Customer"].Style.ForeColor = Color.FromArgb(15, 23, 42);
+                    row.Cells["Amount"].Style.ForeColor = Color.FromArgb(22, 163, 74);
                     row.Cells["Amount"].Style.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
 
                     if (item.Status == "Hoàn thành")
                     {
-                        row.Cells["Status"].Style.ForeColor = Color.FromArgb(34, 197, 94);
+                        row.Cells["Status"].Style.ForeColor = Color.FromArgb(22, 163, 74);
                     }
                     else
                     {
-                        row.Cells["Status"].Style.ForeColor = Color.FromArgb(249, 115, 22);
+                        row.Cells["Status"].Style.ForeColor = Color.FromArgb(234, 88, 12);
                     }
                 }
             }
@@ -1621,7 +1684,7 @@ namespace QuanLyGym.UI.Forms.Admin
             _chartToolTip.Draw += (s, e) =>
             {
                 e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using (SolidBrush bgBrush = new SolidBrush(Color.FromArgb(24, 24, 27)))
+                using (SolidBrush bgBrush = new SolidBrush(Color.White))
                 {
                     e.Graphics.FillRectangle(bgBrush, e.Bounds);
                 }
@@ -1633,7 +1696,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
                 using (Font font = new Font("Segoe UI", 9F, FontStyle.Bold))
                 {
-                    TextRenderer.DrawText(e.Graphics, _activeToolTipText, font, new Point(12, 7), Color.FromArgb(244, 244, 245));
+                    TextRenderer.DrawText(e.Graphics, _activeToolTipText, font, new Point(12, 7), Color.FromArgb(15, 23, 42));
                 }
             };
         }
@@ -1671,7 +1734,7 @@ namespace QuanLyGym.UI.Forms.Admin
                         if (highlightPoint && (result.Series.ChartType == SeriesChartType.Column || result.Series.ChartType == SeriesChartType.Bar))
                         {
                             pt.Color = ControlPaint.Light(origColor, 0.35f);
-                            pt.BorderColor = Color.White;
+                            pt.BorderColor = Color.FromArgb(15, 23, 42);
                             pt.BorderWidth = 2;
                         }
                         else if (highlightPoint)
@@ -1799,15 +1862,15 @@ namespace QuanLyGym.UI.Forms.Admin
                     Color remainColor;
                     if (item.DaysRemaining <= 3)
                     {
-                        remainColor = Color.FromArgb(239, 68, 68); // Đỏ khẩn cấp
+                        remainColor = Color.FromArgb(220, 38, 38); // Đỏ khẩn cấp
                     }
                     else if (item.DaysRemaining <= 7)
                     {
-                        remainColor = Orange; // Cam cảnh báo
+                        remainColor = Color.FromArgb(234, 88, 12); // Cam cảnh báo
                     }
                     else
                     {
-                        remainColor = Color.FromArgb(234, 179, 8); // Vàng
+                        remainColor = Color.FromArgb(217, 119, 6); // Vàng hổ phách dễ đọc
                     }
 
                     AddExpiring(item.MemberName, item.BranchName, item.PackageName, item.EndDate.ToString("dd/MM/yyyy"), $"{item.DaysRemaining} ngày", remainColor);
@@ -1827,7 +1890,7 @@ namespace QuanLyGym.UI.Forms.Admin
             item.SubItems.Add(endDate);
             item.SubItems.Add(remain);
             item.SubItems[1].ForeColor = MutedColor;
-            item.SubItems[2].ForeColor = Color.FromArgb(244, 244, 245);
+            item.SubItems[2].ForeColor = Color.FromArgb(51, 65, 85);
             item.SubItems[3].ForeColor = MutedColor;
             item.SubItems[4].ForeColor = remainColor;
             item.UseItemStyleForSubItems = false;

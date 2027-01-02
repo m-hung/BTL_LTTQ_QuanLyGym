@@ -20,25 +20,26 @@ internal sealed class AdminTrainingPlans : UserControl
 
     public AdminTrainingPlans()
     {
-        var bgDark = Color.FromArgb(9, 9, 11);
-        var cardDark = Color.FromArgb(24, 24, 27);
-        var inputDark = Color.FromArgb(39, 39, 42);
-        var borderDark = Color.FromArgb(39, 39, 42);
+        var bgLight = Color.FromArgb(244, 246, 250);
+        var cardWhite = Color.White;
+        var inputBg = Color.White;
+        var headerBg = Color.FromArgb(248, 250, 252);
+        var borderLight = Color.FromArgb(226, 232, 240);
         var orange = Color.FromArgb(249, 115, 22);
-        var textMain = Color.White;
-        var textSub = Color.FromArgb(161, 161, 170);
+        var textMain = Color.FromArgb(15, 23, 42);
+        var textSub = Color.FromArgb(100, 116, 139);
 
         Padding = new Padding(16);
-        BackColor = bgDark;
+        BackColor = bgLight;
         ForeColor = textMain;
 
-        search.BackColor = inputDark;
+        search.BackColor = inputBg;
         search.ForeColor = textMain;
         search.BorderStyle = BorderStyle.FixedSingle;
         search.Height = 30;
         foreach (var cbo in new[] { source, trainer })
         {
-            cbo.BackColor = inputDark;
+            cbo.BackColor = inputBg;
             cbo.ForeColor = textMain;
             cbo.FlatStyle = FlatStyle.Flat;
         }
@@ -52,6 +53,7 @@ internal sealed class AdminTrainingPlans : UserControl
         var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 4, 0, 8), BackColor = Color.Transparent };
         foreach (var caption in new[] { "Tạo giáo án", "Xem", "Chỉnh sửa", "Xóa", "Làm mới" })
         {
+            var isPrimary = caption == "Tạo giáo án";
             var button = new Button
             {
                 Text = caption,
@@ -59,32 +61,33 @@ internal sealed class AdminTrainingPlans : UserControl
                 Height = 32,
                 Padding = new Padding(10, 0, 10, 0),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = caption == "Tạo giáo án" ? orange : inputDark,
-                ForeColor = textMain,
+                BackColor = isPrimary ? orange : Color.White,
+                ForeColor = isPrimary ? Color.White : Color.FromArgb(51, 65, 85),
                 Cursor = Cursors.Hand
             };
-            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.BorderSize = isPrimary ? 0 : 1;
+            if (!isPrimary) button.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
             button.Click += (_, _) => Act(caption);
             actions.Controls.Add(button);
         }
         foreach (var column in new[] { "Tên giáo án", "Mục tiêu", "Nguồn", "Hội viên", "HLV phụ trách", "Thời gian áp dụng", "Trạng thái" })
             grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = column });
 
-        grid.BackgroundColor = cardDark;
+        grid.BackgroundColor = cardWhite;
         grid.BorderStyle = BorderStyle.None;
         grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-        grid.GridColor = borderDark;
+        grid.GridColor = borderLight;
         grid.EnableHeadersVisualStyles = false;
         grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-        grid.ColumnHeadersDefaultCellStyle.BackColor = inputDark;
-        grid.ColumnHeadersDefaultCellStyle.ForeColor = textMain;
+        grid.ColumnHeadersDefaultCellStyle.BackColor = headerBg;
+        grid.ColumnHeadersDefaultCellStyle.ForeColor = textSub;
         grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = inputDark;
+        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = headerBg;
         grid.ColumnHeadersHeight = 42;
         grid.RowTemplate.Height = 40;
-        grid.DefaultCellStyle.BackColor = cardDark;
-        grid.DefaultCellStyle.ForeColor = Color.FromArgb(224, 224, 224);
-        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(48, 48, 54);
+        grid.DefaultCellStyle.BackColor = cardWhite;
+        grid.DefaultCellStyle.ForeColor = Color.FromArgb(51, 65, 85);
+        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(239, 246, 255);
         grid.DefaultCellStyle.SelectionForeColor = textMain;
         grid.DefaultCellStyle.Padding = new Padding(10, 4, 10, 4);
 
@@ -94,7 +97,7 @@ internal sealed class AdminTrainingPlans : UserControl
         for (int i = 0; i < captions.Length; i++)
         {
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
-            var card = new Panel { Dock = DockStyle.Fill, BackColor = cardDark, Padding = new Padding(12, 6, 12, 6), Margin = new Padding(4) };
+            var card = new Panel { Dock = DockStyle.Fill, BackColor = cardWhite, Padding = new Padding(12, 6, 12, 6), Margin = new Padding(4) };
             counters[i] = new Label { Dock = DockStyle.Fill, Font = UITheme.FontSection, ForeColor = orange };
             card.Controls.Add(counters[i]);
             card.Controls.Add(new Label { Text = captions[i], Dock = DockStyle.Top, Height = 24, ForeColor = textSub });

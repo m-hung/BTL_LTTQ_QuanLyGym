@@ -10,18 +10,18 @@ namespace QuanLyGym.UI.Forms.Admin
 {
     public class ucAdminGroupClass : UserControl
     {
-        private static readonly Color BgColor = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color BorderColor = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color BgColor = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color BorderColor = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
-        private static readonly Color Cyan = Color.FromArgb(6, 182, 212);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Red = Color.FromArgb(239, 68, 68);
-        private static readonly Color Yellow = Color.FromArgb(234, 179, 8);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        private static readonly Color Cyan = Color.FromArgb(2, 132, 199);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Red = Color.FromArgb(220, 38, 38);
+        private static readonly Color Yellow = Color.FromArgb(217, 119, 6);
 
         private Label _lblKpiTotal = null!;
         private Label _lblKpiOpen = null!;
@@ -314,13 +314,13 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = "🔍 Lọc",
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 ForeColor = Color.White,
-                BackColor = Color.FromArgb(39, 39, 46),
+                BackColor = Blue,
                 FlatStyle = FlatStyle.Flat,
                 Size = new Size(85, 34),
                 Cursor = Cursors.Hand,
                 Margin = new Padding(0, 0, 8, 0)
             };
-            btnFilter.FlatAppearance.BorderColor = BorderColor;
+            btnFilter.FlatAppearance.BorderColor = Blue;
             btnFilter.Click += (s, e) => ApplyFilter();
             flp.Controls.Add(btnFilter);
 
@@ -328,8 +328,8 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "🔄",
                 Font = new Font("Segoe UI Emoji", 9.5F),
-                ForeColor = MutedColor,
-                BackColor = ItemBg,
+                ForeColor = Color.FromArgb(51, 65, 85),
+                BackColor = Color.FromArgb(248, 250, 252),
                 FlatStyle = FlatStyle.Flat,
                 Size = new Size(38, 34),
                 Cursor = Cursors.Hand,
@@ -362,7 +362,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 if (e.Index < 0) return;
                 bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-                using var bg = new SolidBrush(selected ? Color.FromArgb(45, 45, 55) : ItemBg);
+                using var bg = new SolidBrush(selected ? Color.FromArgb(239, 246, 255) : ItemBg);
                 using var fg = new SolidBrush(TextColor);
                 e.Graphics.FillRectangle(bg, e.Bounds);
                 string text = cbo.Items[e.Index]?.ToString() ?? "";
@@ -392,7 +392,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackgroundColor = CardBg,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(36, 36, 42),
+                GridColor = BorderColor,
                 EnableHeadersVisualStyles = false,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -407,8 +407,10 @@ namespace QuanLyGym.UI.Forms.Admin
 
             _grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Color.FromArgb(20, 20, 24),
+                BackColor = Color.FromArgb(248, 250, 252),
                 ForeColor = MutedColor,
+                SelectionBackColor = Color.FromArgb(248, 250, 252),
+                SelectionForeColor = MutedColor,
                 Font = new Font("Segoe UI", 8F, FontStyle.Bold),
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
                 Padding = new Padding(8, 0, 8, 0)
@@ -420,7 +422,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 BackColor = CardBg,
                 ForeColor = TextColor,
-                SelectionBackColor = Color.FromArgb(32, 32, 38),
+                SelectionBackColor = Color.FromArgb(239, 246, 255),
                 SelectionForeColor = TextColor,
                 Font = new Font("Segoe UI", 8.5F),
                 Padding = new Padding(6, 4, 6, 4)
@@ -586,7 +588,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
                 using var fTitle = new Font("Segoe UI", 9F, FontStyle.Bold);
                 using var fDesc = new Font("Segoe UI", 7.8F);
-                using var bTitle = new SolidBrush(Color.White);
+                using var bTitle = new SolidBrush(TextColor);
                 using var bDesc = new SolidBrush(MutedColor);
                 var sf = new StringFormat { Trimming = StringTrimming.EllipsisWord };
 
@@ -616,9 +618,9 @@ namespace QuanLyGym.UI.Forms.Admin
             if (e.ColumnIndex == _grid.Columns["colRoom"].Index)
             {
                 var pillRect = new Rectangle(e.CellBounds.X + 8, e.CellBounds.Y + 14, e.CellBounds.Width - 16, 26);
-                using (var bg = new SolidBrush(Color.FromArgb(23, 37, 68))) e.Graphics.FillRectangle(bg, pillRect);
-                using (var pen = new Pen(Color.FromArgb(59, 130, 246), 1f)) e.Graphics.DrawRectangle(pen, pillRect);
-                using (var bTxt = new SolidBrush(Color.FromArgb(191, 219, 254)))
+                using (var bg = new SolidBrush(Color.FromArgb(239, 246, 255))) e.Graphics.FillRectangle(bg, pillRect);
+                using (var pen = new Pen(Color.FromArgb(147, 197, 253), 1f)) e.Graphics.DrawRectangle(pen, pillRect);
+                using (var bTxt = new SolidBrush(Color.FromArgb(29, 78, 216)))
                 using (var fTxt = new Font("Segoe UI", 7.8F, FontStyle.Bold))
                 {
                     var sf = new StringFormat
@@ -679,7 +681,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 int barY = y + 22;
                 int barH = 6;
                 var trackRect = new Rectangle(x, barY, w, barH);
-                using (var bTrack = new SolidBrush(Color.FromArgb(45, 45, 52)))
+                using (var bTrack = new SolidBrush(Color.FromArgb(226, 232, 240)))
                     e.Graphics.FillRectangle(bTrack, trackRect);
 
                 int fillW = (int)Math.Round(w * (item.PercentFull / 100.0));
@@ -700,21 +702,21 @@ namespace QuanLyGym.UI.Forms.Admin
                 string st = item.StatusText;
                 if (st == "Mở ĐK")
                 {
-                    bg = Color.FromArgb(20, 83, 45);
-                    border = Green;
-                    fg = Color.FromArgb(187, 247, 208);
+                    bg = Color.FromArgb(220, 252, 231);
+                    border = Color.FromArgb(134, 239, 172);
+                    fg = Color.FromArgb(21, 128, 61);
                 }
                 else if (st == "Đã đầy")
                 {
-                    bg = Color.FromArgb(127, 29, 29);
-                    border = Red;
-                    fg = Color.FromArgb(254, 202, 202);
+                    bg = Color.FromArgb(254, 226, 226);
+                    border = Color.FromArgb(252, 165, 165);
+                    fg = Color.FromArgb(185, 28, 28);
                 }
                 else
                 {
-                    bg = Color.FromArgb(39, 39, 46);
-                    border = MutedColor;
-                    fg = TextColor;
+                    bg = Color.FromArgb(241, 245, 249);
+                    border = Color.FromArgb(203, 213, 225);
+                    fg = Color.FromArgb(71, 85, 105);
                 }
 
                 int bw = 88;
@@ -740,10 +742,10 @@ namespace QuanLyGym.UI.Forms.Admin
             if (e.ColumnIndex == _grid.Columns["colActions"].Index)
             {
                 var rects = GetActionButtonRects(e.CellBounds);
-                DrawIconBtn(e.Graphics, rects[0], "👥", Cyan, Color.FromArgb(22, 42, 54), "Segoe UI Emoji");
-                DrawIconBtn(e.Graphics, rects[1], "✎", Yellow, Color.FromArgb(45, 36, 18), "Segoe UI");
-                DrawIconBtn(e.Graphics, rects[2], "⚙", MutedColor, Color.FromArgb(35, 35, 42), "Segoe UI");
-                DrawIconBtn(e.Graphics, rects[3], "✕", Red, Color.FromArgb(56, 24, 28), "Segoe UI");
+                DrawIconBtn(e.Graphics, rects[0], "👥", Cyan, Color.FromArgb(224, 242, 254), "Segoe UI Emoji");
+                DrawIconBtn(e.Graphics, rects[1], "✎", Yellow, Color.FromArgb(254, 243, 199), "Segoe UI");
+                DrawIconBtn(e.Graphics, rects[2], "⚙", MutedColor, Color.FromArgb(241, 245, 249), "Segoe UI");
+                DrawIconBtn(e.Graphics, rects[3], "✕", Red, Color.FromArgb(254, 226, 226), "Segoe UI");
 
                 e.Handled = true;
             }
@@ -756,37 +758,37 @@ namespace QuanLyGym.UI.Forms.Admin
             string icon;
             if (tag.Contains("pilates"))
             {
-                bg = Color.FromArgb(49, 26, 66);
-                accent = Color.FromArgb(192, 132, 252);
+                bg = Color.FromArgb(243, 232, 255);
+                accent = Color.FromArgb(124, 58, 237);
                 icon = "🧘";
             }
             else if (tag.Contains("box") || tag.Contains("kick"))
             {
-                bg = Color.FromArgb(69, 20, 25);
-                accent = Color.FromArgb(248, 113, 113);
+                bg = Color.FromArgb(254, 226, 226);
+                accent = Red;
                 icon = "🥊";
             }
             else if (tag.Contains("bodypump"))
             {
-                bg = Color.FromArgb(67, 36, 16);
-                accent = Orange;
+                bg = Color.FromArgb(255, 237, 213);
+                accent = Color.FromArgb(234, 88, 12);
                 icon = "🏋";
             }
             else if (tag.Contains("spin"))
             {
-                bg = Color.FromArgb(18, 52, 68);
+                bg = Color.FromArgb(224, 242, 254);
                 accent = Cyan;
                 icon = "🚴";
             }
             else if (tag.Contains("zumba"))
             {
-                bg = Color.FromArgb(62, 24, 52);
-                accent = Color.FromArgb(244, 114, 182);
+                bg = Color.FromArgb(252, 231, 243);
+                accent = Color.FromArgb(219, 39, 119);
                 icon = "💃";
             }
             else
             {
-                bg = Color.FromArgb(20, 62, 46);
+                bg = Color.FromArgb(220, 252, 231);
                 accent = Green;
                 icon = "🧘";
             }

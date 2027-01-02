@@ -6,15 +6,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Camera check-in QR</title>
 <style>
-:root { color-scheme: dark; --card: #18181b; --inset: #141417; --border: #2d2d32; --text: #f4f4f5; --muted: #a1a1aa; --accent: #f97316; }
+:root { color-scheme: light; --card: #ffffff; --inset: #f8fafc; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --accent: #f97316; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--text); background: var(--card); font: 14px "Segoe UI", sans-serif; }
 .toolbar { display: flex; gap: 8px; margin-bottom: 10px; }
 select, button { font: inherit; padding: 7px 10px; border-radius: 5px; }
-select { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--inset); color: var(--text); }
-button { background: var(--accent); color: var(--inset); border: 1px solid var(--accent); font-weight: 600; cursor: pointer; }
+select { flex: 1; min-width: 0; border: 1px solid #cbd5e1; background: #ffffff; color: var(--text); }
+button { background: var(--accent); color: #ffffff; border: 1px solid var(--accent); font-weight: 600; cursor: pointer; }
 select:focus-visible, button:focus-visible { outline: 2px solid #fdba74; outline-offset: 2px; }
-button:enabled:hover { background: #fb923c; }
+button:enabled:hover { background: #ea580c; }
 button:disabled { opacity: .6; cursor: wait; }
 .viewport { position: relative; display: flex; align-items: center; justify-content: center; height: clamp(125px, calc(100vh - 76px), 700px); overflow: hidden; border-radius: 8px; background: var(--inset); color: var(--text); border: 1px solid var(--border); }
 #reader { flex: none; width: min(100%, calc((100vh - 98px) * 1.33)); margin: 0 auto; }
@@ -24,8 +24,8 @@ button:disabled { opacity: .6; cursor: wait; }
 h1 { font-size: 18px; margin: 9px 0 5px; }
 p { margin: 0; color: var(--muted); }
 #status { color: var(--muted); padding: 5px 0 0; font-size: 13px; }
-button.secondary { background: #27272a; color: var(--text); border: 1px solid #3f3f46; }
-button.secondary:enabled:hover { background: #3f3f46; }
+button.secondary { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+button.secondary:enabled:hover { background: #f1f5f9; }
 </style>
 </head>
 <body>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
@@ -16,17 +16,17 @@ namespace QuanLyGym.UI.Forms.Admin
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int HTCAPTION = 0x2;
 
-        private static readonly Color BgColor = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color Border = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color BgColor = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color Border = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
-        private static readonly Color Gold = Color.FromArgb(234, 179, 8);
-        private static readonly Color Purple = Color.FromArgb(168, 85, 247);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        private static readonly Color Gold = Color.FromArgb(217, 119, 6);
+        private static readonly Color Purple = Color.FromArgb(124, 58, 237);
         private static readonly CultureInfo ViCulture = new CultureInfo("vi-VN");
 
         private readonly ucAdminMember.MemberItem _member;
@@ -154,7 +154,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
             int daysLeft = _member.DaysRemaining;
             string remainText = daysLeft > 0 ? $"Còn {daysLeft} ngày" : "Đã hết hạn";
-            Color remainColor = daysLeft > 15 ? Green : (daysLeft > 0 ? Orange : Color.FromArgb(239, 68, 68));
+            Color remainColor = daysLeft > 15 ? Green : (daysLeft > 0 ? Orange : Color.FromArgb(220, 38, 38));
 
             var lblRibbonLeft = new Label
             {
@@ -302,7 +302,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Size = new Size(220, 28),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9.5F),
                 FlatStyle = FlatStyle.Flat
             };
@@ -325,7 +325,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Size = new Size(220, 28),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 FlatStyle = FlatStyle.Flat
             };
@@ -385,7 +385,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Size = new Size(220, 28),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 FlatStyle = FlatStyle.Flat
             };
@@ -398,7 +398,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Location = new Point(160, 42),
                 Size = new Size(430, 24),
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 BorderStyle = BorderStyle.FixedSingle,
                 Text = "Khách hàng nâng cấp trải nghiệm bể bơi và xông hơi Sauna."
@@ -554,7 +554,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Size = new Size(220, 28),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9.5F),
                 FlatStyle = FlatStyle.Flat
             };
@@ -571,7 +571,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Size = new Size(220, 28),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 FlatStyle = FlatStyle.Flat
             };
@@ -628,7 +628,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Size = new Size(220, 28),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 FlatStyle = FlatStyle.Flat
             };

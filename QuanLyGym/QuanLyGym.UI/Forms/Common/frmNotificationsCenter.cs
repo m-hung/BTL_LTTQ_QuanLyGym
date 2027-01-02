@@ -37,20 +37,20 @@ namespace QuanLyGym.UI.Forms.Common
         private FlowLayoutPanel _pnlList = null!;
 
         private bool IsPtDark => _role == "PT";
-        private bool IsAdminDark => _role == "Admin";
-        private bool IsDark => IsPtDark || IsAdminDark;
+        private bool IsAdminLight => _role == "Admin";
+        private bool IsDark => IsPtDark;
 
-        private Color BgForm => IsPtDark ? Color.FromArgb(15, 23, 42) : (IsAdminDark ? Color.FromArgb(9, 9, 11) : UITheme.Background);
-        private Color BgHeader => IsPtDark ? Color.FromArgb(24, 28, 40) : (IsAdminDark ? Color.FromArgb(24, 24, 27) : Color.White);
-        private Color BgCardRead => IsPtDark ? Color.FromArgb(30, 36, 54) : (IsAdminDark ? Color.FromArgb(24, 24, 27) : Color.White);
-        private Color BgCardUnread => IsPtDark ? Color.FromArgb(35, 48, 72) : (IsAdminDark ? Color.FromArgb(39, 30, 22) : Color.FromArgb(239, 246, 255));
-        private Color BorderCardRead => IsPtDark ? Color.FromArgb(55, 68, 96) : (IsAdminDark ? Color.FromArgb(39, 39, 42) : UITheme.Border);
-        private Color BorderCardUnread => IsPtDark ? Color.FromArgb(163, 230, 53) : (IsAdminDark ? Color.FromArgb(249, 115, 22) : Color.FromArgb(147, 197, 253));
+        private Color BgForm => IsPtDark ? Color.FromArgb(15, 23, 42) : (IsAdminLight ? Color.FromArgb(244, 246, 250) : UITheme.Background);
+        private Color BgHeader => IsPtDark ? Color.FromArgb(24, 28, 40) : Color.White;
+        private Color BgCardRead => IsPtDark ? Color.FromArgb(30, 36, 54) : Color.White;
+        private Color BgCardUnread => IsPtDark ? Color.FromArgb(35, 48, 72) : (IsAdminLight ? Color.FromArgb(255, 247, 237) : Color.FromArgb(239, 246, 255));
+        private Color BorderCardRead => IsPtDark ? Color.FromArgb(55, 68, 96) : UITheme.Border;
+        private Color BorderCardUnread => IsPtDark ? Color.FromArgb(163, 230, 53) : (IsAdminLight ? Color.FromArgb(253, 186, 116) : Color.FromArgb(147, 197, 253));
         private Color TextMain => IsDark ? Color.White : UITheme.TextDark;
-        private Color TextSub => IsPtDark ? Color.FromArgb(148, 163, 184) : (IsAdminDark ? Color.FromArgb(161, 161, 170) : UITheme.TextRegular);
-        private Color AccentColor => IsPtDark ? Color.FromArgb(163, 230, 53) : (IsAdminDark ? Color.FromArgb(249, 115, 22) : UITheme.Primary);
+        private Color TextSub => IsPtDark ? Color.FromArgb(148, 163, 184) : UITheme.TextRegular;
+        private Color AccentColor => IsPtDark ? Color.FromArgb(163, 230, 53) : (IsAdminLight ? Color.FromArgb(249, 115, 22) : UITheme.Primary);
         private Color AccentText => IsPtDark ? Color.FromArgb(15, 23, 42) : Color.White;
-        private Color InactiveFilterBg => IsPtDark ? Color.FromArgb(36, 44, 62) : (IsAdminDark ? Color.FromArgb(39, 39, 42) : Color.FromArgb(241, 245, 249));
+        private Color InactiveFilterBg => IsPtDark ? Color.FromArgb(36, 44, 62) : Color.FromArgb(241, 245, 249);
 
         public frmNotificationsCenter(
             int accountId,

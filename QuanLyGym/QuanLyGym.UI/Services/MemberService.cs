@@ -1139,69 +1139,13 @@ namespace QuanLyGym.UI.Services
         /// </summary>
         public bool RequestUpgradePackage(int packageId, out string message)
         {
-            try
-            {
-                if (CurrentMemberId <= 0)
-                {
-                    message = "Không tìm thấy hồ sơ hội viên đang đăng nhập.";
-                    return false;
-                }
-
-                using var db = new AppDbContext();
-                var pkg = db.Packages.Find(packageId);
-                if (pkg == null)
-                {
-                    message = "Gói tập không tồn tại trong hệ thống.";
-                    return false;
-                }
-
-                var member = db.Members.Find(CurrentMemberId);
-                if (member == null)
-                {
-                    message = "Không tìm thấy hồ sơ hội viên trong cơ sở dữ liệu.";
-                    return false;
-                }
-                int branchId = member.BranchID ?? 1;
-
-                var newMembership = new Membership
-                {
-                    MemberID = CurrentMemberId,
-                    PackageID = packageId,
-                    PriceAtPurchase = pkg.Price,
-                    Price = pkg.Price,
-                    RegisterDate = DateTime.Now,
-                    StartDate = DateTime.Now,
-                    EndDate = DateTime.Now.AddDays(pkg.Duration > 0 ? pkg.Duration : 90),
-                    UsedPTSessions = 0,
-                    Status = "Pending",
-                    BranchID = branchId,
-                    CreatedAt = DateTime.Now
-                };
-
-                db.Memberships.Add(newMembership);
-                db.SaveChanges();
-
-                int accId = GetCurrentAccountId();
-                if (accId > 0)
-                {
-                    QuanLyGym.BLL.Services.NotificationService.Instance.CreateNotification(
-                        accId,
-                        "Gửi Yêu Cầu Gia Hạn / Nâng Cấp Gói Tập",
-                        $"Yêu cầu gói {pkg.PackageName} ({pkg.Price:N0} đ) đã được ghi nhận thành công.",
-                        "System",
-                        "Member",
-                        branchId);
-                }
-
-                message = $"Yêu cầu nâng cấp lên gói {pkg.PackageName} ({pkg.Price:N0} đ) đã được ghi nhận thành công trên hệ thống!\n\nLễ tân và Huấn luyện viên trưởng sẽ liên hệ với bạn trong vòng 15 phút.";
-                return true;
-            }
-            catch (Exception ex)
-            {
-                message = "Đã xảy ra lỗi khi gửi yêu cầu nâng cấp: " + ex.Message;
-                return false;
-            }
+            return MembershipPurchaseService.Instance.RequestPurchase(CurrentMemberId, packageId, out message);
         }
+
+        public List<MembershipPurchaseOption> GetMembershipPurchaseOptions() =>
+            CurrentMemberId > 0
+                ? MembershipPurchaseService.Instance.GetOptions(CurrentMemberId)
+                : new List<MembershipPurchaseOption>();
 
         // =========================================================================
         // ĐĂNG KÝ LỚP TẬP NHÓM (GROUP CLASSES)

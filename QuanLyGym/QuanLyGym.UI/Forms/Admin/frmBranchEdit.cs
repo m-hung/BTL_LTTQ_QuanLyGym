@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
@@ -48,7 +48,7 @@ namespace QuanLyGym.UI.Forms.Admin
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterParent;
             Size = new Size(580, 480);
-            BackColor = Color.FromArgb(15, 15, 17);
+            BackColor = Color.FromArgb(244, 246, 250);
             ShowInTaskbar = false;
             DoubleBuffered = true;
 
@@ -65,7 +65,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
             Paint += (s, e) =>
             {
-                using var pen = new Pen(Color.FromArgb(63, 63, 70), 1.5f);
+                using var pen = new Pen(Color.FromArgb(203, 213, 225), 1.5f);
                 e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
             };
 
@@ -74,7 +74,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Dock = DockStyle.Top,
                 Height = 46,
-                BackColor = Color.FromArgb(10, 10, 12)
+                BackColor = Color.White
             };
             pnlTitle.MouseDown += (s, e) =>
             {
@@ -89,7 +89,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = _isEdit ? "🏢  CHỈNH SỬA THÔNG TIN CHI NHÁNH" : "➕  THÊM CHI NHÁNH MỚI",
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(244, 244, 245),
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Dock = DockStyle.Left,
                 Padding = new Padding(16, 0, 0, 0),
                 TextAlign = ContentAlignment.MiddleLeft,
@@ -108,7 +108,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "✕",
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Dock = DockStyle.Right,
                 Width = 46,
                 FlatStyle = FlatStyle.Flat,
@@ -127,12 +127,12 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Dock = DockStyle.Bottom,
                 Height = 60,
-                BackColor = Color.FromArgb(20, 20, 23),
+                BackColor = Color.White,
                 Padding = new Padding(16, 12, 16, 12)
             };
             pnlBottom.Paint += (s, e) =>
             {
-                using var p = new Pen(Color.FromArgb(45, 45, 50));
+                using var p = new Pen(Color.FromArgb(226, 232, 240));
                 e.Graphics.DrawLine(p, 0, 0, pnlBottom.Width, 0);
             };
 
@@ -155,15 +155,15 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "Hủy bỏ",
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(244, 244, 245),
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Size = new Size(100, 36),
                 Margin = new Padding(0, 0, 10, 0),
-                BackColor = Color.FromArgb(39, 39, 42),
+                BackColor = Color.FromArgb(241, 245, 249),
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
                 UseVisualStyleBackColor = false
             };
-            btnCancel.FlatAppearance.BorderColor = Color.FromArgb(63, 63, 70);
+            btnCancel.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
             btnCancel.FlatAppearance.BorderSize = 1;
             btnCancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
 
@@ -184,7 +184,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Dock = DockStyle.Fill,
                 AutoScroll = true,
-                BackColor = Color.FromArgb(15, 15, 17),
+                BackColor = Color.FromArgb(244, 246, 250),
                 Padding = new Padding(16, 12, 16, 14)
             };
 
@@ -244,7 +244,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
         private Control BuildSection2()
         {
-            var card = CreateCardPanel("⚙️  VẬN HÀNH & QUẢN LÝ", Color.FromArgb(59, 130, 246));
+            var card = CreateCardPanel("⚙️  VẬN HÀNH & QUẢN LÝ", Color.FromArgb(37, 99, 235));
 
             var tbl = new TableLayoutPanel
             {
@@ -276,8 +276,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 Minimum = 50,
                 Maximum = 10000,
                 Value = 1000,
-                BackColor = Color.FromArgb(20, 20, 23),
-                ForeColor = Color.White,
+                BackColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 10F)
             };
             tbl.Controls.Add(CreateFieldContainer("Diện tích sàn (m²):", _numArea, false), 0, 2);
@@ -293,7 +293,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "⚡ Chi nhánh đang hoạt động (ONLINE)",
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(34, 197, 94),
+                ForeColor = Color.FromArgb(22, 163, 74),
                 AutoSize = true,
                 Checked = true,
                 Cursor = Cursors.Hand
@@ -303,12 +303,12 @@ namespace QuanLyGym.UI.Forms.Admin
                 if (_chkStatus.Checked)
                 {
                     _chkStatus.Text = "⚡ Chi nhánh đang hoạt động (ONLINE)";
-                    _chkStatus.ForeColor = Color.FromArgb(34, 197, 94);
+                    _chkStatus.ForeColor = Color.FromArgb(22, 163, 74);
                 }
                 else
                 {
                     _chkStatus.Text = "⏸️ Chi nhánh tạm đóng cửa (OFFLINE)";
-                    _chkStatus.ForeColor = Color.FromArgb(239, 68, 68);
+                    _chkStatus.ForeColor = Color.FromArgb(220, 38, 38);
                 }
             };
             pnlStatus.Controls.Add(_chkStatus);
@@ -325,12 +325,12 @@ namespace QuanLyGym.UI.Forms.Admin
                 AutoSize = true,
                 Margin = new Padding(0, 0, 0, 12),
                 Padding = new Padding(16, 12, 16, 14),
-                BackColor = Color.FromArgb(24, 24, 27),
+                BackColor = Color.White,
                 Dock = DockStyle.Top
             };
             card.Paint += (s, e) =>
             {
-                using var pen = new Pen(Color.FromArgb(45, 45, 50));
+                using var pen = new Pen(Color.FromArgb(226, 232, 240));
                 e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
             };
 
@@ -351,8 +351,8 @@ namespace QuanLyGym.UI.Forms.Admin
             return new TextBox
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(20, 20, 23),
-                ForeColor = Color.White,
+                BackColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9.5F),
                 BorderStyle = BorderStyle.None,
                 PlaceholderText = placeholder
@@ -373,7 +373,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = labelText,
                 Font = new Font("Segoe UI", 8F),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Location = new Point(0, 0),
                 AutoSize = true
             };
@@ -383,7 +383,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Location = new Point(0, 20),
                 Size = new Size(244, 34),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-                BackColor = Color.FromArgb(20, 20, 23)
+                BackColor = Color.White
             };
             if (isTextPad)
             {
@@ -391,7 +391,7 @@ namespace QuanLyGym.UI.Forms.Admin
             }
             box.Paint += (s, e) =>
             {
-                using var p = new Pen(Color.FromArgb(45, 45, 50));
+                using var p = new Pen(Color.FromArgb(226, 232, 240));
                 e.Graphics.DrawRectangle(p, 0, 0, box.Width - 1, box.Height - 1);
             };
 

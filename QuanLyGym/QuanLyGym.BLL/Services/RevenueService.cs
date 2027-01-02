@@ -26,7 +26,9 @@ namespace QuanLyGym.BLL.Services
             {
                 using var db = new AppDbContext();
 
-                var query = db.Memberships.AsNoTracking();
+                var query = db.Memberships.AsNoTracking()
+                    .Where(m => m.Status == "Active" || m.Status == "Đang hoạt động" ||
+                                m.Status == "Expired" || m.Status == "Hết hạn");
                 if (year.HasValue)
                 {
                     query = query.Where(m => m.RegisterDate.Year == year.Value || m.CreatedAt.Year == year.Value);
@@ -98,7 +100,9 @@ namespace QuanLyGym.BLL.Services
 
                 var memberships = db.Memberships
                     .AsNoTracking()
-                    .Where(m => (m.RegisterDate.Year == year || m.CreatedAt.Year == year))
+                    .Where(m => (m.Status == "Active" || m.Status == "Đang hoạt động" ||
+                                 m.Status == "Expired" || m.Status == "Hết hạn") &&
+                                (m.RegisterDate.Year == year || m.CreatedAt.Year == year))
                     .Select(m => new
                     {
                         Month = m.RegisterDate.Year == year ? m.RegisterDate.Month : m.CreatedAt.Month,
@@ -152,7 +156,9 @@ namespace QuanLyGym.BLL.Services
                 var query = db.Memberships
                     .AsNoTracking()
                     .Include(m => m.Package)
-                    .Where(m => m.BranchID == branchId);
+                    .Where(m => m.BranchID == branchId &&
+                        (m.Status == "Active" || m.Status == "Đang hoạt động" ||
+                         m.Status == "Expired" || m.Status == "Hết hạn"));
 
                 var list = query
                     .Where(m => m.RegisterDate.Year == targetYear || m.CreatedAt.Year == targetYear)
@@ -206,6 +212,8 @@ namespace QuanLyGym.BLL.Services
                 var branches = db.Branches.AsNoTracking().ToList();
                 var memberships = db.Memberships
                     .AsNoTracking()
+                    .Where(m => m.Status == "Active" || m.Status == "Đang hoạt động" ||
+                                m.Status == "Expired" || m.Status == "Hết hạn")
                     .Select(m => new
                     {
                         m.BranchID,
@@ -465,7 +473,9 @@ namespace QuanLyGym.BLL.Services
                 .Include(x => x.Member)
                 .Include(x => x.Package)
                 .Include(x => x.Branch)
-                .Where(x => x.RegisterDate.Year == year);
+                .Where(x => (x.Status == "Active" || x.Status == "Đang hoạt động" ||
+                             x.Status == "Expired" || x.Status == "Hết hạn") &&
+                            x.RegisterDate.Year == year);
 
             var maintenancesQuery = db.EquipmentMaintenances.AsNoTracking()
                 .Include(x => x.Equipment).ThenInclude(x => x!.Room).ThenInclude(x => x!.Branch)
@@ -620,7 +630,9 @@ namespace QuanLyGym.BLL.Services
                 .Include(x => x.Member)
                 .Include(x => x.Package)
                 .Include(x => x.Branch)
-                .Where(x => x.RegisterDate.Year == year && (!branchId.HasValue || x.BranchID == branchId.Value))
+                .Where(x => (x.Status == "Active" || x.Status == "Đang hoạt động" ||
+                             x.Status == "Expired" || x.Status == "Hết hạn") &&
+                            x.RegisterDate.Year == year && (!branchId.HasValue || x.BranchID == branchId.Value))
                 .ToList();
 
             var mtYear = db.EquipmentMaintenances.AsNoTracking()
@@ -753,6 +765,8 @@ namespace QuanLyGym.BLL.Services
                         .ThenInclude(member => member!.Branch)
                     .Include(m => m.Package)
                     .Include(m => m.Branch)
+                    .Where(m => m.Status == "Active" || m.Status == "Đang hoạt động" ||
+                                m.Status == "Expired" || m.Status == "Hết hạn")
                     .OrderByDescending(m => m.RegisterDate)
                     .ThenByDescending(m => m.MembershipID)
                     .Take(count)
@@ -793,7 +807,10 @@ namespace QuanLyGym.BLL.Services
             {
                 using var db = new AppDbContext();
                 var packages = db.Packages.AsNoTracking().ToList();
-                var memberships = db.Memberships.AsNoTracking().ToList();
+                var memberships = db.Memberships.AsNoTracking()
+                    .Where(m => m.Status == "Active" || m.Status == "Đang hoạt động" ||
+                                m.Status == "Expired" || m.Status == "Hết hạn")
+                    .ToList();
 
                 var result = new List<PackageDistributionDto>();
                 int totalMemberships = memberships.Count;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
@@ -17,16 +17,16 @@ namespace QuanLyGym.UI.Forms.Admin
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int HTCAPTION = 0x2;
 
-        private static readonly Color BgColor = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color BorderColor = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color BgColor = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color BorderColor = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Cyan = Color.FromArgb(6, 182, 212);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Red = Color.FromArgb(239, 68, 68);
+        private static readonly Color Cyan = Color.FromArgb(2, 132, 199);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Red = Color.FromArgb(220, 38, 38);
 
         private readonly PackageDto? _original;
         public PackageDto ResultPackage { get; private set; } = new();
@@ -141,7 +141,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Cursor = Cursors.Hand
             };
             btnClose.FlatAppearance.BorderSize = 0;
-            btnClose.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
+            btnClose.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
             btnClose.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             pnlTitle.Controls.Add(btnClose);
             pnlContainer.Controls.Add(pnlTitle);
@@ -306,14 +306,14 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = "Hủy bỏ",
                 Font = new Font("Segoe UI", 9.5F),
                 ForeColor = MutedColor,
-                BackColor = Color.FromArgb(39, 39, 42),
+                BackColor = Color.FromArgb(241, 245, 249),
                 Size = new Size(110, 40),
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
                 Dock = DockStyle.Right
             };
             btnCancel.FlatAppearance.BorderSize = 0;
-            btnCancel.FlatAppearance.MouseOverBackColor = Color.FromArgb(63, 63, 70);
+            btnCancel.FlatAppearance.MouseOverBackColor = Color.FromArgb(203, 213, 225);
             btnCancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             pnlFooter.Controls.Add(btnCancel);
         }

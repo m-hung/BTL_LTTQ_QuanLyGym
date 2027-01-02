@@ -12,18 +12,18 @@ namespace QuanLyGym.UI.Forms.Admin
     public class ucAdminRoom : UserControl
     {
         // Colors - Dark Gym Theme
-        private static readonly Color BgColor = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color SubItemBg = Color.FromArgb(18, 18, 20);
-        private static readonly Color BorderColor = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color BgColor = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color SubItemBg = Color.FromArgb(248, 250, 252);
+        private static readonly Color BorderColor = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Cyan = Color.FromArgb(6, 182, 212);
-        private static readonly Color Blue = Color.FromArgb(56, 189, 248);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Red = Color.FromArgb(239, 68, 68);
+        private static readonly Color Cyan = Color.FromArgb(2, 132, 199);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Red = Color.FromArgb(220, 38, 38);
 
         // KPI Labels
         private Label _lblKpiTotal = null!;
@@ -274,7 +274,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = sub,
                 Font = new Font("Segoe UI", 7.5F),
-                ForeColor = Color.FromArgb(113, 113, 122),
+                ForeColor = Color.FromArgb(148, 163, 184),
                 Dock = DockStyle.Top,
                 Height = 16
             };
@@ -414,7 +414,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 if (e.Index < 0) return;
                 bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-                using var bg = new SolidBrush(selected ? Color.FromArgb(45, 45, 55) : ItemBg);
+                using var bg = new SolidBrush(selected ? Color.FromArgb(239, 246, 255) : ItemBg);
                 using var fg = new SolidBrush(TextColor);
                 e.Graphics.FillRectangle(bg, e.Bounds);
                 string text = cbo.Items[e.Index]?.ToString() ?? "";
@@ -431,7 +431,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = text,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 ForeColor = active ? Orange : MutedColor,
-                BackColor = active ? Color.FromArgb(39, 39, 42) : Color.Transparent,
+                BackColor = active ? Color.FromArgb(255, 247, 237) : Color.White,
                 FlatStyle = FlatStyle.Flat,
                 Height = 34,
                 AutoSize = true,
@@ -465,7 +465,7 @@ namespace QuanLyGym.UI.Forms.Admin
         private void UpdateButtonState(Button btn, bool active, Color accent)
         {
             btn.ForeColor = active ? accent : MutedColor;
-            btn.BackColor = active ? Color.FromArgb(39, 39, 42) : Color.Transparent;
+            btn.BackColor = active ? Color.FromArgb(28, accent.R, accent.G, accent.B) : Color.White;
             btn.FlatAppearance.BorderColor = active ? accent : BorderColor;
         }
 
@@ -507,8 +507,8 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "Tổng cộng: 0 phòng",
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                ForeColor = Cyan,
-                BackColor = Color.FromArgb(20, 30, 45),
+                ForeColor = Blue,
+                BackColor = Color.FromArgb(239, 246, 255),
                 Dock = DockStyle.Right,
                 AutoSize = true,
                 TextAlign = ContentAlignment.MiddleCenter,
@@ -690,8 +690,8 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = room.Status ? "✔ Hoạt động" : "⏸ Tạm ngưng",
                 Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
-                ForeColor = room.Status ? Color.FromArgb(134, 239, 172) : Color.FromArgb(254, 202, 202),
-                BackColor = room.Status ? Color.FromArgb(20, 83, 45) : Color.FromArgb(127, 29, 29),
+                ForeColor = room.Status ? Color.FromArgb(21, 128, 61) : Color.FromArgb(185, 28, 28),
+                BackColor = room.Status ? Color.FromArgb(220, 252, 231) : Color.FromArgb(254, 226, 226),
                 Dock = DockStyle.Right,
                 AutoSize = true,
                 Height = 24,
@@ -786,7 +786,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 {
                     Text = "Không có lớp nhóm cố định (dành riêng tập 1-1 / tự do)",
                     Font = new Font("Segoe UI", 7.5F, FontStyle.Italic),
-                    ForeColor = Color.FromArgb(113, 113, 122),
+                    ForeColor = Color.FromArgb(148, 163, 184),
                     AutoSize = true,
                     Margin = new Padding(0, 3, 0, 0),
                     UseMnemonic = false
@@ -801,8 +801,8 @@ namespace QuanLyGym.UI.Forms.Admin
                     {
                         Text = cls,
                         Font = new Font("Segoe UI", 8F, FontStyle.Bold),
-                        ForeColor = Color.FromArgb(224, 242, 254),
-                        BackColor = Color.FromArgb(30, 58, 138),
+                        ForeColor = Color.FromArgb(29, 78, 216),
+                        BackColor = Color.FromArgb(239, 246, 255),
                         AutoSize = true,
                         Height = 24,
                         Padding = new Padding(8, 3, 8, 3),
@@ -812,7 +812,7 @@ namespace QuanLyGym.UI.Forms.Admin
                     };
                     lblPill.Paint += (ps, pe) =>
                     {
-                        using var pen = new Pen(Color.FromArgb(96, 165, 250), 1.2f);
+                        using var pen = new Pen(Color.FromArgb(147, 197, 253), 1.2f);
                         pe.Graphics.DrawRectangle(pen, 0, 0, lblPill.Width - 1, lblPill.Height - 1);
                     };
                     flpClassPills.Controls.Add(lblPill);
@@ -849,25 +849,25 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Dock = DockStyle.Fill,
                 Text = room.Status ? "🟢  Hoạt động  ▾" : "⏸  Tạm ngưng  ▾",
-                BackColor = Color.FromArgb(30, 41, 59),
-                ForeColor = room.Status ? Color.FromArgb(74, 222, 128) : Color.FromArgb(248, 113, 113),
+                BackColor = Color.FromArgb(248, 250, 252),
+                ForeColor = room.Status ? Green : Red,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
                 TextAlign = ContentAlignment.MiddleCenter
             };
-            btnStatusToggle.FlatAppearance.BorderColor = Color.FromArgb(51, 65, 85);
+            btnStatusToggle.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
             btnStatusToggle.FlatAppearance.BorderSize = 1;
 
             var cmsStatus = new ContextMenuStrip
             {
-                BackColor = Color.FromArgb(24, 24, 27),
-                ForeColor = Color.White,
+                BackColor = Color.White,
+                ForeColor = TextColor,
                 ShowImageMargin = false,
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold)
             };
-            var itemActive = new ToolStripMenuItem("🟢  Hoạt động (Sẵn sàng phục vụ)") { ForeColor = Color.FromArgb(74, 222, 128) };
-            var itemInactive = new ToolStripMenuItem("⏸  Tạm ngưng (Bảo trì / Sửa chữa)") { ForeColor = Color.FromArgb(248, 113, 113) };
+            var itemActive = new ToolStripMenuItem("🟢  Hoạt động (Sẵn sàng phục vụ)") { ForeColor = Green };
+            var itemInactive = new ToolStripMenuItem("⏸  Tạm ngưng (Bảo trì / Sửa chữa)") { ForeColor = Red };
 
             void SetRoomStatus(bool newStatus)
             {
@@ -878,10 +878,10 @@ namespace QuanLyGym.UI.Forms.Admin
                     {
                         room.Status = newStatus;
                         btnStatusToggle.Text = newStatus ? "🟢  Hoạt động  ▾" : "⏸  Tạm ngưng  ▾";
-                        btnStatusToggle.ForeColor = newStatus ? Color.FromArgb(74, 222, 128) : Color.FromArgb(248, 113, 113);
+                        btnStatusToggle.ForeColor = newStatus ? Green : Red;
                         lblBadge.Text = newStatus ? "✔ Hoạt động" : "⏸ Tạm ngưng";
-                        lblBadge.ForeColor = newStatus ? Color.FromArgb(134, 239, 172) : Color.FromArgb(254, 202, 202);
-                        lblBadge.BackColor = newStatus ? Color.FromArgb(20, 83, 45) : Color.FromArgb(127, 29, 29);
+                        lblBadge.ForeColor = newStatus ? Color.FromArgb(21, 128, 61) : Color.FromArgb(185, 28, 28);
+                        lblBadge.BackColor = newStatus ? Color.FromArgb(220, 252, 231) : Color.FromArgb(254, 226, 226);
 
                         // Cập nhật lại các thẻ KPI
                         UpdateKpiSummary();
@@ -991,7 +991,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = text,
                 Font = new Font("Segoe UI", 8F, FontStyle.Bold),
                 ForeColor = foreColor,
-                BackColor = Color.FromArgb(32, 32, 36),
+                BackColor = Color.FromArgb(248, 250, 252),
                 FlatStyle = FlatStyle.Flat,
                 Dock = DockStyle.Fill,
                 Margin = new Padding(2),

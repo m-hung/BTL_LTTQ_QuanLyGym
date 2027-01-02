@@ -33,6 +33,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="vnpay.config.example" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="mail.config">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

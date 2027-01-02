@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
@@ -42,7 +42,7 @@ namespace QuanLyGym.UI.Forms.Admin
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterParent;
             Size = new Size(580, 620);
-            BackColor = Color.FromArgb(15, 15, 17);
+            BackColor = Color.FromArgb(244, 246, 250);
             ShowInTaskbar = false;
             DoubleBuffered = true;
 
@@ -61,7 +61,7 @@ namespace QuanLyGym.UI.Forms.Admin
             // Viền ngoài form
             Paint += (s, e) =>
             {
-                using var pen = new Pen(Color.FromArgb(63, 63, 70), 1.5f);
+                using var pen = new Pen(Color.FromArgb(203, 213, 225), 1.5f);
                 e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
             };
 
@@ -70,7 +70,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Dock = DockStyle.Top,
                 Height = 46,
-                BackColor = Color.FromArgb(10, 10, 12)
+                BackColor = Color.White
             };
             _pnlTitleBar.MouseDown += (s, e) =>
             {
@@ -85,7 +85,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "👤  THÔNG TIN CHI TIẾT NHÂN VIÊN",
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(244, 244, 245),
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Dock = DockStyle.Left,
                 Padding = new Padding(16, 0, 0, 0),
                 TextAlign = ContentAlignment.MiddleLeft,
@@ -104,7 +104,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "✕",
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Dock = DockStyle.Right,
                 Width = 46,
                 FlatStyle = FlatStyle.Flat,
@@ -115,7 +115,7 @@ namespace QuanLyGym.UI.Forms.Admin
             _btnClose.FlatAppearance.MouseOverBackColor = Color.FromArgb(220, 38, 38);
             _btnClose.FlatAppearance.MouseDownBackColor = Color.FromArgb(185, 28, 28);
             _btnClose.MouseEnter += (s, e) => _btnClose.ForeColor = Color.White;
-            _btnClose.MouseLeave += (s, e) => _btnClose.ForeColor = Color.FromArgb(161, 161, 170);
+            _btnClose.MouseLeave += (s, e) => _btnClose.ForeColor = Color.FromArgb(100, 116, 139);
             _btnClose.Click += (s, e) => Close();
 
             _pnlTitleBar.Controls.Add(_lblTitle);
@@ -126,12 +126,12 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Dock = DockStyle.Bottom,
                 Height = 52,
-                BackColor = Color.FromArgb(20, 20, 23),
+                BackColor = Color.White,
                 Padding = new Padding(16, 8, 16, 8)
             };
             _pnlBottom.Paint += (s, e) =>
             {
-                using var pen = new Pen(Color.FromArgb(45, 45, 50));
+                using var pen = new Pen(Color.FromArgb(226, 232, 240));
                 e.Graphics.DrawLine(pen, 0, 0, _pnlBottom.Width, 0);
             };
 
@@ -156,18 +156,18 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "Đóng",
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(244, 244, 245),
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Width = 100,
                 Height = 36,
                 Margin = new Padding(0),
-                BackColor = Color.FromArgb(39, 39, 42),
+                BackColor = Color.FromArgb(241, 245, 249),
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
                 UseVisualStyleBackColor = false
             };
-            _btnCloseBottom.FlatAppearance.BorderColor = Color.FromArgb(63, 63, 70);
+            _btnCloseBottom.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
             _btnCloseBottom.FlatAppearance.BorderSize = 1;
-            _btnCloseBottom.FlatAppearance.MouseOverBackColor = Color.FromArgb(63, 63, 70);
+            _btnCloseBottom.FlatAppearance.MouseOverBackColor = Color.FromArgb(203, 213, 225);
             _btnCloseBottom.Click += (s, e) => Close();
 
             var pnlBtns = new FlowLayoutPanel
@@ -187,7 +187,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Dock = DockStyle.Fill,
                 AutoScroll = true,
-                BackColor = Color.FromArgb(15, 15, 17),
+                BackColor = Color.FromArgb(244, 246, 250),
                 Padding = new Padding(16, 12, 16, 14)
             };
 
@@ -259,7 +259,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Height = 88,
                 Margin = new Padding(0, 0, 0, 12),
-                BackColor = Color.FromArgb(24, 24, 27),
+                BackColor = Color.White,
                 Dock = DockStyle.Top
             };
             card.Paint += DrawCardBorder;
@@ -288,7 +288,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 }
                 else
                 {
-                    using var br = new LinearGradientBrush(rect, Color.FromArgb(63, 63, 70), Color.FromArgb(39, 39, 42), 45f);
+                    using var br = new LinearGradientBrush(rect, Color.FromArgb(203, 213, 225), Color.FromArgb(241, 245, 249), 45f);
                     g.FillPath(br, path);
                     using var font = new Font("Segoe UI", 16F, FontStyle.Bold);
                     TextRenderer.DrawText(g, GetInitials(_staff.Name), font, rect, roleCol,
@@ -305,7 +305,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = _staff.Name,
                 Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(244, 244, 245),
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Location = new Point(86, 15),
                 AutoSize = true
             };
@@ -329,7 +329,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "⌂ Chi nhánh " + _staff.Branch,
                 Font = new Font("Segoe UI", 8.5F),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Location = new Point(lblRole.Right + 12, 45),
                 AutoSize = true
             };
@@ -340,8 +340,8 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "● Đang làm việc",
                 Font = new Font("Segoe UI", 8F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(34, 197, 94),
-                BackColor = Color.FromArgb(20, 35, 25),
+                ForeColor = Color.FromArgb(22, 163, 74),
+                BackColor = Color.FromArgb(220, 252, 231),
                 Padding = new Padding(8, 3, 8, 3),
                 Location = new Point(card.Width - 140, 18),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
@@ -362,7 +362,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 AutoSize = true,
                 Margin = new Padding(0, 0, 0, 12),
                 Padding = new Padding(16, 12, 16, 14),
-                BackColor = Color.FromArgb(24, 24, 27),
+                BackColor = Color.White,
                 Dock = DockStyle.Top
             };
             card.Paint += DrawCardBorder;
@@ -390,18 +390,18 @@ namespace QuanLyGym.UI.Forms.Admin
             };
 
             // Hàng 1: Số điện thoại & Email
-            tbl.Controls.Add(CreateInfoItem("Số điện thoại:", _staff.Phone, Color.FromArgb(244, 244, 245)), 0, 0);
-            tbl.Controls.Add(CreateInfoItem("Email công việc:", _staff.GetEffectiveEmail(), Color.FromArgb(244, 244, 245)), 1, 0);
+            tbl.Controls.Add(CreateInfoItem("Số điện thoại:", _staff.Phone, Color.FromArgb(15, 23, 42)), 0, 0);
+            tbl.Controls.Add(CreateInfoItem("Email công việc:", _staff.GetEffectiveEmail(), Color.FromArgb(15, 23, 42)), 1, 0);
 
             // Hàng 2: Ngày vào làm & Mức lương cơ bản
             string join = string.IsNullOrWhiteSpace(_staff.JoinDate) ? "Đang cập nhật" : _staff.JoinDate;
-            tbl.Controls.Add(CreateInfoItem("Ngày vào làm:", join, Color.FromArgb(244, 244, 245)), 0, 1);
+            tbl.Controls.Add(CreateInfoItem("Ngày vào làm:", join, Color.FromArgb(15, 23, 42)), 0, 1);
             tbl.Controls.Add(CreateInfoItem("Lương cơ bản:", StaffTheme.FormatMoney(_staff.Salary), StaffTheme.Green, true), 1, 1);
 
             // Hàng 3: Chi nhánh & Chuyên môn/Ca làm
             string extraLabel = _staff.Role == StaffRole.PT ? "Chứng chỉ chuyên môn:" : "Ca làm việc:";
-            tbl.Controls.Add(CreateInfoItem("Chi nhánh:", _staff.Branch, Color.FromArgb(244, 244, 245)), 0, 2);
-            tbl.Controls.Add(CreateInfoItem(extraLabel, _staff.Extra, Color.FromArgb(244, 244, 245)), 1, 2);
+            tbl.Controls.Add(CreateInfoItem("Chi nhánh:", _staff.Branch, Color.FromArgb(15, 23, 42)), 0, 2);
+            tbl.Controls.Add(CreateInfoItem(extraLabel, _staff.Extra, Color.FromArgb(15, 23, 42)), 1, 2);
 
             card.Controls.Add(tbl);
             card.Controls.Add(lblHeader);
@@ -418,7 +418,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 AutoSize = true,
                 Margin = new Padding(0, 0, 0, 12),
                 Padding = new Padding(16, 12, 16, 14),
-                BackColor = Color.FromArgb(24, 24, 27),
+                BackColor = Color.White,
                 Dock = DockStyle.Top
             };
             card.Paint += DrawCardBorder;
@@ -450,7 +450,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "Tên đăng nhập (Username):",
                 Font = new Font("Segoe UI", 8F),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Location = new Point(0, 2),
                 AutoSize = true
             };
@@ -458,18 +458,18 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Location = new Point(0, 22),
                 Size = new Size(240, 32),
-                BackColor = Color.FromArgb(20, 20, 23)
+                BackColor = Color.White
             };
             pnlUserBox.Paint += (s, e) =>
             {
-                using var p = new Pen(Color.FromArgb(45, 45, 50));
+                using var p = new Pen(Color.FromArgb(226, 232, 240));
                 e.Graphics.DrawRectangle(p, 0, 0, pnlUserBox.Width - 1, pnlUserBox.Height - 1);
             };
             var lblUsernameVal = new Label
             {
                 Text = _staff.GetEffectiveUsername(),
                 Font = new Font("Consolas", 10F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(244, 244, 245),
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Padding = new Padding(8, 0, 0, 0)
@@ -484,7 +484,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "Quyền hạn hệ thống:",
                 Font = new Font("Segoe UI", 8F),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Location = new Point(0, 2),
                 AutoSize = true
             };
@@ -492,11 +492,11 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Location = new Point(0, 22),
                 Size = new Size(240, 32),
-                BackColor = Color.FromArgb(20, 20, 23)
+                BackColor = Color.White
             };
             pnlRoleBox.Paint += (s, e) =>
             {
-                using var p = new Pen(Color.FromArgb(45, 45, 50));
+                using var p = new Pen(Color.FromArgb(226, 232, 240));
                 e.Graphics.DrawRectangle(p, 0, 0, pnlRoleBox.Width - 1, pnlRoleBox.Height - 1);
             };
             var lblRoleVal = new Label
@@ -518,7 +518,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "Mật khẩu (Password):",
                 Font = new Font("Segoe UI", 8F),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Location = new Point(0, 2),
                 AutoSize = true
             };
@@ -527,11 +527,11 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Location = new Point(0, 22),
                 Size = new Size(240, 32),
-                BackColor = Color.FromArgb(20, 20, 23)
+                BackColor = Color.White
             };
             pnlPassBox.Paint += (s, e) =>
             {
-                using var p = new Pen(Color.FromArgb(45, 45, 50));
+                using var p = new Pen(Color.FromArgb(226, 232, 240));
                 e.Graphics.DrawRectangle(p, 0, 0, pnlPassBox.Width - 1, pnlPassBox.Height - 1);
             };
 
@@ -541,8 +541,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 UseSystemPasswordChar = true,
                 ReadOnly = true,
                 BorderStyle = BorderStyle.None,
-                BackColor = Color.FromArgb(20, 20, 23),
-                ForeColor = Color.FromArgb(244, 244, 245),
+                BackColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Consolas", 10F, FontStyle.Bold),
                 Location = new Point(8, 7),
                 Width = 145
@@ -561,7 +561,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 UseVisualStyleBackColor = false
             };
             _btnTogglePassword.FlatAppearance.BorderSize = 0;
-            _btnTogglePassword.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
+            _btnTogglePassword.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
             _btnTogglePassword.Click += (s, e) =>
             {
                 _txtPassword.UseSystemPasswordChar = !_txtPassword.UseSystemPasswordChar;
@@ -572,7 +572,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "📋",
                 Font = new Font("Segoe UI", 8.5F),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 BackColor = Color.Transparent,
                 FlatStyle = FlatStyle.Flat,
                 Dock = DockStyle.Right,
@@ -581,7 +581,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 UseVisualStyleBackColor = false
             };
             _btnCopyPassword.FlatAppearance.BorderSize = 0;
-            _btnCopyPassword.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
+            _btnCopyPassword.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
             _btnCopyPassword.Click += (s, e) =>
             {
                 Clipboard.SetText(_staff.GetEffectivePassword());
@@ -601,7 +601,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "Trạng thái đăng nhập:",
                 Font = new Font("Segoe UI", 8F),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Location = new Point(0, 2),
                 AutoSize = true
             };
@@ -609,18 +609,18 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Location = new Point(0, 22),
                 Size = new Size(240, 32),
-                BackColor = Color.FromArgb(20, 20, 23)
+                BackColor = Color.White
             };
             pnlStatBox.Paint += (s, e) =>
             {
-                using var p = new Pen(Color.FromArgb(45, 45, 50));
+                using var p = new Pen(Color.FromArgb(226, 232, 240));
                 e.Graphics.DrawRectangle(p, 0, 0, pnlStatBox.Width - 1, pnlStatBox.Height - 1);
             };
             var lblStatVal = new Label
             {
                 Text = "● Hoạt động bình thường",
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(34, 197, 94),
+                ForeColor = Color.FromArgb(22, 163, 74),
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Padding = new Padding(8, 0, 0, 0)
@@ -649,7 +649,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 AutoSize = true,
                 Margin = new Padding(0, 0, 0, 6),
                 Padding = new Padding(16, 12, 16, 16),
-                BackColor = Color.FromArgb(24, 24, 27),
+                BackColor = Color.White,
                 Dock = DockStyle.Top
             };
             card.Paint += DrawCardBorder;
@@ -681,11 +681,11 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Dock = DockStyle.Fill,
                 Height = 84,
-                BackColor = Color.FromArgb(20, 20, 23)
+                BackColor = Color.White
             };
             pnlBigCount.Paint += (s, e) =>
             {
-                using var p = new Pen(Color.FromArgb(45, 45, 50));
+                using var p = new Pen(Color.FromArgb(226, 232, 240));
                 e.Graphics.DrawRectangle(p, 0, 0, pnlBigCount.Width - 1, pnlBigCount.Height - 1);
             };
 
@@ -702,7 +702,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "ngày công đạt chuẩn",
                 Font = new Font("Segoe UI", 8F),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Location = new Point(0, 48),
                 Size = new Size(168, 20),
                 TextAlign = ContentAlignment.MiddleCenter
@@ -723,7 +723,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = $"Tỷ lệ chuyên cần: {rate:0.0}% ({_staff.AttendanceDays}/{_staff.StandardDays} ngày)",
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(244, 244, 245),
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Location = new Point(12, 2),
                 AutoSize = true
             };
@@ -733,7 +733,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Location = new Point(14, 26),
                 Size = new Size(310, 12),
-                BackColor = Color.FromArgb(39, 39, 42)
+                BackColor = Color.FromArgb(241, 245, 249)
             };
             pnlBar.Paint += (s, e) =>
             {
@@ -752,7 +752,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = $"• Nghỉ phép: {_staff.LeaveDays} ngày   • Tăng ca (OT): {_staff.OvertimeHours:0.0} giờ   • Đạt chuyên cần: Tốt",
                 Font = new Font("Segoe UI", 8F),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Location = new Point(12, 48),
                 AutoSize = true
             };
@@ -782,7 +782,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = label,
                 Font = new Font("Segoe UI", 8F),
-                ForeColor = Color.FromArgb(161, 161, 170),
+                ForeColor = Color.FromArgb(100, 116, 139),
                 Location = new Point(0, 2),
                 AutoSize = true
             };
@@ -804,7 +804,7 @@ namespace QuanLyGym.UI.Forms.Admin
         private void DrawCardBorder(object? sender, PaintEventArgs e)
         {
             var c = (Control)sender!;
-            using var pen = new Pen(Color.FromArgb(45, 45, 50));
+            using var pen = new Pen(Color.FromArgb(226, 232, 240));
             e.Graphics.DrawRectangle(pen, 0, 0, c.Width - 1, c.Height - 1);
         }
 

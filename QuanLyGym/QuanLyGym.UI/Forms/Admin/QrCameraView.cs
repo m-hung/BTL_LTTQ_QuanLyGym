@@ -7,10 +7,10 @@ namespace QuanLyGym.UI.Forms.Admin
     {
         private const string ScannerUrl = "https://gym-qr.example/scanner.html";
         private static Task<CoreWebView2Environment>? _environment;
-        private readonly WebView2 _camera = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(24, 24, 27), Visible = false };
+        private readonly WebView2 _camera = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White, Visible = false };
         private readonly Label _status = new()
         {
-            Dock = DockStyle.Fill, BackColor = Color.FromArgb(24, 24, 27), ForeColor = Color.FromArgb(161, 161, 170),
+            Dock = DockStyle.Fill, BackColor = Color.FromArgb(248, 250, 252), ForeColor = Color.FromArgb(100, 116, 139),
             TextAlign = ContentAlignment.MiddleCenter, Text = "Đang tải khung camera…"
         };
 

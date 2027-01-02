@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
@@ -18,18 +18,18 @@ namespace QuanLyGym.UI.Forms.Admin
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int HTCAPTION = 0x2;
 
-        private static readonly Color BgColor = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color Border = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color BgColor = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color Border = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
-        private static readonly Color Cyan = Color.FromArgb(6, 182, 212);
-        private static readonly Color Gold = Color.FromArgb(234, 179, 8);
-        private static readonly Color Purple = Color.FromArgb(168, 85, 247);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        private static readonly Color Cyan = Color.FromArgb(2, 132, 199);
+        private static readonly Color Gold = Color.FromArgb(217, 119, 6);
+        private static readonly Color Purple = Color.FromArgb(124, 58, 237);
         private static readonly CultureInfo ViCulture = new CultureInfo("vi-VN");
 
         private readonly ucAdminMember.MemberItem _member;
@@ -120,7 +120,7 @@ namespace QuanLyGym.UI.Forms.Admin
             btnClose.FlatAppearance.BorderSize = 0;
             btnClose.MouseEnter += (s, e) =>
             {
-                btnClose.BackColor = Color.FromArgb(239, 68, 68);
+                btnClose.BackColor = Color.FromArgb(220, 38, 38);
                 btnClose.ForeColor = Color.White;
             };
             btnClose.MouseLeave += (s, e) =>
@@ -215,7 +215,7 @@ namespace QuanLyGym.UI.Forms.Admin
             btnCloseBottom.MouseEnter += (s, e) =>
             {
                 btnCloseBottom.ForeColor = TextColor;
-                btnCloseBottom.BackColor = Color.FromArgb(40, 40, 45);
+                btnCloseBottom.BackColor = Color.FromArgb(241, 245, 249);
             };
             btnCloseBottom.MouseLeave += (s, e) =>
             {
@@ -228,14 +228,14 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = _member._isSuspended ? "🔓 Mở khóa thẻ" : "🔒 Khóa / Bảo lưu thẻ",
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                ForeColor = _member._isSuspended ? Green : Color.FromArgb(239, 68, 68),
-                BackColor = Color.FromArgb(40, 20, 20),
+                ForeColor = _member._isSuspended ? Green : Color.FromArgb(220, 38, 38),
+                BackColor = Color.FromArgb(254, 242, 242),
                 Size = new Size(160, 38),
                 Dock = DockStyle.Left,
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand
             };
-            btnSuspend.FlatAppearance.BorderColor = _member._isSuspended ? Green : Color.FromArgb(239, 68, 68);
+            btnSuspend.FlatAppearance.BorderColor = _member._isSuspended ? Green : Color.FromArgb(220, 38, 38);
             btnSuspend.Click += (s, e) =>
             {
                 string action = _member._isSuspended ? "mở khóa thẻ" : "tạm khóa / bảo lưu thẻ";
@@ -359,7 +359,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 AutoSize = true
             };
 
-            Color statusColor = _member._isSuspended ? Color.FromArgb(161, 161, 170) : (_member.DaysRemaining > 15 ? Green : (_member.DaysRemaining > 0 ? Orange : Color.FromArgb(239, 68, 68)));
+            Color statusColor = _member._isSuspended ? Color.FromArgb(100, 116, 139) : (_member.DaysRemaining > 15 ? Green : (_member.DaysRemaining > 0 ? Orange : Color.FromArgb(220, 38, 38)));
             string statusText = _member._isSuspended ? "⚪ BẢO LƯU / TẠM KHÓA" : (_member.DaysRemaining > 15 ? "🟢 ĐANG HOẠT ĐỘNG" : (_member.DaysRemaining > 0 ? "⏳ SẮP HẾT HẠN" : "🔴 ĐÃ HẾT HẠN"));
 
             var lblStatusBadge = new Label
@@ -437,7 +437,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = remainStr,
                 Font = new Font("Segoe UI", 12F, FontStyle.Bold),
-                ForeColor = remainDays > 15 ? Green : (remainDays > 0 ? Orange : Color.FromArgb(239, 68, 68)),
+                ForeColor = remainDays > 15 ? Green : (remainDays > 0 ? Orange : Color.FromArgb(220, 38, 38)),
                 Location = new Point(cardWidth - 214, 10),
                 Size = new Size(200, 24),
                 TextAlign = ContentAlignment.MiddleRight
@@ -452,13 +452,13 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Location = new Point(14, 40),
                 Size = new Size(barW, 10),
-                BackColor = Color.FromArgb(39, 39, 42)
+                BackColor = Color.FromArgb(241, 245, 249)
             };
             var pnlProgressFill = new Panel
             {
                 Dock = DockStyle.Left,
                 Width = (int)(barW * (percent / 100f)),
-                BackColor = remainDays > 15 ? Blue : (remainDays > 0 ? Orange : Color.FromArgb(239, 68, 68))
+                BackColor = remainDays > 15 ? Blue : (remainDays > 0 ? Orange : Color.FromArgb(220, 38, 38))
             };
             pnlProgressBg.Controls.Add(pnlProgressFill);
             pnl.Controls.Add(pnlProgressBg);
@@ -682,11 +682,11 @@ namespace QuanLyGym.UI.Forms.Admin
         {
             switch (tier)
             {
-                case "Silver": return Color.FromArgb(6, 182, 212);
-                case "Gold": return Color.FromArgb(234, 179, 8);
-                case "Platinum": return Color.FromArgb(168, 85, 247);
+                case "Silver": return Color.FromArgb(2, 132, 199);
+                case "Gold": return Color.FromArgb(217, 119, 6);
+                case "Platinum": return Color.FromArgb(124, 58, 237);
                 case "VIP Diamond": return Color.FromArgb(249, 115, 22);
-                default: return Color.FromArgb(59, 130, 246); // Classic
+                default: return Color.FromArgb(37, 99, 235); // Classic
             }
         }
 

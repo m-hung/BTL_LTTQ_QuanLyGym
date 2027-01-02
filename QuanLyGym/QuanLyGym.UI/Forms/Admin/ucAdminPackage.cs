@@ -15,20 +15,20 @@ namespace QuanLyGym.UI.Forms.Admin
         // =====================================================================
         // MÀU SẮC CHỦ ĐẠO (DARK GYM THEME)
         // =====================================================================
-        private static readonly Color PageBg = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color BorderColor = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color PageBg = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color BorderColor = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
 
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
-        private static readonly Color Cyan = Color.FromArgb(6, 182, 212);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Yellow = Color.FromArgb(234, 179, 8);
-        private static readonly Color Red = Color.FromArgb(239, 68, 68);
-        private static readonly Color Purple = Color.FromArgb(168, 85, 247);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        private static readonly Color Cyan = Color.FromArgb(2, 132, 199);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Yellow = Color.FromArgb(217, 119, 6);
+        private static readonly Color Red = Color.FromArgb(220, 38, 38);
+        private static readonly Color Purple = Color.FromArgb(124, 58, 237);
 
         // =====================================================================
         // DATA REPOSITORY
@@ -151,7 +151,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "📦 QUẢN LÝ GÓI TẬP GYM",
                 Font = new Font("Segoe UI", 12F, FontStyle.Bold),
-                ForeColor = Color.White,
+                ForeColor = TextColor,
                 AutoSize = true,
                 Margin = new Padding(0, 8, 12, 0)
             };
@@ -188,7 +188,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Margin = new Padding(0, 1, 8, 0)
             };
             btnRefresh.FlatAppearance.BorderColor = BorderColor;
-            btnRefresh.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
+            btnRefresh.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
             btnRefresh.Click += (s, e) => ReloadFromDatabase();
             flpRight.Controls.Add(btnRefresh);
 
@@ -204,7 +204,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Margin = new Padding(0, 1, 0, 0)
             };
             btnAdd.FlatAppearance.BorderSize = 0;
-            btnAdd.FlatAppearance.MouseOverBackColor = Color.FromArgb(37, 99, 235);
+            btnAdd.FlatAppearance.MouseOverBackColor = Color.FromArgb(29, 78, 216);
             btnAdd.Click += (s, e) => OpenEditModal(null);
             flpRight.Controls.Add(btnAdd);
 
@@ -286,7 +286,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = sub,
                 Font = new Font("Segoe UI", 7F),
-                ForeColor = Color.FromArgb(113, 113, 122),
+                ForeColor = Color.FromArgb(148, 163, 184),
                 Dock = DockStyle.Top,
                 Height = 16
             };
@@ -380,7 +380,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = pkg.DisplayTitle,
                 Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-                ForeColor = Color.White,
+                ForeColor = TextColor,
                 Dock = DockStyle.Left,
                 AutoSize = true,
                 TextAlign = ContentAlignment.MiddleLeft
@@ -390,8 +390,8 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = pkg.IsPTPackage ? "👤 Kèm PT" : "🏃 Tự tập",
                 Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
-                ForeColor = pkg.IsPTPackage ? Color.FromArgb(248, 113, 113) : Color.FromArgb(147, 197, 253),
-                BackColor = pkg.IsPTPackage ? Color.FromArgb(127, 29, 29) : Color.FromArgb(30, 41, 59),
+                ForeColor = pkg.IsPTPackage ? Color.FromArgb(185, 28, 28) : Color.FromArgb(29, 78, 216),
+                BackColor = pkg.IsPTPackage ? Color.FromArgb(254, 226, 226) : Color.FromArgb(239, 246, 255),
                 Dock = DockStyle.Right,
                 AutoSize = true,
                 Padding = new Padding(6, 3, 6, 3),
@@ -449,7 +449,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = $"Lượt đăng ký: {pkg.SubscriberCount} lượt",
                 Font = new Font("Segoe UI", 8F),
-                ForeColor = Color.FromArgb(212, 212, 216),
+                ForeColor = Color.FromArgb(71, 85, 105),
                 Dock = DockStyle.Top,
                 Height = 16
             };
@@ -586,7 +586,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = text,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 ForeColor = active ? Orange : MutedColor,
-                BackColor = active ? Color.FromArgb(39, 39, 42) : Color.Transparent,
+                BackColor = active ? Color.FromArgb(255, 247, 237) : Color.White,
                 FlatStyle = FlatStyle.Flat,
                 Height = 34,
                 AutoSize = true,
@@ -605,15 +605,15 @@ namespace QuanLyGym.UI.Forms.Admin
             _serviceFilter = targetService;
 
             _btnTabAll.ForeColor = _serviceFilter == "Tất cả" ? Orange : MutedColor;
-            _btnTabAll.BackColor = _serviceFilter == "Tất cả" ? Color.FromArgb(39, 39, 42) : Color.Transparent;
+            _btnTabAll.BackColor = _serviceFilter == "Tất cả" ? Color.FromArgb(255, 247, 237) : Color.White;
             _btnTabAll.FlatAppearance.BorderColor = _serviceFilter == "Tất cả" ? Orange : BorderColor;
 
             _btnTabSelf.ForeColor = _serviceFilter == "Tự tập" ? Cyan : MutedColor;
-            _btnTabSelf.BackColor = _serviceFilter == "Tự tập" ? Color.FromArgb(39, 39, 42) : Color.Transparent;
+            _btnTabSelf.BackColor = _serviceFilter == "Tự tập" ? Color.FromArgb(224, 242, 254) : Color.White;
             _btnTabSelf.FlatAppearance.BorderColor = _serviceFilter == "Tự tập" ? Cyan : BorderColor;
 
             _btnTabPT.ForeColor = _serviceFilter == "Kèm PT" ? Red : MutedColor;
-            _btnTabPT.BackColor = _serviceFilter == "Kèm PT" ? Color.FromArgb(39, 39, 42) : Color.Transparent;
+            _btnTabPT.BackColor = _serviceFilter == "Kèm PT" ? Color.FromArgb(254, 226, 226) : Color.White;
             _btnTabPT.FlatAppearance.BorderColor = _serviceFilter == "Kèm PT" ? Red : BorderColor;
 
             ApplyFilterAndRenderGrid();
@@ -649,7 +649,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "📋 Bảng Tổng Hợp Chi Tiết Gói Tập",
                 Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-                ForeColor = Color.White,
+                ForeColor = TextColor,
                 Dock = DockStyle.Left,
                 AutoSize = true,
                 TextAlign = ContentAlignment.MiddleLeft
@@ -678,7 +678,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackgroundColor = CardBg,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(35, 35, 40),
+                GridColor = BorderColor,
                 EnableHeadersVisualStyles = false,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -693,8 +693,10 @@ namespace QuanLyGym.UI.Forms.Admin
             };
 
             // Header Style
-            _grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(20, 20, 24);
+            _grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
             _grid.ColumnHeadersDefaultCellStyle.ForeColor = MutedColor;
+            _grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(248, 250, 252);
+            _grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = MutedColor;
             _grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             _grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
             _grid.ColumnHeadersHeight = 38;
@@ -704,7 +706,7 @@ namespace QuanLyGym.UI.Forms.Admin
             _grid.DefaultCellStyle.BackColor = CardBg;
             _grid.DefaultCellStyle.ForeColor = TextColor;
             _grid.DefaultCellStyle.Font = new Font("Segoe UI", 9F);
-            _grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(39, 39, 45);
+            _grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(239, 246, 255);
             _grid.DefaultCellStyle.SelectionForeColor = TextColor;
             _grid.DefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
 
@@ -724,7 +726,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 HeaderText = "TÊN GÓI",
                 FillWeight = 160,
                 MinimumWidth = 190,
-                DefaultCellStyle = { ForeColor = Color.White, Font = new Font("Segoe UI", 9F, FontStyle.Bold) }
+                DefaultCellStyle = { ForeColor = TextColor, Font = new Font("Segoe UI", 9F, FontStyle.Bold) }
             });
 
             _grid.Columns.Add(new DataGridViewTextBoxColumn
@@ -776,7 +778,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 UseColumnTextForButtonValue = true,
                 FlatStyle = FlatStyle.Flat
             };
-            colEdit.DefaultCellStyle.BackColor = Color.FromArgb(39, 39, 42);
+            colEdit.DefaultCellStyle.BackColor = Color.FromArgb(239, 246, 255);
             colEdit.DefaultCellStyle.ForeColor = Blue;
             colEdit.DefaultCellStyle.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
             _grid.Columns.Add(colEdit);
@@ -791,7 +793,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 UseColumnTextForButtonValue = true,
                 FlatStyle = FlatStyle.Flat
             };
-            colDel.DefaultCellStyle.BackColor = Color.FromArgb(39, 39, 42);
+            colDel.DefaultCellStyle.BackColor = Color.FromArgb(254, 226, 226);
             colDel.DefaultCellStyle.ForeColor = Red;
             colDel.DefaultCellStyle.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
             _grid.Columns.Add(colDel);
@@ -815,9 +817,9 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 e.PaintBackground(e.ClipBounds, true);
 
-                Color badgeBg = item.IsPTPackage ? Color.FromArgb(127, 29, 29) : Color.FromArgb(30, 41, 59);
-                Color badgeBorder = item.IsPTPackage ? Color.FromArgb(239, 68, 68) : Color.FromArgb(71, 85, 105);
-                Color badgeText = item.IsPTPackage ? Color.FromArgb(248, 113, 113) : Color.FromArgb(148, 163, 184);
+                Color badgeBg = item.IsPTPackage ? Color.FromArgb(254, 226, 226) : Color.FromArgb(241, 245, 249);
+                Color badgeBorder = item.IsPTPackage ? Color.FromArgb(252, 165, 165) : Color.FromArgb(203, 213, 225);
+                Color badgeText = item.IsPTPackage ? Color.FromArgb(185, 28, 28) : Color.FromArgb(71, 85, 105);
                 string text = item.IsPTPackage ? "✔ Có HLV riêng" : "Không có PT";
 
                 int w = Math.Min(110, e.CellBounds.Width - 12);
@@ -843,9 +845,9 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 e.PaintBackground(e.ClipBounds, true);
 
-                Color badgeBg = Color.FromArgb(30, 58, 138); // Dark blue
-                Color badgeBorder = Color.FromArgb(59, 130, 246);
-                Color badgeText = Color.FromArgb(191, 219, 254);
+                Color badgeBg = Color.FromArgb(239, 246, 255);
+                Color badgeBorder = Color.FromArgb(147, 197, 253);
+                Color badgeText = Color.FromArgb(29, 78, 216);
                 string text = $"{pkg.SubscriberCount} hội viên";
 
                 int w = Math.Min(95, e.CellBounds.Width - 12);

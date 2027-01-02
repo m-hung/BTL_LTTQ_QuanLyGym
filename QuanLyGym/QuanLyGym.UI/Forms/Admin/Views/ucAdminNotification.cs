@@ -9,17 +9,17 @@ namespace QuanLyGym.UI.Forms.Admin.Views
 {
     public class ucAdminNotification : UserControl
     {
-        private readonly Color _bgDark = Color.FromArgb(9, 9, 11);         // Zinc 950
-        private readonly Color _cardDark = Color.FromArgb(24, 24, 27);     // Zinc 900
-        private readonly Color _inputDark = Color.FromArgb(39, 39, 42);    // Zinc 800
-        private readonly Color _headerDark = Color.FromArgb(39, 39, 42);   // Zinc 800
-        private readonly Color _borderDark = Color.FromArgb(39, 39, 42);   // Zinc 800
-        private readonly Color _inputBorder = Color.FromArgb(63, 63, 70);  // Zinc 700
-        private readonly Color _orange = Color.FromArgb(249, 115, 22);     // Orange 500
-        private readonly Color _danger = Color.FromArgb(239, 68, 68);       // #EF4444
-        private readonly Color _textMain = Color.White;
-        private readonly Color _textLabel = Color.FromArgb(224, 224, 224);  // #E0E0E0
-        private readonly Color _textSub = Color.FromArgb(161, 161, 170);
+        private readonly Color _bgDark = Color.FromArgb(244, 246, 250);    // Light canvas
+        private readonly Color _cardDark = Color.White;                      // White card
+        private readonly Color _inputDark = Color.White;                     // White input
+        private readonly Color _headerDark = Color.FromArgb(248, 250, 252);  // Slate 50
+        private readonly Color _borderDark = Color.FromArgb(226, 232, 240);  // Slate 200
+        private readonly Color _inputBorder = Color.FromArgb(203, 213, 225); // Slate 300
+        private readonly Color _orange = Color.FromArgb(249, 115, 22);       // Orange 500
+        private readonly Color _danger = Color.FromArgb(220, 38, 38);        // Red 600
+        private readonly Color _textMain = Color.FromArgb(15, 23, 42);       // Slate 900
+        private readonly Color _textLabel = Color.FromArgb(51, 65, 85);      // Slate 700
+        private readonly Color _textSub = Color.FromArgb(100, 116, 139);     // Slate 500
 
         private TextBox _txtTitle = null!;
         private TextBox _txtContent = null!;
@@ -389,8 +389,8 @@ namespace QuanLyGym.UI.Forms.Admin.Views
 
             _dgvHistory.DefaultCellStyle.BackColor = _cardDark;
             _dgvHistory.DefaultCellStyle.ForeColor = _textLabel;
-            _dgvHistory.DefaultCellStyle.SelectionBackColor = Color.FromArgb(48, 48, 54);
-            _dgvHistory.DefaultCellStyle.SelectionForeColor = Color.White;
+            _dgvHistory.DefaultCellStyle.SelectionBackColor = Color.FromArgb(239, 246, 255);
+            _dgvHistory.DefaultCellStyle.SelectionForeColor = Color.FromArgb(15, 23, 42);
             _dgvHistory.DefaultCellStyle.Padding = new Padding(12, 6, 12, 6);
             _dgvHistory.CellClick += DgvHistory_CellClick;
 
@@ -463,11 +463,11 @@ namespace QuanLyGym.UI.Forms.Admin.Views
                 if (e.Index < 0) return;
                 bool selected = cbo.Enabled && (e.State & DrawItemState.Selected) == DrawItemState.Selected;
                 Color bg = !cbo.Enabled
-                    ? Color.FromArgb(24, 24, 27)
+                    ? Color.FromArgb(241, 245, 249)
                     : (selected ? _orange : _inputDark);
                 Color fg = !cbo.Enabled
-                    ? Color.FromArgb(113, 113, 122)
-                    : Color.White;
+                    ? Color.FromArgb(148, 163, 184)
+                    : (selected ? Color.White : _textMain);
                 using var bgBrush = new SolidBrush(bg);
                 e.Graphics.FillRectangle(bgBrush, e.Bounds);
 
@@ -505,7 +505,7 @@ namespace QuanLyGym.UI.Forms.Admin.Views
 
             _cboTargetRole.Enabled = !hasPersonalTarget;
             _cboBranch.Enabled = !hasPersonalTarget;
-            Color stateBg = hasPersonalTarget ? Color.FromArgb(24, 24, 27) : _inputDark;
+            Color stateBg = hasPersonalTarget ? Color.FromArgb(241, 245, 249) : _inputDark;
             _cboTargetRole.BackColor = stateBg;
             _cboBranch.BackColor = stateBg;
             _cboTargetRole.Invalidate();

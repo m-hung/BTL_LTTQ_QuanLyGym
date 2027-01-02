@@ -6,15 +6,15 @@ namespace QuanLyGym.UI.Forms.Admin
 {
     internal sealed class ucAdminQrCheckIn : UserControl
     {
-        private static readonly Color Surface = Color.FromArgb(24, 24, 27);
-        private static readonly Color Input = Color.FromArgb(20, 20, 23);
-        private static readonly Color Border = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color Muted = Color.FromArgb(161, 161, 170);
+        private static readonly Color Surface = Color.White;
+        private static readonly Color Input = Color.FromArgb(248, 250, 252);
+        private static readonly Color Border = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color Muted = Color.FromArgb(100, 116, 139);
         private static readonly Color Accent = Color.FromArgb(249, 115, 22);
-        private static readonly Color Success = Color.FromArgb(74, 222, 128);
-        private static readonly Color Warning = Color.FromArgb(251, 191, 36);
-        private static readonly Color Error = Color.FromArgb(248, 113, 113);
+        private static readonly Color Success = Color.FromArgb(22, 163, 74);
+        private static readonly Color Warning = Color.FromArgb(217, 119, 6);
+        private static readonly Color Error = Color.FromArgb(220, 38, 38);
 
 
         private readonly QrCheckInService _service = new();
@@ -50,7 +50,7 @@ namespace QuanLyGym.UI.Forms.Admin
 
         public ucAdminQrCheckIn()
         {
-            BackColor = Color.FromArgb(10, 10, 12);
+            BackColor = Color.FromArgb(244, 246, 250);
             ForeColor = TextColor;
             _branch.FlatStyle = FlatStyle.Flat;
             _branch.BackColor = Input;
@@ -341,16 +341,16 @@ namespace QuanLyGym.UI.Forms.Admin
             _history.BackgroundColor = Surface;
             _history.GridColor = Border;
             var headers = _history.ColumnHeadersDefaultCellStyle;
-            headers.BackColor = Color.FromArgb(28, 28, 32);
+            headers.BackColor = Color.FromArgb(248, 250, 252);
             headers.ForeColor = Muted;
             headers.SelectionBackColor = headers.BackColor;
             headers.SelectionForeColor = headers.ForeColor;
             var cells = _history.DefaultCellStyle;
-            cells.BackColor = Input;
+            cells.BackColor = Surface;
             cells.ForeColor = TextColor;
-            cells.SelectionBackColor = Color.FromArgb(63, 41, 29);
+            cells.SelectionBackColor = Color.FromArgb(255, 247, 237);
             cells.SelectionForeColor = TextColor;
-            _history.AlternatingRowsDefaultCellStyle.BackColor = Surface;
+            _history.AlternatingRowsDefaultCellStyle.BackColor = Input;
             _history.Columns.Add(UITheme.CreateFillColumn("Member", "Hội viên", 24, 70));
             _history.Columns.Add(UITheme.CreateFillColumn("Code", "Mã thẻ", 20, 72));
             _history.Columns.Add(UITheme.CreateFillColumn("Package", "Gói tập", 14, 48));
@@ -557,10 +557,10 @@ namespace QuanLyGym.UI.Forms.Admin
             button.UseVisualStyleBackColor = false;
             button.Font = UITheme.FontBold;
             button.Cursor = Cursors.Hand;
-            button.BackColor = primary ? Accent : Color.FromArgb(39, 39, 42);
-            button.ForeColor = primary ? Input : TextColor;
-            button.FlatAppearance.BorderColor = primary ? Accent : Color.FromArgb(63, 63, 70);
-            button.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(251, 146, 60) : Border;
+            button.BackColor = primary ? Accent : Color.White;
+            button.ForeColor = primary ? Color.White : Color.FromArgb(51, 65, 85);
+            button.FlatAppearance.BorderColor = primary ? Accent : Color.FromArgb(203, 213, 225);
+            button.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(234, 88, 12) : Color.FromArgb(241, 245, 249);
         }
 
 

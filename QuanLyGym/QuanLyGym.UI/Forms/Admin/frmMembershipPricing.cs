@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -17,18 +17,18 @@ namespace QuanLyGym.UI.Forms.Admin
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int HTCAPTION = 0x2;
 
-        private static readonly Color BgColor = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color Border = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color BgColor = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color Border = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
-        private static readonly Color Cyan = Color.FromArgb(6, 182, 212);
-        private static readonly Color Gold = Color.FromArgb(234, 179, 8);
-        private static readonly Color Purple = Color.FromArgb(168, 85, 247);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        private static readonly Color Cyan = Color.FromArgb(2, 132, 199);
+        private static readonly Color Gold = Color.FromArgb(217, 119, 6);
+        private static readonly Color Purple = Color.FromArgb(124, 58, 237);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
         private static readonly CultureInfo ViCulture = new CultureInfo("vi-VN");
 
         public class PricingTier
@@ -411,7 +411,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 {
                     Text = f,
                     Font = new Font("Segoe UI", 8F),
-                    ForeColor = isNegative ? Color.FromArgb(113, 113, 122) : (f.StartsWith("✓ KHÔNG") ? tier.AccentColor : TextColor),
+                    ForeColor = isNegative ? Color.FromArgb(148, 163, 184) : (f.StartsWith("✓ KHÔNG") ? tier.AccentColor : TextColor),
                     Width = 190,
                     AutoSize = true,
                     Margin = new Padding(0, 0, 0, 8)

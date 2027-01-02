@@ -100,7 +100,7 @@
             // 
             // pnlHeader
             // 
-            pnlHeader.BackColor = Color.FromArgb(10, 10, 12);
+            pnlHeader.BackColor = Color.White;
             pnlHeader.Controls.Add(lblLogo);
             pnlHeader.Controls.Add(lblBrand);
             pnlHeader.Controls.Add(lblBrandSub);
@@ -141,7 +141,7 @@
             // 
             lblBrandSub.AutoSize = true;
             lblBrandSub.Font = new Font("Segoe UI", 7F);
-            lblBrandSub.ForeColor = Color.FromArgb(113, 113, 122);
+            lblBrandSub.ForeColor = Color.FromArgb(100, 116, 139);
             lblBrandSub.Location = new Point(83, 46);
             lblBrandSub.Margin = new Padding(4, 0, 4, 0);
             lblBrandSub.Name = "lblBrandSub";
@@ -172,7 +172,7 @@
             // 
             lblDateTime.AutoSize = true;
             lblDateTime.Font = new Font("Consolas", 9.5F);
-            lblDateTime.ForeColor = Color.FromArgb(161, 161, 170);
+            lblDateTime.ForeColor = Color.FromArgb(100, 116, 139);
             lblDateTime.Location = new Point(0, 29);
             lblDateTime.Margin = new Padding(0, 29, 19, 0);
             lblDateTime.Name = "lblDateTime";
@@ -186,10 +186,10 @@
             btnNotification.BackColor = Color.Transparent;
             btnNotification.Cursor = Cursors.Hand;
             btnNotification.FlatAppearance.BorderSize = 0;
-            btnNotification.FlatAppearance.MouseOverBackColor = Color.FromArgb(24, 24, 27);
+            btnNotification.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
             btnNotification.FlatStyle = FlatStyle.Flat;
             btnNotification.Font = new Font("Segoe UI Emoji", 11F);
-            btnNotification.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNotification.ForeColor = Color.FromArgb(71, 85, 105);
             btnNotification.Location = new Point(190, 17);
             btnNotification.Margin = new Padding(0, 17, 19, 0);
             btnNotification.Name = "btnNotification";
@@ -200,10 +200,10 @@
             // 
             // lblAvatar
             // 
-            lblAvatar.BackColor = Color.FromArgb(124, 45, 18);
+            lblAvatar.BackColor = Color.FromArgb(255, 237, 213);
             lblAvatar.Cursor = Cursors.Hand;
             lblAvatar.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            lblAvatar.ForeColor = Color.FromArgb(249, 115, 22);
+            lblAvatar.ForeColor = Color.FromArgb(234, 88, 12);
             lblAvatar.Location = new Point(254, 15);
             lblAvatar.Margin = new Padding(0, 15, 11, 0);
             lblAvatar.Name = "lblAvatar";
@@ -229,7 +229,7 @@
             // 
             lblUserName.AutoSize = true;
             lblUserName.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblUserName.ForeColor = Color.FromArgb(244, 244, 245);
+            lblUserName.ForeColor = Color.FromArgb(15, 23, 42);
             lblUserName.Location = new Point(0, 2);
             lblUserName.Margin = new Padding(4, 0, 4, 0);
             lblUserName.Name = "lblUserName";
@@ -251,13 +251,13 @@
             // 
             // btnLogout
             // 
-            btnLogout.BackColor = Color.FromArgb(24, 24, 27);
+            btnLogout.BackColor = Color.White;
             btnLogout.Cursor = Cursors.Hand;
-            btnLogout.FlatAppearance.BorderColor = Color.FromArgb(63, 63, 70);
-            btnLogout.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
+            btnLogout.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+            btnLogout.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
             btnLogout.FlatStyle = FlatStyle.Flat;
             btnLogout.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            btnLogout.ForeColor = Color.FromArgb(244, 244, 245);
+            btnLogout.ForeColor = Color.FromArgb(51, 65, 85);
             btnLogout.Location = new Point(465, 17);
             btnLogout.Margin = new Padding(0, 17, 0, 0);
             btnLogout.Name = "btnLogout";
@@ -270,7 +270,7 @@
             // flpNav (Taskbar dọc bên trái)
             // 
             flpNav.AutoScroll = true;
-            flpNav.BackColor = Color.FromArgb(10, 10, 12);
+            flpNav.BackColor = Color.White;
             flpNav.Controls.Add(btnNavOverview);
             flpNav.Controls.Add(btnNavBranch);
             flpNav.Controls.Add(btnNavRoom);
@@ -295,12 +295,12 @@
             // 
             // btnNavOverview
             // 
-            btnNavOverview.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavOverview.BackColor = Color.White;
             btnNavOverview.Cursor = Cursors.Hand;
             btnNavOverview.FlatAppearance.BorderSize = 0;
             btnNavOverview.FlatStyle = FlatStyle.Flat;
             btnNavOverview.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavOverview.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavOverview.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavOverview.Location = new Point(10, 14);
             btnNavOverview.Margin = new Padding(0, 0, 0, 5);
             btnNavOverview.Name = "btnNavOverview";
@@ -313,12 +313,12 @@
             // 
             // btnNavBranch
             // 
-            btnNavBranch.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavBranch.BackColor = Color.White;
             btnNavBranch.Cursor = Cursors.Hand;
             btnNavBranch.FlatAppearance.BorderSize = 0;
             btnNavBranch.FlatStyle = FlatStyle.Flat;
             btnNavBranch.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavBranch.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavBranch.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavBranch.Location = new Point(10, 61);
             btnNavBranch.Margin = new Padding(0, 0, 0, 5);
             btnNavBranch.Name = "btnNavBranch";
@@ -331,12 +331,12 @@
             // 
             // btnNavRoom
             // 
-            btnNavRoom.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavRoom.BackColor = Color.White;
             btnNavRoom.Cursor = Cursors.Hand;
             btnNavRoom.FlatAppearance.BorderSize = 0;
             btnNavRoom.FlatStyle = FlatStyle.Flat;
             btnNavRoom.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavRoom.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavRoom.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavRoom.Location = new Point(10, 108);
             btnNavRoom.Margin = new Padding(0, 0, 0, 5);
             btnNavRoom.Name = "btnNavRoom";
@@ -349,12 +349,12 @@
             // 
             // btnNavGroupClass
             // 
-            btnNavGroupClass.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavGroupClass.BackColor = Color.White;
             btnNavGroupClass.Cursor = Cursors.Hand;
             btnNavGroupClass.FlatAppearance.BorderSize = 0;
             btnNavGroupClass.FlatStyle = FlatStyle.Flat;
             btnNavGroupClass.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavGroupClass.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavGroupClass.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavGroupClass.Location = new Point(10, 155);
             btnNavGroupClass.Margin = new Padding(0, 0, 0, 5);
             btnNavGroupClass.Name = "btnNavGroupClass";
@@ -367,12 +367,12 @@
             // 
             // btnNavClassAttendance
             // 
-            btnNavClassAttendance.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavClassAttendance.BackColor = Color.White;
             btnNavClassAttendance.Cursor = Cursors.Hand;
             btnNavClassAttendance.FlatAppearance.BorderSize = 0;
             btnNavClassAttendance.FlatStyle = FlatStyle.Flat;
             btnNavClassAttendance.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavClassAttendance.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavClassAttendance.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavClassAttendance.Location = new Point(10, 202);
             btnNavClassAttendance.Margin = new Padding(0, 0, 0, 5);
             btnNavClassAttendance.Name = "btnNavClassAttendance";
@@ -385,12 +385,12 @@
             // 
             // btnNavStaff
             // 
-            btnNavStaff.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavStaff.BackColor = Color.White;
             btnNavStaff.Cursor = Cursors.Hand;
             btnNavStaff.FlatAppearance.BorderSize = 0;
             btnNavStaff.FlatStyle = FlatStyle.Flat;
             btnNavStaff.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavStaff.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavStaff.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavStaff.Location = new Point(10, 249);
             btnNavStaff.Margin = new Padding(0, 0, 0, 5);
             btnNavStaff.Name = "btnNavStaff";
@@ -403,12 +403,12 @@
             // 
             // btnNavMember
             // 
-            btnNavMember.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavMember.BackColor = Color.White;
             btnNavMember.Cursor = Cursors.Hand;
             btnNavMember.FlatAppearance.BorderSize = 0;
             btnNavMember.FlatStyle = FlatStyle.Flat;
             btnNavMember.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavMember.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavMember.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavMember.Location = new Point(10, 296);
             btnNavMember.Margin = new Padding(0, 0, 0, 5);
             btnNavMember.Name = "btnNavMember";
@@ -421,12 +421,12 @@
             // 
             // btnNavEquipment
             // 
-            btnNavEquipment.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavEquipment.BackColor = Color.White;
             btnNavEquipment.Cursor = Cursors.Hand;
             btnNavEquipment.FlatAppearance.BorderSize = 0;
             btnNavEquipment.FlatStyle = FlatStyle.Flat;
             btnNavEquipment.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavEquipment.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavEquipment.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavEquipment.Location = new Point(10, 343);
             btnNavEquipment.Margin = new Padding(0, 0, 0, 5);
             btnNavEquipment.Name = "btnNavEquipment";
@@ -439,12 +439,12 @@
             // 
             // btnNavMaintenance
             // 
-            btnNavMaintenance.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavMaintenance.BackColor = Color.White;
             btnNavMaintenance.Cursor = Cursors.Hand;
             btnNavMaintenance.FlatAppearance.BorderSize = 0;
             btnNavMaintenance.FlatStyle = FlatStyle.Flat;
             btnNavMaintenance.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavMaintenance.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavMaintenance.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavMaintenance.Location = new Point(10, 390);
             btnNavMaintenance.Margin = new Padding(0, 0, 0, 5);
             btnNavMaintenance.Name = "btnNavMaintenance";
@@ -457,12 +457,12 @@
             // 
             // btnNavPackage
             // 
-            btnNavPackage.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavPackage.BackColor = Color.White;
             btnNavPackage.Cursor = Cursors.Hand;
             btnNavPackage.FlatAppearance.BorderSize = 0;
             btnNavPackage.FlatStyle = FlatStyle.Flat;
             btnNavPackage.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavPackage.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavPackage.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavPackage.Location = new Point(10, 437);
             btnNavPackage.Margin = new Padding(0, 0, 0, 5);
             btnNavPackage.Name = "btnNavPackage";
@@ -475,12 +475,12 @@
             // 
             // btnNavPTSchedule
             // 
-            btnNavPTSchedule.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavPTSchedule.BackColor = Color.White;
             btnNavPTSchedule.Cursor = Cursors.Hand;
             btnNavPTSchedule.FlatAppearance.BorderSize = 0;
             btnNavPTSchedule.FlatStyle = FlatStyle.Flat;
             btnNavPTSchedule.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavPTSchedule.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavPTSchedule.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavPTSchedule.Location = new Point(10, 484);
             btnNavPTSchedule.Margin = new Padding(0, 0, 0, 5);
             btnNavPTSchedule.Name = "btnNavPTSchedule";
@@ -493,12 +493,12 @@
             // 
             // btnNavAccount
             // 
-            btnNavAccount.BackColor = Color.FromArgb(10, 10, 12);
+            btnNavAccount.BackColor = Color.White;
             btnNavAccount.Cursor = Cursors.Hand;
             btnNavAccount.FlatAppearance.BorderSize = 0;
             btnNavAccount.FlatStyle = FlatStyle.Flat;
             btnNavAccount.Font = new Font("Segoe UI Emoji", 9.2F, FontStyle.Bold);
-            btnNavAccount.ForeColor = Color.FromArgb(161, 161, 170);
+            btnNavAccount.ForeColor = Color.FromArgb(71, 85, 105);
             btnNavAccount.Location = new Point(10, 531);
             btnNavAccount.Margin = new Padding(0, 0, 0, 5);
             btnNavAccount.Name = "btnNavAccount";
@@ -511,7 +511,7 @@
             // 
             // pnlContent
             // 
-            pnlContent.BackColor = Color.FromArgb(15, 15, 17);
+            pnlContent.BackColor = Color.FromArgb(244, 246, 250);
             pnlContent.Controls.Add(tblMain);
             pnlContent.Dock = DockStyle.Fill;
             pnlContent.Location = new Point(0, 154);
@@ -577,7 +577,7 @@
             lblPageTitle.AutoSize = true;
             lblPageTitle.Dock = DockStyle.Left;
             lblPageTitle.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
-            lblPageTitle.ForeColor = Color.FromArgb(244, 244, 245);
+            lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
             lblPageTitle.Location = new Point(4, 4);
             lblPageTitle.Margin = new Padding(4, 0, 4, 0);
             lblPageTitle.Name = "lblPageTitle";
@@ -802,12 +802,12 @@
             // 
             // lvExpiring
             // 
-            lvExpiring.BackColor = Color.FromArgb(24, 24, 27);
+            lvExpiring.BackColor = Color.White;
             lvExpiring.BorderStyle = BorderStyle.None;
             lvExpiring.Columns.AddRange(new ColumnHeader[] { colName, colBranch, colRemain });
             lvExpiring.Dock = DockStyle.Fill;
             lvExpiring.Font = new Font("Segoe UI", 9.5F);
-            lvExpiring.ForeColor = Color.FromArgb(244, 244, 245);
+            lvExpiring.ForeColor = Color.FromArgb(15, 23, 42);
             lvExpiring.FullRowSelect = true;
             lvExpiring.HeaderStyle = ColumnHeaderStyle.None;
             lvExpiring.Location = new Point(0, 0);
@@ -875,7 +875,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(15, 15, 17);
+            BackColor = Color.FromArgb(244, 246, 250);
             ClientSize = new Size(1680, 1055);
             Controls.Add(pnlContent);
             Controls.Add(flpNav);
@@ -912,13 +912,13 @@
             btn.Name = name;
             btn.Text = text;
             btn.Size = new System.Drawing.Size(196, 42);
-            btn.BackColor = System.Drawing.Color.FromArgb(10, 10, 12);
+            btn.BackColor = System.Drawing.Color.White;
             btn.Cursor = System.Windows.Forms.Cursors.Hand;
             btn.FlatAppearance.BorderSize = 0;
-            btn.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(24, 24, 30);
+            btn.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(241, 245, 249);
             btn.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             btn.Font = new System.Drawing.Font("Segoe UI Emoji", 9.2F, System.Drawing.FontStyle.Bold);
-            btn.ForeColor = System.Drawing.Color.FromArgb(161, 161, 170);
+            btn.ForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
             btn.Margin = new System.Windows.Forms.Padding(0, 0, 0, 5);
             btn.Padding = new System.Windows.Forms.Padding(12, 0, 8, 0);
             btn.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
@@ -931,7 +931,7 @@
         {
             pnl.Dock = System.Windows.Forms.DockStyle.Fill;
             pnl.Margin = new System.Windows.Forms.Padding(5);
-            pnl.BackColor = System.Drawing.Color.FromArgb(24, 24, 27);
+            pnl.BackColor = System.Drawing.Color.White;
             pnl.Paint += new System.Windows.Forms.PaintEventHandler(this.Card_Paint);
             pnl.Controls.Add(title);
             pnl.Controls.Add(value);
@@ -939,7 +939,7 @@
 
             title.AutoSize = true;
             title.Font = new System.Drawing.Font("Segoe UI", 7.5F, System.Drawing.FontStyle.Bold);
-            title.ForeColor = System.Drawing.Color.FromArgb(161, 161, 170);
+            title.ForeColor = System.Drawing.Color.FromArgb(100, 116, 139);
             title.Location = new System.Drawing.Point(14, 10);
             title.Text = titleText;
 
@@ -951,14 +951,14 @@
 
             sub.AutoSize = true;
             sub.Font = new System.Drawing.Font("Segoe UI", 8F);
-            sub.ForeColor = System.Drawing.Color.FromArgb(113, 113, 122);
+            sub.ForeColor = System.Drawing.Color.FromArgb(100, 116, 139);
             sub.Location = new System.Drawing.Point(14, 66);
             sub.Text = subText;
         }
 
         private void SetupCard(Panel pnl, Label title, string titleText, Control innerControl)
         {
-            pnl.BackColor = System.Drawing.Color.FromArgb(24, 24, 27);
+            pnl.BackColor = System.Drawing.Color.White;
             pnl.Dock = System.Windows.Forms.DockStyle.Fill;
             pnl.Margin = new System.Windows.Forms.Padding(5);
             pnl.Padding = new System.Windows.Forms.Padding(12, 8, 12, 12);
@@ -969,7 +969,7 @@
 
             title.Dock = System.Windows.Forms.DockStyle.Top;
             title.Font = new System.Drawing.Font("Segoe UI", 8.5F, System.Drawing.FontStyle.Bold);
-            title.ForeColor = System.Drawing.Color.FromArgb(161, 161, 170);
+            title.ForeColor = System.Drawing.Color.FromArgb(71, 85, 105);
             title.Height = 28;
             title.Text = titleText;
             title.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;

@@ -16,20 +16,20 @@ namespace QuanLyGym.UI.Forms.Admin
         // =====================================================================
         // MÀU SẮC CHỦ ĐẠO (DARK GYM THEME)
         // =====================================================================
-        private static readonly Color HeaderBg = Color.FromArgb(10, 10, 12);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color Border = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color HeaderBg = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color Border = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
 
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
-        private static readonly Color Cyan = Color.FromArgb(6, 182, 212);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Gold = Color.FromArgb(234, 179, 8);
-        private static readonly Color Purple = Color.FromArgb(168, 85, 247);
-        private static readonly Color Red = Color.FromArgb(239, 68, 68);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        private static readonly Color Cyan = Color.FromArgb(2, 132, 199);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Gold = Color.FromArgb(217, 119, 6);
+        private static readonly Color Purple = Color.FromArgb(124, 58, 237);
+        private static readonly Color Red = Color.FromArgb(220, 38, 38);
 
         // =====================================================================
         // DATA MODEL
@@ -1003,6 +1003,8 @@ namespace QuanLyGym.UI.Forms.Admin
             // Header Style
             g.ColumnHeadersDefaultCellStyle.BackColor = HeaderBg;
             g.ColumnHeadersDefaultCellStyle.ForeColor = MutedColor;
+            g.ColumnHeadersDefaultCellStyle.SelectionBackColor = HeaderBg;
+            g.ColumnHeadersDefaultCellStyle.SelectionForeColor = MutedColor;
             g.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             g.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
 
@@ -1010,14 +1012,14 @@ namespace QuanLyGym.UI.Forms.Admin
             g.DefaultCellStyle.BackColor = ItemBg;
             g.DefaultCellStyle.ForeColor = TextColor;
             g.DefaultCellStyle.Font = new Font("Segoe UI", 9F);
-            g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(40, 40, 50);
+            g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(239, 246, 255);
             g.DefaultCellStyle.SelectionForeColor = TextColor;
             g.DefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
 
             // Alternating Row Style
-            g.AlternatingRowsDefaultCellStyle.BackColor = CardBg;
+            g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
             g.AlternatingRowsDefaultCellStyle.ForeColor = TextColor;
-            g.AlternatingRowsDefaultCellStyle.SelectionBackColor = Color.FromArgb(40, 40, 50);
+            g.AlternatingRowsDefaultCellStyle.SelectionBackColor = Color.FromArgb(239, 246, 255);
             g.AlternatingRowsDefaultCellStyle.SelectionForeColor = TextColor;
 
             // Events

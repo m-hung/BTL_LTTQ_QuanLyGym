@@ -252,23 +252,17 @@ namespace QuanLyGym.UI.Forms.Member
             btnNavIncident = CreateNavButton("🔧  Báo hỏng & Phản ánh", "Incident", dpiScale);
             btnNavProfile = CreateNavButton("👤  Hồ sơ cá nhân", "Profile", dpiScale);
 
-            Button? btnNavUpgrade = null;
-            if (isClassic)
-            {
-                btnNavUpgrade = CreateNavButton("⚡  Nâng cấp gói tập", "Upgrade", dpiScale);
-                btnNavUpgrade.ForeColor = Color.FromArgb(245, 158, 11);
-            }
+            // Luôn hiển thị để cả hội viên chưa có gói, hết hạn và đang có gói
+            // đều tìm thấy luồng mua/nâng cấp ngay từ menu chính.
+            Button btnNavUpgrade = CreateNavButton(
+                isClassic ? "🛒  Mua / nâng cấp gói tập" : "⚡  Nâng cấp gói tập",
+                "Upgrade", dpiScale);
+            btnNavUpgrade.ForeColor = Color.FromArgb(245, 158, 11);
 
             navButtons.Add(btnNavDashboard);
             navButtons.Add(btnNavMembership);
-            if (!isClassic)
-            {
-                navButtons.Add(btnNavSchedule);
-            }
-            if (btnNavUpgrade != null)
-            {
-                navButtons.Add(btnNavUpgrade);
-            }
+            if (!isClassic) navButtons.Add(btnNavSchedule);
+            navButtons.Add(btnNavUpgrade);
             navButtons.Add(btnNavGroupClass);
             navButtons.Add(btnNavCheckIn);
             navButtons.Add(btnNavProgress);
@@ -623,8 +617,8 @@ namespace QuanLyGym.UI.Forms.Member
                     lblHeaderSubtitle.Text = "Thông tin thẻ hội viên điện tử, thời hạn và danh sách đặc quyền gói tập";
                     break;
                 case "Upgrade":
-                    lblHeaderTitle.Text = "NÂNG CẤP GÓI TẬP KÈM HUẤN LUYỆN VIÊN (PT 1-1)";
-                    lblHeaderSubtitle.Text = "Chuyển đổi từ gói Classic lên các gói tập có HLV cá nhân để đạt hiệu quả tối đa";
+                    lblHeaderTitle.Text = "MUA / NÂNG CẤP GÓI TẬP";
+                    lblHeaderSubtitle.Text = "Thanh toán mô phỏng trong ứng dụng và kích hoạt gói tự động sau khi xác nhận thành công";
                     break;
                 case "Schedule":
                     lblHeaderTitle.Text = "LỊCH TẬP & ĐẶT LỊCH HUẤN LUYỆN VIÊN (PT)";
@@ -670,7 +664,7 @@ namespace QuanLyGym.UI.Forms.Member
                 {
                     "Dashboard" => new ucMemberDashboard(key => NavigateTo(key)),
                     "Membership" => new ucMemberMembership(key => NavigateTo(key)),
-                    "Upgrade" => new ucMemberUpgradePackage(key => NavigateTo(key)),
+                    "Upgrade" => new ucMemberUpgradePackage(key => NavigateTo(key, true)),
                     "Schedule" => new ucMemberSchedule(),
                     "GroupClass" => new ucMemberGroupClass(),
                     "CheckIn" => new ucMemberCheckIn(),

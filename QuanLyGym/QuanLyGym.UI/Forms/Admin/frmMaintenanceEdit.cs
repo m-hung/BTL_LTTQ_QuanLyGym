@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -19,15 +19,15 @@ namespace QuanLyGym.UI.Forms.Admin
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int HTCAPTION = 0x2;
 
-        private static readonly Color BgColor = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color BorderColor = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color BgColor = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color BorderColor = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Red = Color.FromArgb(239, 68, 68);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Red = Color.FromArgb(220, 38, 38);
 
         private readonly EquipmentMaintenanceDto? _original;
         public EquipmentMaintenanceDto ResultItem { get; private set; } = new();
@@ -144,7 +144,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Cursor = Cursors.Hand
             };
             btnClose.FlatAppearance.BorderSize = 0;
-            btnClose.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
+            btnClose.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
             btnClose.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             pnlTitle.Controls.Add(btnClose);
             pnlContainer.Controls.Add(pnlTitle);
@@ -264,19 +264,19 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Location = new Point(0, y),
                 Size = new Size(630, 48),
-                BackColor = Color.FromArgb(28, 25, 23),
+                BackColor = Color.FromArgb(255, 247, 237),
                 Padding = new Padding(12, 8, 12, 8)
             };
             pnlNote.Paint += (s, e) =>
             {
-                using var p = new Pen(Color.FromArgb(120, 53, 15), 1f);
+                using var p = new Pen(Color.FromArgb(194, 65, 12), 1f);
                 e.Graphics.DrawRectangle(p, 0, 0, pnlNote.Width - 1, pnlNote.Height - 1);
             };
             var lblHelp = new Label
             {
                 Text = "💡 Chi phí bảo trì sẽ được tự động kết chuyển vào báo cáo chi phí vận hành (OpEx) theo tháng/năm của từng chi nhánh.",
                 Font = new Font("Segoe UI", 8F),
-                ForeColor = Color.FromArgb(253, 186, 116),
+                ForeColor = Color.FromArgb(194, 65, 12),
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft
             };
@@ -315,14 +315,14 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = "Hủy bỏ",
                 Font = new Font("Segoe UI", 9.5F),
                 ForeColor = MutedColor,
-                BackColor = Color.FromArgb(39, 39, 42),
+                BackColor = Color.FromArgb(241, 245, 249),
                 Size = new Size(110, 40),
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
                 Dock = DockStyle.Right
             };
             btnCancel.FlatAppearance.BorderSize = 0;
-            btnCancel.FlatAppearance.MouseOverBackColor = Color.FromArgb(63, 63, 70);
+            btnCancel.FlatAppearance.MouseOverBackColor = Color.FromArgb(203, 213, 225);
             btnCancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             pnlFooter.Controls.Add(btnCancel);
         }

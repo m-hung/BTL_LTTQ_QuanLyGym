@@ -15,19 +15,19 @@ namespace QuanLyGym.UI.Forms.Admin
         // =====================================================================
         // THEME & COLORS
         // =====================================================================
-        private static readonly Color PageBg = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color Border = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
-        private static readonly Color DimColor = Color.FromArgb(113, 113, 122);
+        private static readonly Color PageBg = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color Border = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
+        private static readonly Color DimColor = Color.FromArgb(148, 163, 184);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
         private static readonly Color OrangeDark = Color.FromArgb(234, 88, 12);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Red = Color.FromArgb(239, 68, 68);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
-        private static readonly Color Purple = Color.FromArgb(168, 85, 247);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Red = Color.FromArgb(220, 38, 38);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        private static readonly Color Purple = Color.FromArgb(124, 58, 237);
         private static readonly CultureInfo ViCulture = new CultureInfo("vi-VN");
 
         // =====================================================================
@@ -345,8 +345,8 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = text,
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                ForeColor = isActive ? Orange : MutedColor,
-                BackColor = isActive ? CardBg : Color.Transparent,
+                ForeColor = isActive ? OrangeDark : MutedColor,
+                BackColor = isActive ? Color.FromArgb(255, 247, 237) : Color.White,
                 Height = 38,
                 AutoSize = true,
                 Padding = new Padding(18, 0, 18, 0),
@@ -364,16 +364,16 @@ namespace QuanLyGym.UI.Forms.Admin
         {
             _statusFilter = mode;
 
-            _btnTabAll.ForeColor = (mode == 0) ? Orange : MutedColor;
-            _btnTabAll.BackColor = (mode == 0) ? CardBg : Color.Transparent;
+            _btnTabAll.ForeColor = (mode == 0) ? OrangeDark : MutedColor;
+            _btnTabAll.BackColor = (mode == 0) ? Color.FromArgb(255, 247, 237) : Color.White;
             _btnTabAll.FlatAppearance.BorderColor = (mode == 0) ? Orange : Border;
 
             _btnTabOnline.ForeColor = (mode == 1) ? Green : MutedColor;
-            _btnTabOnline.BackColor = (mode == 1) ? CardBg : Color.Transparent;
+            _btnTabOnline.BackColor = (mode == 1) ? Color.FromArgb(220, 252, 231) : Color.White;
             _btnTabOnline.FlatAppearance.BorderColor = (mode == 1) ? Green : Border;
 
             _btnTabOffline.ForeColor = (mode == 2) ? Red : MutedColor;
-            _btnTabOffline.BackColor = (mode == 2) ? CardBg : Color.Transparent;
+            _btnTabOffline.BackColor = (mode == 2) ? Color.FromArgb(254, 226, 226) : Color.White;
             _btnTabOffline.FlatAppearance.BorderColor = (mode == 2) ? Red : Border;
 
             RefreshBranchGrid();
@@ -418,7 +418,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.None,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9F),
                 PlaceholderText = "🔍 Tìm chi nhánh theo tên, mã cơ sở, địa chỉ, quản lý..."
             };
@@ -468,8 +468,8 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Text = "↺ Đặt lại",
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                ForeColor = MutedColor,
-                BackColor = Color.FromArgb(32, 32, 36),
+                ForeColor = Color.FromArgb(51, 65, 85),
+                BackColor = Color.FromArgb(248, 250, 252),
                 Size = new Size(88, 34),
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
@@ -519,7 +519,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackgroundColor = CardBg,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(39, 39, 42),
+                GridColor = Border,
                 EnableHeadersVisualStyles = false,
                 RowHeadersVisible = false,
                 AllowUserToAddRows = false,
@@ -534,10 +534,10 @@ namespace QuanLyGym.UI.Forms.Admin
 
             dgv.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Color.FromArgb(28, 28, 32),
+                BackColor = Color.FromArgb(248, 250, 252),
                 ForeColor = MutedColor,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                SelectionBackColor = Color.FromArgb(28, 28, 32),
+                SelectionBackColor = Color.FromArgb(248, 250, 252),
                 Padding = new Padding(8, 0, 0, 0)
             };
             dgv.ColumnHeadersHeight = 38;
@@ -547,8 +547,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = CardBg,
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9F),
-                SelectionBackColor = Color.FromArgb(39, 39, 45),
-                SelectionForeColor = Color.White,
+                SelectionBackColor = Color.FromArgb(239, 246, 255),
+                SelectionForeColor = TextColor,
                 Padding = new Padding(8, 0, 0, 0)
             };
 

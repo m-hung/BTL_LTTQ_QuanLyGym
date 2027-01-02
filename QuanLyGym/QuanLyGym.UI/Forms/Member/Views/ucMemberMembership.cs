@@ -345,7 +345,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
 
             Button btnOtherPackages = new Button
             {
-                Text = "Thông tin các gói tập khác",
+                Text = "🛒  Mua / nâng cấp gói tập",
                 Font = UITheme.FontBold,
                 Size = new Size((int)(230 * scale), (int)(34 * scale)),
                 BackColor = UITheme.Primary,
@@ -355,11 +355,7 @@ namespace QuanLyGym.UI.Forms.Member.Views
                 UseMnemonic = false
             };
             btnOtherPackages.FlatAppearance.BorderSize = 0;
-            btnOtherPackages.Click += (s, e) =>
-            {
-                using var dlg = new frmMemberOtherPackages(activeMembership?.PackageID, pkgName);
-                dlg.ShowDialog(this.FindForm());
-            };
+            btnOtherPackages.Click += (s, e) => _navigateCallback?.Invoke("Upgrade");
 
             pnlButtons.Controls.Add(btnOtherPackages);
 

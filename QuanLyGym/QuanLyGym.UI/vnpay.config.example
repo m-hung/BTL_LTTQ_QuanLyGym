@@ -1,0 +1,4 @@
+# Sao chép thành vnpay.config cạnh file .exe rồi điền thông tin merchant sandbox VNPay.
+VnPayTmnCode=YOUR_SANDBOX_TMN_CODE
+VnPayHashSecret=YOUR_SANDBOX_HASH_SECRET
+VnPayReturnUrl=https://localhost/quanlygym-vnpay-return

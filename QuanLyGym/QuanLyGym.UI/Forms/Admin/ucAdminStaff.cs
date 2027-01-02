@@ -98,21 +98,21 @@ namespace QuanLyGym.UI.Forms.Admin
     // =====================================================================
     internal static class StaffTheme
     {
-        public static readonly Color PageBg = Color.FromArgb(15, 15, 17);
-        public static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        public static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        public static readonly Color ItemHoverBg = Color.FromArgb(30, 30, 34);
-        public static readonly Color Border = Color.FromArgb(45, 45, 50);
-        public static readonly Color Text = Color.FromArgb(244, 244, 245);
-        public static readonly Color Muted = Color.FromArgb(161, 161, 170);
-        public static readonly Color Dim = Color.FromArgb(113, 113, 122);
+        public static readonly Color PageBg = Color.FromArgb(244, 246, 250);
+        public static readonly Color CardBg = Color.White;
+        public static readonly Color ItemBg = Color.White;
+        public static readonly Color ItemHoverBg = Color.FromArgb(241, 245, 249);
+        public static readonly Color Border = Color.FromArgb(226, 232, 240);
+        public static readonly Color Text = Color.FromArgb(15, 23, 42);
+        public static readonly Color Muted = Color.FromArgb(100, 116, 139);
+        public static readonly Color Dim = Color.FromArgb(148, 163, 184);
 
         public static readonly Color Orange = Color.FromArgb(249, 115, 22);
         public static readonly Color OrangeDark = Color.FromArgb(234, 88, 12);
-        public static readonly Color Blue = Color.FromArgb(59, 130, 246);
-        public static readonly Color Green = Color.FromArgb(34, 197, 94);
-        public static readonly Color Purple = Color.FromArgb(168, 85, 247);
-        public static readonly Color Yellow = Color.FromArgb(234, 179, 8);
+        public static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        public static readonly Color Green = Color.FromArgb(22, 163, 74);
+        public static readonly Color Purple = Color.FromArgb(124, 58, 237);
+        public static readonly Color Yellow = Color.FromArgb(217, 119, 6);
 
         public static readonly CultureInfo Vi = new CultureInfo("vi-VN");
 
@@ -255,14 +255,14 @@ namespace QuanLyGym.UI.Forms.Admin
                 else
                 {
                     using (var br = new LinearGradientBrush(avatarRect,
-                        Color.FromArgb(63, 63, 70), Color.FromArgb(39, 39, 42), 45f))
+                        Color.FromArgb(241, 245, 249), Color.FromArgb(226, 232, 240), 45f))
                         g.FillPath(br, path);
 
                     Txt(g, GetInitials(Staff.Name), InitialFont, avatarRect, roleColor,
                         TextFormatFlags.HorizontalCenter);
                 }
 
-                using (var pen = new Pen(Color.FromArgb(63, 63, 70)))
+                using (var pen = new Pen(Color.FromArgb(203, 213, 225)))
                     g.DrawPath(pen, path);
             }
 
@@ -434,7 +434,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 g.FillRectangle(bg, ClientRectangle);
 
             Color borderColor = (active || _open) ? StaffTheme.Orange
-                              : _hover ? Color.FromArgb(82, 82, 91)
+                              : _hover ? Color.FromArgb(148, 163, 184)
                               : StaffTheme.Border;
             using (var pen = new Pen(borderColor))
                 g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
@@ -466,10 +466,10 @@ namespace QuanLyGym.UI.Forms.Admin
             public override Color ImageMarginGradientMiddle => StaffTheme.CardBg;
             public override Color ImageMarginGradientEnd => StaffTheme.CardBg;
             public override Color MenuBorder => StaffTheme.Border;
-            public override Color MenuItemBorder => Color.FromArgb(39, 39, 42);
-            public override Color MenuItemSelected => Color.FromArgb(39, 39, 42);
-            public override Color MenuItemSelectedGradientBegin => Color.FromArgb(39, 39, 42);
-            public override Color MenuItemSelectedGradientEnd => Color.FromArgb(39, 39, 42);
+            public override Color MenuItemBorder => Color.FromArgb(226, 232, 240);
+            public override Color MenuItemSelected => Color.FromArgb(239, 246, 255);
+            public override Color MenuItemSelectedGradientBegin => Color.FromArgb(239, 246, 255);
+            public override Color MenuItemSelectedGradientEnd => Color.FromArgb(239, 246, 255);
         }
 
         private sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
@@ -1080,8 +1080,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 Visible = false
             };
             _btnClearFilter.FlatAppearance.BorderColor = StaffTheme.Border;
-            _btnClearFilter.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 39, 42);
-            _btnClearFilter.FlatAppearance.MouseDownBackColor = Color.FromArgb(39, 39, 42);
+            _btnClearFilter.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
+            _btnClearFilter.FlatAppearance.MouseDownBackColor = Color.FromArgb(226, 232, 240);
             _btnClearFilter.Click += (o, e) => ClearFilters(true);
 
             // --- Đếm kết quả ---

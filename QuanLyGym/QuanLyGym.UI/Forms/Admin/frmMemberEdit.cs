@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -20,15 +20,15 @@ namespace QuanLyGym.UI.Forms.Admin
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int HTCAPTION = 0x2;
 
-        private static readonly Color BgColor = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color Border = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
+        private static readonly Color BgColor = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color Border = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
 
         private readonly ucAdminMember.MemberItem? _target;
         private readonly bool _isEdit;
@@ -234,7 +234,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Size = new Size(98, 26),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 FlatStyle = FlatStyle.Flat
             };
@@ -295,7 +295,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Size = new Size(260, 26),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 FlatStyle = FlatStyle.Flat
             };
@@ -308,7 +308,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Size = new Size(314, 26),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 FlatStyle = FlatStyle.Flat
             };
@@ -359,7 +359,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Value = 170,
                 DecimalPlaces = 1,
                 BackColor = ItemBg,
-                ForeColor = Color.White
+                ForeColor = Color.FromArgb(15, 23, 42)
             };
             pnlSec3.Controls.Add(_numHeight);
 
@@ -373,7 +373,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Value = 65,
                 DecimalPlaces = 1,
                 BackColor = ItemBg,
-                ForeColor = Color.White
+                ForeColor = Color.FromArgb(15, 23, 42)
             };
             pnlSec3.Controls.Add(_numWeight);
 
@@ -425,7 +425,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Value = 18,
                 DecimalPlaces = 1,
                 BackColor = ItemBg,
-                ForeColor = Color.White
+                ForeColor = Color.FromArgb(15, 23, 42)
             };
             pnlSec3.Controls.Add(_numBodyFat);
 
@@ -439,7 +439,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Value = 30,
                 DecimalPlaces = 1,
                 BackColor = ItemBg,
-                ForeColor = Color.White
+                ForeColor = Color.FromArgb(15, 23, 42)
             };
             pnlSec3.Controls.Add(_numMuscle);
 
@@ -456,7 +456,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Size = new Size(620, 50),
                 Multiline = true,
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 BorderStyle = BorderStyle.FixedSingle,
                 Text = "Mục tiêu: Tăng cường thể lực & giảm mỡ bụng. Không có tiền sử bệnh tim mạch."
@@ -500,7 +500,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Location = new Point(x, y),
                 Size = new Size(width, 24),
                 BackColor = ItemBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 BorderStyle = BorderStyle.FixedSingle,
                 Enabled = enabled
@@ -532,7 +532,7 @@ namespace QuanLyGym.UI.Forms.Admin
             }
             else
             {
-                _lblBmiVal.ForeColor = Color.FromArgb(239, 68, 68);
+                _lblBmiVal.ForeColor = Color.FromArgb(220, 38, 38);
                 _lblBmiStatus.Text = "(Béo phì / Cần lộ trình tập & dinh dưỡng)";
             }
         }

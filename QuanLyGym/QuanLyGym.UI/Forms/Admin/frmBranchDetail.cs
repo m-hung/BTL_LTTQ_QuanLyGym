@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -23,18 +23,18 @@ namespace QuanLyGym.UI.Forms.Admin
         private const int HTCAPTION = 0x2;
 
         // Colors & Theme
-        private static readonly Color PageBg = Color.FromArgb(15, 15, 17);
-        private static readonly Color CardBg = Color.FromArgb(24, 24, 27);
-        private static readonly Color ItemBg = Color.FromArgb(20, 20, 23);
-        private static readonly Color Border = Color.FromArgb(45, 45, 50);
-        private static readonly Color TextColor = Color.FromArgb(244, 244, 245);
-        private static readonly Color MutedColor = Color.FromArgb(161, 161, 170);
-        private static readonly Color DimColor = Color.FromArgb(113, 113, 122);
+        private static readonly Color PageBg = Color.FromArgb(244, 246, 250);
+        private static readonly Color CardBg = Color.White;
+        private static readonly Color ItemBg = Color.White;
+        private static readonly Color Border = Color.FromArgb(226, 232, 240);
+        private static readonly Color TextColor = Color.FromArgb(15, 23, 42);
+        private static readonly Color MutedColor = Color.FromArgb(100, 116, 139);
+        private static readonly Color DimColor = Color.FromArgb(148, 163, 184);
         private static readonly Color Orange = Color.FromArgb(249, 115, 22);
-        private static readonly Color Green = Color.FromArgb(34, 197, 94);
-        private static readonly Color Red = Color.FromArgb(239, 68, 68);
-        private static readonly Color Blue = Color.FromArgb(59, 130, 246);
-        private static readonly Color Purple = Color.FromArgb(168, 85, 247);
+        private static readonly Color Green = Color.FromArgb(22, 163, 74);
+        private static readonly Color Red = Color.FromArgb(220, 38, 38);
+        private static readonly Color Blue = Color.FromArgb(37, 99, 235);
+        private static readonly Color Purple = Color.FromArgb(124, 58, 237);
         private static readonly CultureInfo ViCulture = new CultureInfo("vi-VN");
 
         private readonly BranchModel _branch;
@@ -118,7 +118,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Dock = DockStyle.Top,
                 Height = 44,
-                BackColor = Color.FromArgb(10, 10, 12),
+                BackColor = Color.White,
                 Padding = new Padding(16, 0, 12, 0)
             };
             pnlTitle.MouseDown += (s, e) =>
@@ -153,7 +153,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 UseMnemonic = false
             };
             btnClose.FlatAppearance.BorderSize = 0;
-            btnClose.MouseEnter += (s, e) => { btnClose.ForeColor = Color.White; btnClose.BackColor = Color.FromArgb(60, 20, 20); };
+            btnClose.MouseEnter += (s, e) => { btnClose.ForeColor = Color.White; btnClose.BackColor = Color.FromArgb(220, 38, 38); };
             btnClose.MouseLeave += (s, e) => { btnClose.ForeColor = MutedColor; btnClose.BackColor = Color.Transparent; };
             btnClose.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
 
@@ -170,7 +170,7 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 Dock = DockStyle.Bottom,
                 Height = 52,
-                BackColor = Color.FromArgb(20, 20, 23),
+                BackColor = Color.White,
                 Padding = new Padding(16, 8, 16, 8)
             };
             pnlBottom.Paint += (s, e) =>
@@ -193,7 +193,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = "✕  Đóng cửa sổ",
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
                 ForeColor = TextColor,
-                BackColor = Color.FromArgb(39, 39, 42),
+                BackColor = Color.FromArgb(241, 245, 249),
                 FlatStyle = FlatStyle.Flat,
                 Size = new Size(130, 36),
                 Dock = DockStyle.Right,
@@ -201,7 +201,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 UseMnemonic = false,
                 UseVisualStyleBackColor = false
             };
-            btnCloseBottom.FlatAppearance.BorderColor = Color.FromArgb(63, 63, 70);
+            btnCloseBottom.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
             btnCloseBottom.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
 
             pnlBottom.Controls.Add(btnCloseBottom);
@@ -297,7 +297,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = "✏️ Sửa thông tin cơ sở",
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
                 ForeColor = TextColor,
-                BackColor = Color.FromArgb(39, 39, 42),
+                BackColor = Color.FromArgb(241, 245, 249),
                 Size = new Size(250, 36),
                 Margin = new Padding(0, 8, 0, 0),
                 FlatStyle = FlatStyle.Flat,
@@ -305,7 +305,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 UseMnemonic = false,
                 UseVisualStyleBackColor = false
             };
-            _btnEditBranch.FlatAppearance.BorderColor = Color.FromArgb(63, 63, 70);
+            _btnEditBranch.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
             _btnEditBranch.Click += BtnEditBranch_Click;
 
             pnlActions.Controls.Add(_btnToggleBranchStatus);
@@ -340,7 +340,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = _branch.Code,
                 Font = new Font("Segoe UI", 8F, FontStyle.Bold),
                 ForeColor = Orange,
-                BackColor = Color.FromArgb(45, 30, 20),
+                BackColor = Color.FromArgb(255, 247, 237),
                 Padding = new Padding(6, 3, 6, 3),
                 Margin = new Padding(10, 2, 10, 0),
                 AutoSize = true
@@ -351,7 +351,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Text = "🟢 HOẠT ĐỘNG (ONLINE)",
                 Font = new Font("Segoe UI", 8F, FontStyle.Bold),
                 ForeColor = Green,
-                BackColor = Color.FromArgb(20, 40, 25),
+                BackColor = Color.FromArgb(220, 252, 231),
                 Padding = new Padding(8, 3, 8, 3),
                 Margin = new Padding(0, 2, 0, 0),
                 AutoSize = true
@@ -629,7 +629,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.None,
                 BackColor = CardBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 PlaceholderText = "🔍 Tìm nhân viên theo tên/Mã/SĐT..."
             };
@@ -676,7 +676,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackgroundColor = CardBg,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(39, 39, 42),
+                GridColor = Color.FromArgb(241, 245, 249),
                 EnableHeadersVisualStyles = false,
                 RowHeadersVisible = false,
                 AllowUserToAddRows = false,
@@ -691,10 +691,10 @@ namespace QuanLyGym.UI.Forms.Admin
 
             dgv.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Color.FromArgb(28, 28, 32),
+                BackColor = Color.FromArgb(248, 250, 252),
                 ForeColor = MutedColor,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                SelectionBackColor = Color.FromArgb(28, 28, 32),
+                SelectionBackColor = Color.FromArgb(248, 250, 252),
                 Padding = new Padding(8, 0, 0, 0)
             };
             dgv.ColumnHeadersHeight = 36;
@@ -704,8 +704,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = CardBg,
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9F),
-                SelectionBackColor = Color.FromArgb(39, 39, 45),
-                SelectionForeColor = Color.White,
+                SelectionBackColor = Color.FromArgb(239, 246, 255),
+                SelectionForeColor = Color.FromArgb(15, 23, 42),
                 Padding = new Padding(8, 0, 0, 0)
             };
 
@@ -834,7 +834,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.None,
                 BackColor = CardBg,
-                ForeColor = Color.White,
+                ForeColor = Color.FromArgb(15, 23, 42),
                 Font = new Font("Segoe UI", 9F),
                 PlaceholderText = "🔍 Tìm học viên theo tên/Mã/SĐT..."
             };
@@ -881,7 +881,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackgroundColor = CardBg,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(39, 39, 42),
+                GridColor = Color.FromArgb(241, 245, 249),
                 EnableHeadersVisualStyles = false,
                 RowHeadersVisible = false,
                 AllowUserToAddRows = false,
@@ -896,10 +896,10 @@ namespace QuanLyGym.UI.Forms.Admin
 
             dgv.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Color.FromArgb(28, 28, 32),
+                BackColor = Color.FromArgb(248, 250, 252),
                 ForeColor = MutedColor,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                SelectionBackColor = Color.FromArgb(28, 28, 32),
+                SelectionBackColor = Color.FromArgb(248, 250, 252),
                 Padding = new Padding(8, 0, 0, 0)
             };
             dgv.ColumnHeadersHeight = 36;
@@ -909,8 +909,8 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = CardBg,
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9F),
-                SelectionBackColor = Color.FromArgb(39, 39, 45),
-                SelectionForeColor = Color.White,
+                SelectionBackColor = Color.FromArgb(239, 246, 255),
+                SelectionForeColor = Color.FromArgb(15, 23, 42),
                 Padding = new Padding(8, 0, 0, 0)
             };
 
@@ -1017,7 +1017,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackgroundColor = ItemBg,
                 BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(35, 35, 40),
+                GridColor = Color.FromArgb(226, 232, 240),
                 EnableHeadersVisualStyles = false,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -1032,8 +1032,10 @@ namespace QuanLyGym.UI.Forms.Admin
 
             grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Color.FromArgb(28, 28, 32),
+                BackColor = Color.FromArgb(248, 250, 252),
                 ForeColor = MutedColor,
+                SelectionBackColor = Color.FromArgb(248, 250, 252),
+                SelectionForeColor = MutedColor,
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
                 Padding = new Padding(10, 0, 0, 0)
@@ -1046,7 +1048,7 @@ namespace QuanLyGym.UI.Forms.Admin
                 BackColor = ItemBg,
                 ForeColor = TextColor,
                 Font = new Font("Segoe UI", 9F),
-                SelectionBackColor = Color.FromArgb(39, 39, 42),
+                SelectionBackColor = Color.FromArgb(241, 245, 249),
                 SelectionForeColor = TextColor,
                 Padding = new Padding(10, 0, 0, 0)
             };
@@ -1123,18 +1125,18 @@ namespace QuanLyGym.UI.Forms.Admin
             {
                 _lblDetailStatusBadge.Text = "🟢 HOẠT ĐỘNG (ONLINE)";
                 _lblDetailStatusBadge.ForeColor = Green;
-                _lblDetailStatusBadge.BackColor = Color.FromArgb(20, 40, 25);
+                _lblDetailStatusBadge.BackColor = Color.FromArgb(220, 252, 231);
 
                 _btnToggleBranchStatus.Text = "⏸️  Tắt chi nhánh (Offline)";
                 _btnToggleBranchStatus.ForeColor = Red;
-                _btnToggleBranchStatus.BackColor = Color.FromArgb(45, 20, 20);
+                _btnToggleBranchStatus.BackColor = Color.FromArgb(254, 226, 226);
                 _btnToggleBranchStatus.FlatAppearance.BorderColor = Red;
             }
             else
             {
                 _lblDetailStatusBadge.Text = "🔴 TẠM ĐÓNG CỬA (OFFLINE)";
                 _lblDetailStatusBadge.ForeColor = Red;
-                _lblDetailStatusBadge.BackColor = Color.FromArgb(45, 20, 20);
+                _lblDetailStatusBadge.BackColor = Color.FromArgb(254, 226, 226);
 
                 _btnToggleBranchStatus.Text = "⚡  Bật chi nhánh (Online)";
                 _btnToggleBranchStatus.ForeColor = Color.White;
